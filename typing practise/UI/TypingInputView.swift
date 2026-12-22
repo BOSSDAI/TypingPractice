@@ -1,0 +1,43 @@
+#if os(macOS)
+import AppKit
+import SwiftUI
+
+struct TypingInputView: NSViewRepresentable {
+    let session: PracticeSession
+
+    func makeNSView(context: Context) -> NSScrollView {
+        let scrollView = NSTextView.scrollableTextView()
+        if let editor = scrollView.documentView as? NSTextView {
+            editor.isRichText = false
+            editor.font = .preferredFont(forTextStyle: .title2)
+            editor.delegate = context.coordinator
+            editor.setAccessibilityLabel(String(localized: "Typing area"))
+        }
+        return scrollView
+    }
+
+    func updateNSView(_ scrollView: NSScrollView, context: Context) {
+        guard let editor = scrollView.documentView as? NSTextView else { return }
+        // SwiftUI refreshes must leave the IME's composition and selection intact.
+        editor.isEditable = !session.isComplete
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(session: session)
+    }
+
+    final class Coordinator: NSObject, NSTextViewDelegate {
+        let session: PracticeSession
+
+        init(session: PracticeSession) {
+            self.session = session
+        }
+
+        func textDidChange(_ notification: Notification) {
+            guard let editor = notification.object as? NSTextView,
+                  !editor.hasMarkedText() else { return }
+            session.update(committedText: editor.string)
+        }
+    }
+}
+#endif

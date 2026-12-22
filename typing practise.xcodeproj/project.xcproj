@@ -18,8 +18,8 @@
         { "path": "high-level-design.md" },
       ],
     },
-    { "kind": "folder", "path": "Sources", "target-membership": [ "TypingPractice" ] },
-    { "kind": "folder", "path": "Tests", "target-membership": [ "TypingPracticeTests" ] },
+    { "kind": "folder", "path": "sources", "target-membership": [ "TypingPractice" ] },
+    { "kind": "folder", "path": "tests", "target-membership": [ "TypingPracticeTests" ] },
     {
       "kind": "group",
       "name": "Products",

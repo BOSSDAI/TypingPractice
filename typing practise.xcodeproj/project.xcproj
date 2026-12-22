@@ -18,22 +18,22 @@
         { "path": "high-level-design.md" },
       ],
     },
-    { "kind": "folder", "path": "typing practise", "target-membership": [ "typing practise" ] },
-    { "kind": "folder", "path": "PracticeTests", "target-membership": [ "PracticeTests" ] },
+    { "kind": "folder", "path": "Sources", "target-membership": [ "TypingPractice" ] },
+    { "kind": "folder", "path": "Tests", "target-membership": [ "TypingPracticeTests" ] },
     {
       "kind": "group",
       "name": "Products",
       "children": [
-        { "path": "<PRODUCTS>/typing practise.app", "id": "000000000000000000000120", "type": "wrapper.application", "index": false },
-        { "path": "<PRODUCTS>/PracticeTests.xctest", "id": "B3DBCD2830DB3F8600263F9D", "type": "wrapper.cfbundle", "index": false },
+        { "path": "<PRODUCTS>/TypingPractice.app", "id": "000000000000000000000120", "type": "wrapper.application", "index": false },
+        { "path": "<PRODUCTS>/TypingPracticeTests.xctest", "id": "B3DBCD2830DB3F8600263F9D", "type": "wrapper.cfbundle", "index": false },
       ],
     },
   ],
   "targets": [
     {
-      "name": "typing practise",
+      "name": "TypingPractice",
       "id": "000000000000000100000000",
-      "product": "Products/typing practise.app",
+      "product": "Products/TypingPractice.app",
       "product-type": "application",
       "build-phases": [
         "compile-sources",
@@ -76,13 +76,13 @@
         "TARGETED_DEVICE_FAMILY": "1,2,7",
       },
     }, {
-      "name": "PracticeTests",
+      "name": "TypingPracticeTests",
       "id": "B3DBCD2730DB3F8600263F9D",
-      "product": "Products/PracticeTests.xctest",
+      "product": "Products/TypingPracticeTests.xctest",
       "product-type": "bundle.unit-test",
-      "test-host-target": "typing practise",
+      "test-host-target": "TypingPractice",
       "dependencies": [
-        "typing practise",
+        "TypingPractice",
       ],
       "build-phases": [
         "compile-sources",
@@ -103,7 +103,7 @@
         "SWIFT_EMIT_LOC_STRINGS": "NO",
         "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY": "YES",
         "SWIFT_VERSION": "5.0",
-        "TEST_HOST": "$(BUILT_PRODUCTS_DIR)/typing practise.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/typing practise",
+        "TEST_HOST": "$(BUILT_PRODUCTS_DIR)/TypingPractice.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/TypingPractice",
       },
     },
   ],

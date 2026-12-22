@@ -1,8 +1,8 @@
 import Testing
-@testable import typing_practise
+@testable import TypingPractice
 
 @MainActor
-struct PracticeTests {
+struct PracticeSessionTests {
     @Test func correctionsReplacePreviousScore() {
         let session = PracticeSession(passage: "中国人")
         #expect(session.accuracy == nil)

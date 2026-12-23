@@ -4,7 +4,10 @@ import Observation
 final class PracticeSession {
     let passage: String
     private(set) var input = ""
-    private(set) var correct = 0
+    private(set) var matches: [Bool] = []
+    private(set) var cursor = 0
+
+    var correct: Int { matches.count { $0 } }
 
     init(passage: String) {
         self.passage = passage
@@ -21,11 +24,18 @@ final class PracticeSession {
     func update(committedText: String) {
         guard !isComplete else { return }
         input = committedText
-        correct = zip(passage, input).count { $0 == $1 }
+        matches = zip(passage, input).map { $0 == $1 }
+        cursor = matches.count
+    }
+
+    func moveCursor(to position: Int) {
+        guard !isComplete else { return }
+        cursor = min(max(0, position), matches.count)
     }
 
     func retry() {
         input = ""
-        correct = 0
+        matches = []
+        cursor = 0
     }
 }

@@ -38,6 +38,20 @@ struct TypingInputView: NSViewRepresentable {
             guard let editor = notification.object as? NSTextView,
                   !editor.hasMarkedText() else { return }
             session.update(committedText: editor.string)
+            updateCursor(in: editor)
+        }
+
+        func textViewDidChangeSelection(_ notification: Notification) {
+            guard let editor = notification.object as? NSTextView,
+                  !editor.hasMarkedText(), editor.string == session.input else { return }
+            updateCursor(in: editor)
+        }
+
+        private func updateCursor(in editor: NSTextView) {
+            // AppKit selection offsets use UTF-16, while scoring uses Swift characters.
+            let text = editor.string
+            guard let selection = Range(editor.selectedRange(), in: text) else { return }
+            session.moveCursor(to: text[..<selection.lowerBound].count)
         }
     }
 }

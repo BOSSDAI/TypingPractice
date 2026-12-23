@@ -43,7 +43,7 @@ struct TypingInputView: NSViewRepresentable {
             editor.isRichText = false
             // Match the leading edge of the SwiftUI reference text.
             editor.textContainer?.lineFragmentPadding = 0
-            editor.font = .preferredFont(forTextStyle: .title2)
+            editor.font = .preferredFont(forTextStyle: .title1)
             editor.delegate = context.coordinator
             editor.setAccessibilityLabel(String(localized: "跟打输入区"))
         }

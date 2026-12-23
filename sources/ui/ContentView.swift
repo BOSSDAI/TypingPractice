@@ -58,7 +58,7 @@ struct ContentView: View {
                 .font(.subheadline.weight(.medium))
                 ScrollView(.vertical) {
                     referenceText
-                        .font(.title2)
+                        .font(.title)
                         .lineSpacing(8)
                         .textRenderer(PassageRenderer())
                         .textSelection(.enabled)
@@ -113,6 +113,7 @@ struct ContentView: View {
                         set: { session.update(committedText: $0) }
                     )
                 )
+                .font(.title)
                 .disabled(session.isComplete)
                 #endif
             }

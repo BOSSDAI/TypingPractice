@@ -1,80 +1,107 @@
 import SwiftUI
 
 /// Stable bit positions preserve the user's choices across launches.
-private enum Metric: Int, CaseIterable {
-    case speed = 0
-    case elapsed = 1
-    case keysPerSecond = 2
-    case codeLength = 3
+enum PracticeMetric: Int, CaseIterable {
+    case correctCharactersPerMinute = 0
+    case elapsedTime = 1
+    case keystrokesPerSecond = 2
+    case keystrokesPerCharacter = 3
     case errorRate = 4
     case accuracy = 5
-    case keys = 6
-    case effectiveKeys = 9
-    case keyEfficiency = 11
-    case backspaces = 10
-    case characters = 7
-    case errors = 8
+    case totalKeystrokeCount = 6
+    case effectiveKeystrokeCount = 9
+    case keystrokeEfficiency = 11
+    case backspaceCount = 10
+    case committedCharacterCount = 7
+    case errorCount = 8
 
-    var bit: Int { 1 << rawValue }
+    var bit: Int {
+        1 << rawValue
+    }
+
+    func isVisible(in mask: Int) -> Bool {
+        mask & bit != 0
+    }
+
+    func setVisibility(_ isVisible: Bool, in mask: Int) -> Int {
+        isVisible ? mask | bit : mask & ~bit
+    }
 
     var title: LocalizedStringKey {
         switch self {
-        case .speed: "速度（字/分）"
-        case .elapsed: "用时"
-        case .keysPerSecond: "击键（次/秒）"
-        case .codeLength: "码长（键/字）"
+        case .correctCharactersPerMinute: "速度（字/分）"
+        case .elapsedTime: "用时"
+        case .keystrokesPerSecond: "击键（次/秒）"
+        case .keystrokesPerCharacter: "码长（键/字）"
         case .errorRate: "错误率"
         case .accuracy: "准确率"
-        case .keys: "总击键"
-        case .effectiveKeys: "有效击键"
-        case .keyEfficiency: "击键有效率"
-        case .backspaces: "退格数"
-        case .characters: "已打字数"
-        case .errors: "错字数"
+        case .totalKeystrokeCount: "总击键"
+        case .effectiveKeystrokeCount: "有效击键"
+        case .keystrokeEfficiency: "击键有效率"
+        case .backspaceCount: "退格数"
+        case .committedCharacterCount: "已打字数"
+        case .errorCount: "错字数"
         }
     }
 
-    func value(_ stats: PracticeStatistics) -> String {
+    func formatValue(_ stats: PracticeStatistics) -> String {
         let decimal = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(2))
         let percent = FloatingPointFormatStyle<Double>.Percent.percent.precision(.fractionLength(1))
         switch self {
-        case .speed: return stats.speed?.formatted(decimal) ?? "—"
-        case .elapsed:
-            return stats.elapsed.formatted(
+        case .correctCharactersPerMinute:
+            return stats.correctCharactersPerMinute?.formatted(decimal) ?? "—"
+        case .elapsedTime:
+            return stats.elapsedTime.formatted(
                 .time(
                     pattern: .minuteSecond(
                         padMinuteToLength: 2, fractionalSecondsLength: 3,
                         roundFractionalSeconds: .down)))
-        case .keysPerSecond: return stats.keysPerSecond?.formatted(decimal) ?? "—"
-        case .codeLength: return stats.codeLength?.formatted(decimal) ?? "—"
-        case .errorRate: return stats.errorRate?.formatted(percent) ?? "—"
-        case .accuracy: return stats.errorRate.map { (1 - $0).formatted(percent) } ?? "—"
-        case .keys: return stats.keys.formatted()
-        case .effectiveKeys: return stats.effectiveKeys.formatted()
-        case .keyEfficiency: return stats.keyEfficiency?.formatted(percent) ?? "—"
-        case .backspaces: return stats.backspaces.formatted()
-        case .characters: return stats.characters.formatted()
-        case .errors: return stats.errors.formatted()
+        case .keystrokesPerSecond:
+            return stats.keystrokesPerSecond?.formatted(decimal) ?? "—"
+        case .keystrokesPerCharacter:
+            return stats.keystrokesPerCharacter?.formatted(decimal) ?? "—"
+        case .errorRate:
+            return stats.errorRate?.formatted(percent) ?? "—"
+        case .accuracy:
+            return stats.errorRate.map {
+                (1 - $0).formatted(percent)
+            } ?? "—"
+        case .totalKeystrokeCount:
+            return stats.totalKeystrokeCount.formatted()
+        case .effectiveKeystrokeCount:
+            return stats.effectiveKeystrokeCount.formatted()
+        case .keystrokeEfficiency:
+            return stats.keystrokeEfficiency?.formatted(percent) ?? "—"
+        case .backspaceCount:
+            return stats.backspaceCount.formatted()
+        case .committedCharacterCount:
+            return stats.committedCharacterCount.formatted()
+        case .errorCount:
+            return stats.errorCount.formatted()
         }
     }
 }
 
 /// Isolates clock refreshes from the editor and reference text.
 struct StatisticsPanel: View {
+    private static let refreshInterval: TimeInterval = 1.0 / 30
     let session: PracticeSession
     @State private var showsOptions = false
-    @AppStorage("practice.visibleMetrics") private var visible =
-        Metric.speed.bit
-        | Metric.elapsed.bit | Metric.keysPerSecond.bit | Metric.codeLength.bit
-        | Metric.errorRate.bit | Metric.accuracy.bit
+    @AppStorage("practice.visibleMetrics") private var visibleMetricMask =
+        PracticeMetric.correctCharactersPerMinute.bit
+        | PracticeMetric.elapsedTime.bit | PracticeMetric.keystrokesPerSecond.bit
+        | PracticeMetric.keystrokesPerCharacter.bit
+        | PracticeMetric.errorRate.bit | PracticeMetric.accuracy.bit
 
     var body: some View {
-        let metrics = Metric.allCases.filter { visible & $0.bit != 0 }
+        let metrics = PracticeMetric.allCases.filter {
+            $0.isVisible(in: visibleMetricMask)
+        }
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
                 Label(
-                    session.isComplete ? "跟打完成" : "跟打统计",
-                    systemImage: session.isComplete ? "checkmark.circle" : "chart.bar"
+                    session.isCompleted ? "跟打完成" : "跟打统计",
+                    systemImage: session.isCompleted ? "checkmark.circle" : "chart.bar"
                 )
                 .foregroundStyle(.secondary)
                 Spacer()
@@ -87,8 +114,8 @@ struct StatisticsPanel: View {
                 .fixedSize()
                 .popover(isPresented: $showsOptions, arrowEdge: .bottom) {
                     VStack(alignment: .leading, spacing: 10) {
-                        ForEach(Metric.allCases, id: \.self) { metric in
-                            Toggle(isOn: visibility(of: metric)) {
+                        ForEach(PracticeMetric.allCases, id: \.self) { metric in
+                            Toggle(isOn: bindVisibility(of: metric)) {
                                 Text(metric.title)
                                     .font(.subheadline.weight(.medium))
                                     .foregroundStyle(Color.primary)
@@ -100,9 +127,11 @@ struct StatisticsPanel: View {
             }
             .font(.subheadline.weight(.medium))
             if !metrics.isEmpty {
-                TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !session.isRunning)) {
+                TimelineView(
+                    .animation(minimumInterval: Self.refreshInterval, paused: !session.isRunning)
+                ) {
                     _ in
-                    let stats = session.statistics()
+                    let stats = session.makeStatisticsSnapshot()
                     LazyVGrid(
                         columns: [
                             GridItem(.adaptive(minimum: 83), spacing: 12, alignment: .leading)
@@ -114,7 +143,7 @@ struct StatisticsPanel: View {
                                 Text(metric.title)
                                     .font(.subheadline)
                                     .foregroundStyle(.secondary)
-                                Text(verbatim: metric.value(stats))
+                                Text(verbatim: metric.formatValue(stats))
                                     .font(.title3.weight(.semibold))
                                     .monospacedDigit()
                                     .lineLimit(1)
@@ -126,16 +155,20 @@ struct StatisticsPanel: View {
                 }
                 Divider()
             }
-            PassageProgress(completed: session.matches.count, total: session.passage.count)
+            PassageProgress(
+                completed: session.currentCorrectnessByPosition.count,
+                total: session.referenceText.count)
         }
-        .practicePanel()
+        .applyPracticePanelStyle()
     }
 
-    private func visibility(of metric: Metric) -> Binding<Bool> {
+    private func bindVisibility(of metric: PracticeMetric) -> Binding<Bool> {
         Binding(
-            get: { visible & metric.bit != 0 },
+            get: {
+                metric.isVisible(in: visibleMetricMask)
+            },
             set: { enabled in
-                visible = enabled ? visible | metric.bit : visible & ~metric.bit
+                visibleMetricMask = metric.setVisibility(enabled, in: visibleMetricMask)
             }
         )
     }
@@ -179,3 +212,11 @@ private struct PassageProgress: View {
         .accessibilityElement(children: .combine)
     }
 }
+
+#if DEBUG
+#Preview {
+    StatisticsPanel(session: PracticeSession.makePreviewSession())
+        .padding()
+        .frame(width: 840)
+}
+#endif

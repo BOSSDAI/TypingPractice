@@ -25,6 +25,19 @@ struct PanelActionStyle: ButtonStyle {
             in: RoundedRectangle(cornerRadius: 7)
         )
         .contentShape(Rectangle())
-        .onHover { isHovered = $0 }
+        .onHover {
+            isHovered = $0
+        }
     }
+}
+
+#Preview {
+    HStack {
+        Button("载文", systemImage: "doc.badge.plus") {}
+            .buttonStyle(PanelActionStyle())
+        Button("重打", systemImage: "arrow.counterclockwise") {}
+            .buttonStyle(PanelActionStyle(showsChevron: false))
+    }
+    .fixedSize()
+    .padding()
 }

@@ -7,6 +7,13 @@ final class PracticeEditor: NSTextView {
     weak var session: PracticeSession?
     var onLoad: ((String) -> Void)?
 
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        window?.makeFirstResponder(self)
+    }
+
+    // MARK: - Clipboard Handling
+
     override func paste(_ sender: Any?) {
         loadPassage(from: .general)
     }
@@ -22,11 +29,6 @@ final class PracticeEditor: NSTextView {
         onLoad?(text)
     }
 
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        window?.makeFirstResponder(self)
-    }
-
     override func pasteAsPlainText(_ sender: Any?) {
         paste(sender)
     }
@@ -36,9 +38,13 @@ final class PracticeEditor: NSTextView {
     }
 
     override func validateUserInterfaceItem(_ item: NSValidatedUserInterfaceItem) -> Bool {
-        if item.action == #selector(paste(_:)) { return true }
+        if item.action == #selector(paste(_:)) {
+            return true
+        }
         return super.validateUserInterfaceItem(item)
     }
+
+    // MARK: - Keyboard Handling
 
     override func keyDown(with event: NSEvent) {
         // Let the IME confirm marked text before interpreting Return as a shortcut.
@@ -47,17 +53,23 @@ final class PracticeEditor: NSTextView {
         {
             if !event.modifierFlags.contains(.shift), !event.isARepeat {
                 session?.togglePause()
-                if session?.isRunning == true { isEditable = true }
+                if session?.isRunning == true {
+                    isEditable = true
+                }
             }
             return
         }
         if let session, session.isPaused {
-            guard Self.isTypingKey(event) else { return }
+            guard Self.isTypingKey(event) else {
+                return
+            }
             if event.keyCode != 51 {
                 guard let character = event.charactersIgnoringModifiers?.first,
                     character.isLetter || character.isNumber || character.isPunctuation
                         || character.isSymbol
-                else { return }
+                else {
+                    return
+                }
             }
             session.togglePause()
             // Restore editing before forwarding this same key to the IME.
@@ -65,17 +77,21 @@ final class PracticeEditor: NSTextView {
         }
         if isEditable {
             if event.keyCode == 53 {
-                session?.cancelComposition()
+                session?.discardPendingKeystrokes()
             } else if Self.isTypingKey(event) {
-                session?.recordKey(isBackspace: event.keyCode == 51)
+                session?.recordKeystroke(isBackspace: event.keyCode == 51)
             }
         }
         super.keyDown(with: event)
-        if !hasMarkedText() { session?.cancelComposition() }
+        if !hasMarkedText() {
+            session?.discardPendingKeystrokes()
+        }
     }
 
     static func isTypingKey(_ event: NSEvent) -> Bool {
-        guard event.modifierFlags.isDisjoint(with: [.command, .control]) else { return false }
+        guard event.modifierFlags.isDisjoint(with: [.command, .control]) else {
+            return false
+        }
         switch event.keyCode {
         case 36, 51, 76, 117: return true  // Return, Backspace, keypad Enter, forward Delete.
         default:
@@ -90,6 +106,50 @@ final class PracticeEditor: NSTextView {
 
 /// Bridges AppKit editing events to the session while the editor owns IME composition.
 struct TypingInputView: NSViewRepresentable {
+    // MARK: - Coordinator
+
+    /// Keeps the reference pointer and score in sync with AppKit editing events.
+    final class Coordinator: NSObject, NSTextViewDelegate {
+        let session: PracticeSession
+
+        init(session: PracticeSession) {
+            self.session = session
+        }
+
+        func textDidChange(_ notification: Notification) {
+            // Marked text can change as the typist selects candidates. Wait for confirmation.
+            guard let editor = notification.object as? NSTextView,
+                !editor.hasMarkedText()
+            else {
+                return
+            }
+            session.updateCommittedText(editor.string)
+            updateCursor(in: editor)
+        }
+
+        func textViewDidChangeSelection(_ notification: Notification) {
+            // A selection notification can arrive before the corresponding text change.
+            guard let editor = notification.object as? NSTextView,
+                !editor.hasMarkedText(), editor.string == session.committedText
+            else {
+                return
+            }
+            updateCursor(in: editor)
+        }
+
+        /// Positions the reference pointer at the start of the selection.
+        private func updateCursor(in editor: NSTextView) {
+            // AppKit selection offsets use UTF-16, while scoring uses Swift characters.
+            let text = editor.string
+            guard let selection = Range(editor.selectedRange(), in: text) else {
+                return
+            }
+            session.movePassageCursor(to: text[..<selection.lowerBound].count)
+        }
+    }
+
+    // MARK: - Editor Configuration
+
     let session: PracticeSession
     let onLoad: (String) -> Void
 
@@ -111,47 +171,25 @@ struct TypingInputView: NSViewRepresentable {
     }
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
-        guard let editor = scrollView.documentView as? NSTextView else { return }
+        guard let editor = scrollView.documentView as? NSTextView else {
+            return
+        }
         // SwiftUI refreshes must leave the IME's composition and selection intact.
-        editor.isEditable = !session.isComplete && !session.isPaused
+        editor.isEditable = !session.isCompleted && !session.isPaused
     }
 
     func makeCoordinator() -> Coordinator {
         Coordinator(session: session)
     }
+}
 
-    /// Keeps the reference pointer and score in sync with AppKit editing events.
-    final class Coordinator: NSObject, NSTextViewDelegate {
-        let session: PracticeSession
-
-        init(session: PracticeSession) {
-            self.session = session
-        }
-
-        func textDidChange(_ notification: Notification) {
-            // Marked text can change as the typist selects candidates. Wait for confirmation.
-            guard let editor = notification.object as? NSTextView,
-                !editor.hasMarkedText()
-            else { return }
-            session.update(committedText: editor.string)
-            updateCursor(in: editor)
-        }
-
-        func textViewDidChangeSelection(_ notification: Notification) {
-            // A selection notification can arrive before the corresponding text change.
-            guard let editor = notification.object as? NSTextView,
-                !editor.hasMarkedText(), editor.string == session.input
-            else { return }
-            updateCursor(in: editor)
-        }
-
-        /// Positions the reference pointer at the start of the selection.
-        private func updateCursor(in editor: NSTextView) {
-            // AppKit selection offsets use UTF-16, while scoring uses Swift characters.
-            let text = editor.string
-            guard let selection = Range(editor.selectedRange(), in: text) else { return }
-            session.moveCursor(to: text[..<selection.lowerBound].count)
-        }
+#Preview {
+    @Previewable @State var session = PracticeSession(
+        referenceText: PracticeConfiguration.initialPassage)
+    TypingInputView(session: session) { passageText in
+        session = PracticeSession(referenceText: passageText)
     }
+    .id(ObjectIdentifier(session))
+    .frame(width: 540, height: 120)
 }
 #endif

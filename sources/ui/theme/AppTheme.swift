@@ -8,7 +8,14 @@ enum AppTheme {
     static let maximumWidth: CGFloat = 960
     static let maximumHeight: CGFloat = 820
 
-    static func canvas(for scheme: ColorScheme) -> Color {
+    /// Centering this container leaves 40% of excess height above the workspace.
+    static func calculateWorkspaceContainerHeight(for height: CGFloat) -> CGFloat {
+        let topShare: CGFloat = 0.4
+        let excess = max(0, height - maximumHeight)
+        return height - 2 * topShare * excess
+    }
+
+    static func resolveCanvasColor(for scheme: ColorScheme) -> Color {
         scheme == .dark
             ? Color(red: 0.098, green: 0.106, blue: 0.125)
             : Color(red: 0.953, green: 0.961, blue: 0.973)
@@ -16,8 +23,8 @@ enum AppTheme {
 }
 
 private struct PracticePanel: ViewModifier {
-    @Environment(\.colorScheme) private var scheme
     let isInput: Bool
+    @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -36,7 +43,7 @@ private struct PracticePanel: ViewModifier {
 }
 
 extension View {
-    func practicePanel(isInput: Bool = false) -> some View {
+    func applyPracticePanelStyle(isInput: Bool = false) -> some View {
         modifier(PracticePanel(isInput: isInput))
     }
 }

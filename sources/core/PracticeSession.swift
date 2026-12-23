@@ -3,142 +3,206 @@ import Observation
 /// Scores committed text against a fixed passage, one Swift character at a time.
 @Observable
 final class PracticeSession {
+    // MARK: - Stored Properties
+
     /// The reference text shared by all attempts in this session.
-    let passage: String
+    let referenceText: String
 
     /// The latest committed editor contents, excluding active IME composition.
-    private(set) var input = ""
+    private(set) var committedText = ""
 
     /// One result per position shared by the input and passage. A match is `true`.
-    private(set) var matches: [Bool] = []
+    private(set) var currentCorrectnessByPosition: [Bool] = []
 
     /// Passage positions that were incorrect at least once, retained across deletions.
-    private(set) var mistakePositions: Set<Int> = []
+    private(set) var positionsEverIncorrect: Set<Int> = []
 
     /// The zero-based character offset of the insertion point in the passage.
-    private(set) var cursor = 0
+    private(set) var cursorPosition = 0
 
-    private var start: ContinuousClock.Instant?
-    private var finish: ContinuousClock.Instant?
-    private var pausedAt: ContinuousClock.Instant?
-    private var keyCount = 0
-    private var pendingKeys = 0
-    private var effectiveKeys = 0
-    private var backspaces = 0
+    // MARK: - Private Properties
 
-    var isPaused: Bool { pausedAt != nil }
-    var isRunning: Bool { start != nil && finish == nil && !isPaused }
+    private var adjustedStartTime: ContinuousClock.Instant?
+    private var completionTime: ContinuousClock.Instant?
+    private var pauseStartTime: ContinuousClock.Instant?
+    private var totalKeystrokeCount = 0
+    private var pendingKeystrokeCount = 0
+    private var effectiveKeystrokeCount = 0
+    private var backspaceCount = 0
 
-    /// Shift the start by each pause so elapsed time excludes all breaks.
-    func togglePause(at now: ContinuousClock.Instant = .now) {
-        guard let start, finish == nil else { return }
-        if let pausedAt {
-            self.start = start.advanced(by: pausedAt.duration(to: now))
-            self.pausedAt = nil
-        } else {
-            pausedAt = now
-        }
+    // MARK: - Computed Properties
+
+    var isPaused: Bool {
+        pauseStartTime != nil
     }
 
-    /// Counts typing keys during composition, before the IME commits any text.
-    func recordKey(isBackspace: Bool = false, at now: ContinuousClock.Instant = .now) {
-        guard finish == nil, !isPaused else { return }
-        if start == nil { start = now }
-        keyCount += 1
-        if isBackspace {
-            backspaces += 1
-            pendingKeys = max(0, pendingKeys - 1)
-        } else {
-            pendingKeys += 1
-        }
-    }
-
-    /// Discards uncommitted codes without changing the total number of observed keys.
-    func cancelComposition() {
-        pendingKeys = 0
-    }
-
-    /// Returns a snapshot using the same monotonic clock for live and final results.
-    func statistics(at now: ContinuousClock.Instant = .now) -> PracticeStatistics {
-        PracticeStatistics(
-            elapsed: start?.duration(to: finish ?? pausedAt ?? now) ?? .zero,
-            keys: keyCount, effectiveKeys: effectiveKeys, backspaces: backspaces,
-            characters: input.count, correct: correct
-        )
-    }
-
-    /// Number of characters that match the passage at the same position.
-    var correct: Int { matches.count { $0 } }
-
-    /// Joins lines without inserting spaces. Existing spaces and punctuation still count.
-    init(passage: String) {
-        self.passage = passage.filter { !$0.isNewline }
+    var isRunning: Bool {
+        adjustedStartTime != nil && completionTime == nil && !isPaused
     }
 
     /// Whether the input has reached the length of a nonempty passage, even with errors.
-    var isComplete: Bool {
-        !passage.isEmpty && input.count >= passage.count
+    var isCompleted: Bool {
+        !referenceText.isEmpty && committedText.count >= referenceText.count
+    }
+
+    /// Number of characters that match the passage at the same position.
+    var correctCharacterCount: Int {
+        currentCorrectnessByPosition.count {
+            $0
+        }
     }
 
     /// The fraction of correct characters, or `nil` when the input is empty.
     ///
     /// Extra characters in the final commit count as errors.
-    var accuracy: Double? {
-        input.isEmpty ? nil : Double(correct) / Double(input.count)
+    var characterAccuracy: Double? {
+        committedText.isEmpty ? nil : Double(correctCharacterCount) / Double(committedText.count)
     }
+
+    // MARK: - Initialization
+
+    /// Joins lines without inserting spaces. Existing spaces and punctuation still count.
+    init(referenceText: String) {
+        self.referenceText = referenceText.filter {
+            !$0.isNewline
+        }
+    }
+
+    // MARK: - Session Control
+
+    /// Shift the start by each pause so elapsed time excludes all breaks.
+    func togglePause(at timestamp: ContinuousClock.Instant = .now) {
+        guard let adjustedStartTime, completionTime == nil else {
+            return
+        }
+        if let pauseStartTime {
+            self.adjustedStartTime = adjustedStartTime.advanced(
+                by: pauseStartTime.duration(to: timestamp))
+            self.pauseStartTime = nil
+        } else {
+            pauseStartTime = timestamp
+        }
+    }
+
+    /// Clears the input, score, and cursor while keeping the same passage.
+    func restartAttempt() {
+        pauseStartTime = nil
+        adjustedStartTime = nil
+        completionTime = nil
+        totalKeystrokeCount = 0
+        pendingKeystrokeCount = 0
+        effectiveKeystrokeCount = 0
+        backspaceCount = 0
+        committedText = ""
+        currentCorrectnessByPosition = []
+        positionsEverIncorrect.removeAll()
+        cursorPosition = 0
+    }
+
+    // MARK: - Keystroke Tracking
+
+    /// Counts typing keys during composition, before the IME commits any text.
+    func recordKeystroke(isBackspace: Bool = false, at timestamp: ContinuousClock.Instant = .now) {
+        guard completionTime == nil, !isPaused else {
+            return
+        }
+        if adjustedStartTime == nil {
+            adjustedStartTime = timestamp
+        }
+        totalKeystrokeCount += 1
+        if isBackspace {
+            backspaceCount += 1
+            pendingKeystrokeCount = max(0, pendingKeystrokeCount - 1)
+        } else {
+            pendingKeystrokeCount += 1
+        }
+    }
+
+    /// Discards uncommitted codes without changing the total number of observed keys.
+    func discardPendingKeystrokes() {
+        pendingKeystrokeCount = 0
+    }
+
+    // MARK: - Text Editing
 
     /// Rescores the attempt and moves the cursor to the end of the compared text.
     ///
-    /// A completed attempt ignores further edits until `retry()`.
+    /// A completed attempt ignores further edits until `restartAttempt()`.
     ///
-    /// - Parameter committedText: The full editor contents after an edit, including
+    /// - Parameter newText: The full editor contents after an edit, including
     ///   any deletions or replacements and excluding unconfirmed IME text.
-    /// - Parameter now: The edit timestamp, also used when no initial key was observed.
-    func update(committedText: String, at now: ContinuousClock.Instant = .now) {
-        guard !isComplete, !isPaused else { return }
-        if start == nil && !committedText.isEmpty { start = now }
-        let previous = input
-        input = committedText
-        matches = zip(passage, input).map { $0 == $1 }
-        mistakePositions.formUnion(matches.indices.filter { !matches[$0] })
-        if pendingKeys > 0 && input != previous {
-            // An IME commit can produce a whole phrase. Only score the changed range.
-            let prefix = zip(previous, input).prefix { $0 == $1 }.count
-            let tail = zip(
-                previous.dropFirst(prefix).reversed(), input.dropFirst(prefix).reversed()
-            )
-            .prefix { $0 == $1 }.count
-            let end = input.count - tail
-            if prefix < end, end <= matches.count, matches[prefix..<end].allSatisfy({ $0 }) {
-                effectiveKeys += pendingKeys
-            }
-            pendingKeys = 0
+    /// - Parameter timestamp: The edit timestamp, also used when no initial key was observed.
+    func updateCommittedText(_ newText: String, at timestamp: ContinuousClock.Instant = .now) {
+        guard !isCompleted, !isPaused else {
+            return
         }
-        cursor = matches.count
-        if isComplete { finish = now }
+        if adjustedStartTime == nil && !newText.isEmpty {
+            adjustedStartTime = timestamp
+        }
+        let previousText = committedText
+        committedText = newText
+        currentCorrectnessByPosition = zip(referenceText, committedText).map {
+            $0 == $1
+        }
+        positionsEverIncorrect.formUnion(
+            currentCorrectnessByPosition.indices.filter {
+                !currentCorrectnessByPosition[$0]
+            })
+        if pendingKeystrokeCount > 0 && committedText != previousText {
+            // An IME commit can produce a whole phrase. Only score the changed range.
+            let commonPrefixLength = zip(previousText, committedText).prefix {
+                $0 == $1
+            }.count
+            let commonSuffixLength = zip(
+                previousText.dropFirst(commonPrefixLength).reversed(),
+                committedText.dropFirst(commonPrefixLength).reversed()
+            )
+            .prefix {
+                $0 == $1
+            }.count
+            let changedRangeEnd = committedText.count - commonSuffixLength
+            if commonPrefixLength < changedRangeEnd,
+                changedRangeEnd <= currentCorrectnessByPosition.count,
+                currentCorrectnessByPosition[commonPrefixLength..<changedRangeEnd].allSatisfy({
+                    $0
+                }
+                )
+            {
+                effectiveKeystrokeCount += pendingKeystrokeCount
+            }
+            pendingKeystrokeCount = 0
+        }
+        cursorPosition = currentCorrectnessByPosition.count
+        if isCompleted {
+            completionTime = timestamp
+        }
     }
 
     /// Moves the reference pointer without changing the score.
     ///
-    /// - Parameter position: A zero-based Swift character offset, clamped to the
+    /// - Parameter characterPosition: A zero-based Swift character offset, clamped to the
     ///   compared text. Convert AppKit UTF-16 offsets before calling this method.
-    func moveCursor(to position: Int) {
-        guard !isComplete, !isPaused else { return }
-        cursor = min(max(0, position), matches.count)
+    func movePassageCursor(to characterPosition: Int) {
+        guard !isCompleted, !isPaused else {
+            return
+        }
+        cursorPosition = min(max(0, characterPosition), currentCorrectnessByPosition.count)
     }
 
-    /// Clears the input, score, and cursor while keeping the same passage.
-    func retry() {
-        pausedAt = nil
-        start = nil
-        finish = nil
-        keyCount = 0
-        pendingKeys = 0
-        effectiveKeys = 0
-        backspaces = 0
-        input = ""
-        matches = []
-        mistakePositions.removeAll()
-        cursor = 0
+    // MARK: - Statistics
+
+    /// Returns a snapshot using the same monotonic clock for live and final results.
+    func makeStatisticsSnapshot(at timestamp: ContinuousClock.Instant = .now) -> PracticeStatistics
+    {
+        PracticeStatistics(
+            elapsedTime: adjustedStartTime?.duration(
+                to: completionTime ?? pauseStartTime ?? timestamp)
+                ?? .zero,
+            totalKeystrokeCount: totalKeystrokeCount,
+            effectiveKeystrokeCount: effectiveKeystrokeCount,
+            backspaceCount: backspaceCount,
+            committedCharacterCount: committedText.count,
+            correctCharacterCount: correctCharacterCount
+        )
     }
 }

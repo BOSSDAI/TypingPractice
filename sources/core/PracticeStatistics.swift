@@ -1,37 +1,78 @@
 /// One attempt's metrics. Undefined rates stay nil until there is enough input.
 struct PracticeStatistics {
-    let elapsed: Duration
-    let keys: Int
+    // MARK: - Stored Properties
+
+    /// 用时
+    ///
+    /// Active practice time, excluding pauses.
+    let elapsedTime: Duration
+
+    /// 总击键
+    ///
+    /// Includes backspaces and keystrokes from canceled compositions.
+    let totalKeystrokeCount: Int
+
+    /// 有效击键
+    ///
     /// Cumulative keys for fully correct commits, excluding erased composition codes.
-    let effectiveKeys: Int
-    let backspaces: Int
+    let effectiveKeystrokeCount: Int
 
+    /// 退格数
+    let backspaceCount: Int
+
+    /// 已打字数
+    let committedCharacterCount: Int
+
+    /// 正确字数
+    let correctCharacterCount: Int
+
+    // MARK: - Computed Properties
+
+    /// 击键有效率
+    ///
     /// Fraction of all observed keys credited to correct commits, including backspaces in the total.
-    var keyEfficiency: Double? {
-        keys > 0 ? Double(effectiveKeys) / Double(keys) : nil
+    var keystrokeEfficiency: Double? {
+        totalKeystrokeCount > 0
+            ? Double(effectiveKeystrokeCount) / Double(totalKeystrokeCount) : nil
     }
-    let characters: Int
-    let correct: Int
 
-    private var seconds: Double { elapsed / .seconds(1) }
-
+    /// 速度（字/分）
+    ///
     /// Correct characters per minute, including punctuation.
-    var speed: Double? {
-        seconds > 0 ? Double(correct) * 60 / seconds : nil
+    var correctCharactersPerMinute: Double? {
+        elapsedSeconds > 0 ? Double(correctCharacterCount) * 60 / elapsedSeconds : nil
     }
 
-    var keysPerSecond: Double? {
-        seconds > 0 && keys > 0 ? Double(keys) / seconds : nil
+    /// 击键（次/秒）
+    var keystrokesPerSecond: Double? {
+        elapsedSeconds > 0 && totalKeystrokeCount > 0
+            ? Double(totalKeystrokeCount) / elapsedSeconds : nil
     }
 
+    /// 码长（键/字）
+    ///
     /// Corrections retain their keystrokes even when the corresponding text is deleted.
-    var codeLength: Double? {
-        characters > 0 && keys > 0 ? Double(keys) / Double(characters) : nil
+    var keystrokesPerCharacter: Double? {
+        committedCharacterCount > 0 && totalKeystrokeCount > 0
+            ? Double(totalKeystrokeCount) / Double(committedCharacterCount) : nil
     }
 
-    var errors: Int { characters - correct }
+    /// 错字数
+    ///
+    /// Current mismatches and extra characters. Corrected mistakes no longer count.
+    var errorCount: Int {
+        committedCharacterCount - correctCharacterCount
+    }
 
+    /// 错误率
+    ///
+    /// Fraction of committed characters that are currently incorrect.
     var errorRate: Double? {
-        characters > 0 ? Double(errors) / Double(characters) : nil
+        committedCharacterCount > 0 ? Double(errorCount) / Double(committedCharacterCount) : nil
+    }
+
+    /// 用时（秒）
+    private var elapsedSeconds: Double {
+        elapsedTime / .seconds(1)
     }
 }

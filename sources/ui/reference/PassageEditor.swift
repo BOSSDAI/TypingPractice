@@ -7,6 +7,12 @@ struct PassageEditor: View {
     @State private var draft = ""
     @FocusState private var isEditing: Bool
 
+    private var characterCount: Int {
+        draft.count {
+            !$0.isNewline
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("写字板")
@@ -24,11 +30,13 @@ struct PassageEditor: View {
                         .allowsHitTesting(false)
                 }
             HStack {
-                Text("\(draft.count { !$0.isNewline }) 字")
+                Text("\(characterCount) 字")
                     .foregroundStyle(.secondary)
                 Spacer()
-                Button("取消", role: .cancel) { dismiss() }
-                    .keyboardShortcut(.cancelAction)
+                Button("取消", role: .cancel) {
+                    dismiss()
+                }
+                .keyboardShortcut(.cancelAction)
                 Button("载入") {
                     onLoad(draft)
                     dismiss()
@@ -42,7 +50,9 @@ struct PassageEditor: View {
         #if os(macOS)
         .frame(minWidth: 420, idealWidth: 560, minHeight: 300, idealHeight: 400)
         #endif
-        .onAppear { isEditing = true }
+        .onAppear {
+            isEditing = true
+        }
     }
 }
 

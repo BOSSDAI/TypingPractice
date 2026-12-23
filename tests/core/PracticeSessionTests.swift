@@ -5,183 +5,333 @@ import Testing
 /// Exercises scoring with committed text snapshots, independent of the installed IME.
 @MainActor
 struct PracticeSessionTests {
-    @Test func joinsPassageLinesWithoutAddingSpaces() {
-        let session = PracticeSession(passage: "清晨，\r\n阳光\n\n穿过\r树叶。\u{2028}Hello world")
-        #expect(session.passage == "清晨，阳光穿过树叶。Hello world")
+    @Test("Loading multiline text removes line breaks and preserves existing spaces")
+    func joinPassageLines() {
+        let multilinePassage = "清晨，\r\n阳光\n\n穿过\r树叶。\u{2028}Hello world"
+
+        let session = PracticeSession(referenceText: multilinePassage)
+
+        #expect(session.referenceText == "清晨，阳光穿过树叶。Hello world")
     }
 
-    @Test func pausesExcludeTimeAndIgnoreInput() {
-        let session = PracticeSession(passage: "你好")
-        let start = ContinuousClock.now
-        session.togglePause(at: start)
+    @Test("Pausing before the first keystroke has no effect")
+    func ignorePauseBeforeStart() {
+        let session = PracticeSession(referenceText: "你好")
+
+        session.togglePause()
+
         #expect(!session.isPaused)
-        session.recordKey(at: start)
-        session.update(committedText: "你", at: start)
+    }
+
+    @Test("A paused attempt ignores keystrokes and committed text")
+    func ignorePausedInput() {
+        let session = PracticeSession(referenceText: "你好")
+        session.recordKeystroke()
+        session.updateCommittedText("你")
+        session.togglePause()
+
+        session.recordKeystroke()
+        session.updateCommittedText("你好")
+
+        #expect(session.committedText == "你")
+        #expect(session.makeStatisticsSnapshot().totalKeystrokeCount == 1)
+    }
+
+    @Test("Elapsed time freezes during a pause and excludes the break after resuming")
+    func excludePausedDuration() {
+        let session = PracticeSession(referenceText: "你好")
+        let start = ContinuousClock.now
+        session.recordKeystroke(at: start)
+
         session.togglePause(at: start + .seconds(2))
-        session.recordKey(at: start + .seconds(3))
-        session.update(committedText: "你好", at: start + .seconds(3))
-        #expect(session.input == "你")
-        #expect(session.statistics(at: start + .seconds(5)).elapsed == .seconds(2))
+        let paused = session.makeStatisticsSnapshot(at: start + .seconds(5))
+
+        #expect(paused.elapsedTime == .seconds(2))
+
+        // After eight seconds paused, only one more second of typing should count.
         session.togglePause(at: start + .seconds(10))
-        session.update(committedText: "你好", at: start + .seconds(11))
-        #expect(session.statistics().elapsed == .seconds(3))
-        #expect(session.statistics().keys == 1)
+        session.updateCommittedText("你好", at: start + .seconds(11))
+
+        #expect(session.makeStatisticsSnapshot().elapsedTime == .seconds(3))
+    }
+
+    @Test("A completed attempt cannot be paused")
+    func ignorePauseAfterCompletion() {
+        let session = PracticeSession(referenceText: "你好")
+        session.updateCommittedText("你好")
+
         session.togglePause()
+
         #expect(!session.isPaused)
-        session.retry()
-        session.recordKey()
+    }
+
+    @Test("Restarting a paused attempt clears the pause and resets the timer")
+    func restartPausedAttempt() {
+        let session = PracticeSession(referenceText: "你好")
+        session.recordKeystroke()
         session.togglePause()
-        session.retry()
+
+        session.restartAttempt()
+
         #expect(!session.isPaused)
-        #expect(session.statistics().elapsed == .zero)
+        #expect(session.makeStatisticsSnapshot().elapsedTime == .zero)
     }
 
-    @Test func correctedPositionsSurviveDeletionUntilRetry() {
-        let session = PracticeSession(passage: "清晨，阳光")
-        session.update(committedText: "清城")
-        session.update(committedText: "清")
-        session.update(committedText: "清晨，")
-        #expect(session.mistakePositions == [1])
-        #expect(session.accuracy == 1)
-        session.update(committedText: "清晨，洋")
-        session.update(committedText: "清晨，阳光")
-        #expect(session.mistakePositions == [1, 3])
-        #expect(session.correct == 5)
-        session.retry()
-        #expect(session.mistakePositions.isEmpty)
+    @Test("Corrected positions survive deletion and remain marked until restart")
+    func preserveMistakeHistory() {
+        let session = PracticeSession(referenceText: "清晨，阳光")
+
+        // Deleting the wrong character must preserve its position for highlighting.
+        session.updateCommittedText("清城")
+        session.updateCommittedText("清")
+        session.updateCommittedText("清晨，")
+
+        #expect(session.positionsEverIncorrect == [1])
+        #expect(session.characterAccuracy == 1)
+
+        // A later correction adds a second position without losing the first.
+        session.updateCommittedText("清晨，洋")
+        session.updateCommittedText("清晨，阳光")
+
+        #expect(session.positionsEverIncorrect == [1, 3])
+        #expect(session.correctCharacterCount == 5)
+
+        session.restartAttempt()
+
+        #expect(session.positionsEverIncorrect.isEmpty)
     }
 
-    @Test func effectiveKeysCreditOnlyCorrectCommits() {
-        let session = PracticeSession(passage: "中国人")
-        for _ in 0..<4 { session.recordKey() }
-        session.update(committedText: "中果")
-        #expect(session.statistics().effectiveKeys == 0)
-        session.recordKey(isBackspace: true)
-        session.update(committedText: "中")
-        for _ in 0..<3 { session.recordKey() }
-        session.update(committedText: "中国人")
-        session.recordKey(isBackspace: true)
-        let stats = session.statistics()
-        #expect(stats.keys == 8)
-        #expect(stats.effectiveKeys == 3)
-        #expect(stats.keyEfficiency == 0.375)
-        #expect(stats.backspaces == 1)
-        session.retry()
-        #expect(session.statistics().backspaces == 0)
-        #expect(session.statistics().keyEfficiency == nil)
-        #expect(session.statistics().effectiveKeys == 0)
+    @Test("Only fully correct commits earn effective keystrokes")
+    func creditCorrectCommits() {
+        let session = PracticeSession(referenceText: "中国人")
+
+        for _ in 0..<4 {
+            session.recordKeystroke()
+        }
+        session.updateCommittedText("中果")
+
+        #expect(session.makeStatisticsSnapshot().effectiveKeystrokeCount == 0)
+
+        // Only the replacement phrase earns credit, even though 中 was already correct.
+        session.recordKeystroke(isBackspace: true)
+        session.updateCommittedText("中")
+        for _ in 0..<3 {
+            session.recordKeystroke()
+        }
+        session.updateCommittedText("中国人")
+        session.recordKeystroke(isBackspace: true)
+        let stats = session.makeStatisticsSnapshot()
+
+        #expect(stats.totalKeystrokeCount == 8)
+        #expect(stats.effectiveKeystrokeCount == 3)
+        #expect(stats.keystrokeEfficiency == 0.375)
+        #expect(stats.backspaceCount == 1)
     }
 
-    @Test func discardedCompositionKeysOnlyCountTowardTotal() {
-        let session = PracticeSession(passage: "你好")
-        session.recordKey()
-        session.cancelComposition()
-        session.recordKey()
-        session.recordKey()
-        session.recordKey(isBackspace: true)
-        session.recordKey()
-        session.update(committedText: "你好")
-        let stats = session.statistics()
-        #expect(stats.keys == 5)
-        #expect(stats.backspaces == 1)
-        #expect(stats.effectiveKeys == 2)
+    @Test("Canceled and erased composition keys count only toward total keystrokes")
+    func discardComposition() {
+        let session = PracticeSession(referenceText: "你好")
+
+        session.recordKeystroke()
+        session.discardPendingKeystrokes()
+        session.recordKeystroke()
+        session.recordKeystroke()
+        session.recordKeystroke(isBackspace: true)
+        session.recordKeystroke()
+        session.updateCommittedText("你好")
+        let stats = session.makeStatisticsSnapshot()
+
+        #expect(stats.totalKeystrokeCount == 5)
+        #expect(stats.backspaceCount == 1)
+        #expect(stats.effectiveKeystrokeCount == 2)
     }
 
-    @Test func timingIncludesCompositionAndFreezesAtCompletion() {
-        let session = PracticeSession(passage: "中国")
+    @Test("The first composition key starts timing before text is committed")
+    func startTimingOnFirstKey() {
+        let session = PracticeSession(referenceText: "中国")
         let start = ContinuousClock.now
-        session.recordKey(at: start)
-        session.recordKey(at: start + .milliseconds(250))
+
+        session.recordKeystroke(at: start)
+        let initialStatistics = session.makeStatisticsSnapshot(at: start)
+
         #expect(session.isRunning)
-        #expect(session.statistics(at: start).speed == nil)
-        #expect(session.statistics(at: start).codeLength == nil)
-        session.update(committedText: "中果", at: start + .seconds(2))
-        session.recordKey(at: start + .seconds(3))
-        let result = session.statistics(at: start + .seconds(20))
+        #expect(initialStatistics.correctCharactersPerMinute == nil)
+        #expect(initialStatistics.keystrokesPerCharacter == nil)
+    }
+
+    @Test("Completion freezes timing and scores even if more keys arrive")
+    func freezeCompletedStatistics() {
+        let session = PracticeSession(referenceText: "中国")
+        let start = ContinuousClock.now
+        session.recordKeystroke(at: start)
+        session.recordKeystroke(at: start + .milliseconds(250))
+
+        session.updateCommittedText("中果", at: start + .seconds(2))
+        session.recordKeystroke(at: start + .seconds(3))
+        let result = session.makeStatisticsSnapshot(at: start + .seconds(20))
+
         #expect(!session.isRunning)
-        #expect(result.elapsed == .seconds(2))
-        #expect(result.speed == 30)
-        #expect(result.keysPerSecond == 1)
-        #expect(result.codeLength == 1)
+        #expect(result.elapsedTime == .seconds(2))
+        #expect(result.correctCharactersPerMinute == 30)
+        #expect(result.keystrokesPerSecond == 1)
+        #expect(result.keystrokesPerCharacter == 1)
+        #expect(result.errorCount == 1)
         #expect(result.errorRate == 0.5)
-        session.retry()
-        let reset = session.statistics()
-        #expect(reset.elapsed == .zero)
-        #expect(reset.keys == 0)
+    }
+
+    @Test("Restarting clears elapsed time, errors and keystroke statistics")
+    func resetAttemptStatistics() {
+        let session = PracticeSession(referenceText: "中国")
+        session.recordKeystroke()
+        session.updateCommittedText("中")
+        session.recordKeystroke(isBackspace: true)
+        session.updateCommittedText("")
+        session.recordKeystroke()
+        session.updateCommittedText("中果")
+
+        session.restartAttempt()
+        let reset = session.makeStatisticsSnapshot()
+
+        #expect(reset.elapsedTime == .zero)
+        #expect(reset.totalKeystrokeCount == 0)
+        #expect(reset.backspaceCount == 0)
+        #expect(reset.effectiveKeystrokeCount == 0)
+        #expect(reset.keystrokeEfficiency == nil)
+        #expect(reset.errorCount == 0)
         #expect(reset.errorRate == nil)
     }
 
-    @Test func correctionsKeepKeystrokesAndMilliseconds() {
-        let session = PracticeSession(passage: "你好")
+    @Test("Corrections preserve keystroke totals and millisecond timing")
+    func retainCorrectionTiming() {
+        let session = PracticeSession(referenceText: "你好")
         let start = ContinuousClock.now
-        session.recordKey(at: start)
-        session.update(committedText: "你", at: start)
-        session.recordKey(at: start + .milliseconds(100))
-        session.update(committedText: "", at: start + .milliseconds(100))
-        session.recordKey(at: start + .milliseconds(200))
-        session.update(committedText: "你好", at: start + .milliseconds(1234))
-        let stats = session.statistics()
-        #expect(stats.elapsed == .milliseconds(1234))
-        #expect(stats.codeLength == 1.5)
-        #expect(stats.errors == 0)
+
+        session.recordKeystroke(at: start)
+        session.updateCommittedText("你", at: start)
+        session.recordKeystroke(at: start + .milliseconds(100))
+        session.updateCommittedText("", at: start + .milliseconds(100))
+        session.recordKeystroke(at: start + .milliseconds(200))
+        session.updateCommittedText("你好", at: start + .milliseconds(1234))
+        let stats = session.makeStatisticsSnapshot()
+
+        #expect(stats.elapsedTime == .milliseconds(1234))
+        #expect(stats.keystrokesPerCharacter == 1.5)
+        #expect(stats.errorCount == 0)
     }
 
-    @Test func correctionsReplacePreviousScore() {
-        let session = PracticeSession(passage: "中国人")
-        #expect(session.accuracy == nil)
-        session.update(committedText: "中果")
-        #expect(session.accuracy == 0.5)
-        session.update(committedText: "中")
-        #expect(session.accuracy == 1)
-        #expect(!session.isComplete)
-        session.update(committedText: "中国人")
-        #expect(session.correct == 3)
-        #expect(session.isComplete)
+    @Test("Deleting a mismatch restores accuracy before completion")
+    func rescoreEditedText() {
+        let session = PracticeSession(referenceText: "中国人")
+
+        let initialAccuracy = session.characterAccuracy
+
+        #expect(initialAccuracy == nil)
+
+        // Removing the mismatch restores accuracy before the passage is complete.
+        session.updateCommittedText("中果")
+
+        #expect(session.characterAccuracy == 0.5)
+
+        session.updateCommittedText("中")
+
+        #expect(session.characterAccuracy == 1)
+        #expect(!session.isCompleted)
+
+        session.updateCommittedText("中国人")
+
+        #expect(session.correctCharacterCount == 3)
+        #expect(session.isCompleted)
     }
 
-    @Test func multiCharacterCommitCountsOverflowAsErrors() {
-        let session = PracticeSession(passage: "中国")
-        session.update(committedText: "中国人民")
-        #expect(session.isComplete)
-        #expect(session.accuracy == 0.5)
+    @Test("Characters beyond the passage length count as errors")
+    func countOverflowErrors() {
+        let session = PracticeSession(referenceText: "中国")
+
+        session.updateCommittedText("中国人民")
+
+        #expect(session.isCompleted)
+        #expect(session.characterAccuracy == 0.5)
     }
 
-    @Test func completionFreezesUntilRetry() {
-        let session = PracticeSession(passage: "你好")
-        session.update(committedText: "你号")
-        session.update(committedText: "你好")
-        #expect(session.accuracy == 0.5)
-        session.retry()
-        #expect(session.passage == "你好")
-        #expect(session.input.isEmpty)
-        #expect(session.correct == 0)
-        #expect(!session.isComplete)
+    @Test("Editing a completed attempt cannot change its score")
+    func ignoreEditsAfterCompletion() {
+        let session = PracticeSession(referenceText: "你好")
+
+        session.updateCommittedText("你号")
+        session.updateCommittedText("你好")
+
+        #expect(session.characterAccuracy == 0.5)
     }
 
-    @Test func comparesExtendedGraphemeClusters() {
-        let session = PracticeSession(passage: "👩‍💻好")
-        session.update(committedText: "👩‍💻")
-        #expect(session.correct == 1)
-        #expect(session.cursor == 1)
-        #expect(!session.isComplete)
+    @Test("Restarting clears the input and score while keeping the passage")
+    func retainPassageOnRestart() {
+        let session = PracticeSession(referenceText: "你好")
+        session.updateCommittedText("你号")
+
+        session.restartAttempt()
+
+        #expect(session.referenceText == "你好")
+        #expect(session.committedText.isEmpty)
+        #expect(session.correctCharacterCount == 0)
+        #expect(!session.isCompleted)
     }
 
-    @Test func referenceFeedbackTracksCorrectionsAndRetry() {
-        let session = PracticeSession(passage: "清晨，阳光")
-        session.update(committedText: "清城，")
-        #expect(session.matches == [true, false, true])
-        #expect(session.cursor == 3)
-        session.moveCursor(to: 1)
-        #expect(session.cursor == 1)
-        #expect(session.correct == 2)
-        session.update(committedText: "清晨")
-        #expect(session.matches == [true, true])
-        #expect(session.cursor == 2)
-        session.update(committedText: "清晨，阳光")
-        session.moveCursor(to: 0)
-        #expect(session.cursor == session.passage.count)
-        session.retry()
-        #expect(session.matches.isEmpty)
-        #expect(session.cursor == 0)
+    @Test("A multi-scalar emoji advances the cursor by one character")
+    func countGraphemeClusters() {
+        let session = PracticeSession(referenceText: "👩‍💻好")
+
+        session.updateCommittedText("👩‍💻")
+
+        #expect(session.correctCharacterCount == 1)
+        #expect(session.cursorPosition == 1)
+        #expect(!session.isCompleted)
+    }
+
+    @Test("Replacing an incorrect suffix updates highlighting and cursor position")
+    func updateReferenceFeedback() {
+        let session = PracticeSession(referenceText: "清晨，阳光")
+
+        session.updateCommittedText("清城，")
+
+        #expect(session.currentCorrectnessByPosition == [true, false, true])
+        #expect(session.cursorPosition == 3)
+
+        // Replacing the incorrect suffix updates both feedback and cursor position.
+        session.updateCommittedText("清晨")
+
+        #expect(session.currentCorrectnessByPosition == [true, true])
+        #expect(session.cursorPosition == 2)
+    }
+
+    @Test("Moving the cursor leaves the score unchanged")
+    func preserveScoreOnCursorMove() {
+        let session = PracticeSession(referenceText: "清晨，阳光")
+        session.updateCommittedText("清城，")
+
+        session.movePassageCursor(to: 1)
+
+        #expect(session.cursorPosition == 1)
+        #expect(session.correctCharacterCount == 2)
+    }
+
+    @Test("The cursor stays at the end after completion")
+    func lockCompletedCursor() {
+        let session = PracticeSession(referenceText: "清晨，阳光")
+        session.updateCommittedText("清晨，阳光")
+
+        session.movePassageCursor(to: 0)
+
+        #expect(session.cursorPosition == session.referenceText.count)
+    }
+
+    @Test("Restarting clears character feedback and returns the cursor to the start")
+    func resetReferenceFeedback() {
+        let session = PracticeSession(referenceText: "清晨，阳光")
+        session.updateCommittedText("清晨，阳光")
+
+        session.restartAttempt()
+
+        #expect(session.currentCorrectnessByPosition.isEmpty)
+        #expect(session.cursorPosition == 0)
     }
 }

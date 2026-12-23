@@ -40,7 +40,7 @@ struct PracticeStatistics {
     ///
     /// Correct characters per minute, including punctuation.
     var correctCharactersPerMinute: Double? {
-        elapsedSeconds > 0 ? Double(correctCharacterCount) * 60 / elapsedSeconds : nil
+        Self.calculateSpeed(correctCharacterCount: correctCharacterCount, elapsedTime: elapsedTime)
     }
 
     /// 击键（次/秒）
@@ -74,5 +74,13 @@ struct PracticeStatistics {
     /// 用时（秒）
     private var elapsedSeconds: Double {
         elapsedTime / .seconds(1)
+    }
+
+    // MARK: - Shared Calculations
+
+    /// The live display and the completed attempt's graph use the same running average.
+    static func calculateSpeed(correctCharacterCount: Int, elapsedTime: Duration) -> Double? {
+        let seconds = elapsedTime / .seconds(1)
+        return seconds > 0 ? Double(correctCharacterCount) * 60 / seconds : nil
     }
 }

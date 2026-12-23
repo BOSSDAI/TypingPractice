@@ -40,6 +40,26 @@ struct PracticeSessionTests {
         let session = PracticeSession(passage: "👩‍💻好")
         session.update(committedText: "👩‍💻")
         #expect(session.correct == 1)
+        #expect(session.cursor == 1)
         #expect(!session.isComplete)
+    }
+
+    @Test func referenceFeedbackTracksCorrectionsAndRetry() {
+        let session = PracticeSession(passage: "清晨，阳光")
+        session.update(committedText: "清城，")
+        #expect(session.matches == [true, false, true])
+        #expect(session.cursor == 3)
+        session.moveCursor(to: 1)
+        #expect(session.cursor == 1)
+        #expect(session.correct == 2)
+        session.update(committedText: "清晨")
+        #expect(session.matches == [true, true])
+        #expect(session.cursor == 2)
+        session.update(committedText: "清晨，阳光")
+        session.moveCursor(to: 0)
+        #expect(session.cursor == session.passage.count)
+        session.retry()
+        #expect(session.matches.isEmpty)
+        #expect(session.cursor == 0)
     }
 }

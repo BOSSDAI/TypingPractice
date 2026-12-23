@@ -34,17 +34,17 @@ struct TypingInputView: NSViewRepresentable {
         editor.isEditable = !session.isComplete
     }
 
-    /// - Returns: The delegate that forwards committed edits to this session.
+    /// - Returns: The delegate that forwards committed edits and caret movements to this session.
     func makeCoordinator() -> Coordinator {
         Coordinator(session: session)
     }
 
-    /// Keeps the score in sync with AppKit editing events.
+    /// Keeps the reference pointer and score in sync with AppKit editing events.
     final class Coordinator: NSObject, NSTextViewDelegate {
         /// The session associated with this editor for its lifetime.
         let session: PracticeSession
 
-        /// - Parameter session: The destination for edits.
+        /// - Parameter session: The destination for edits and selection changes.
         init(session: PracticeSession) {
             self.session = session
         }
@@ -57,6 +57,27 @@ struct TypingInputView: NSViewRepresentable {
             guard let editor = notification.object as? NSTextView,
                   !editor.hasMarkedText() else { return }
             session.update(committedText: editor.string)
+            updateCursor(in: editor)
+        }
+
+        /// Tracks caret movement independently of text edits.
+        ///
+        /// - Parameter notification: A selection change from the active text view.
+        func textViewDidChangeSelection(_ notification: Notification) {
+            // A selection notification can arrive before the corresponding text change.
+            guard let editor = notification.object as? NSTextView,
+                  !editor.hasMarkedText(), editor.string == session.input else { return }
+            updateCursor(in: editor)
+        }
+
+        /// Positions the reference pointer at the start of the selection.
+        ///
+        /// - Parameter editor: The text view whose contents match the session input.
+        private func updateCursor(in editor: NSTextView) {
+            // AppKit selection offsets use UTF-16, while scoring uses Swift characters.
+            let text = editor.string
+            guard let selection = Range(editor.selectedRange(), in: text) else { return }
+            session.moveCursor(to: text[..<selection.lowerBound].count)
         }
     }
 }

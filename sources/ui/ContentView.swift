@@ -24,8 +24,11 @@ struct ContentView: View {
                 Label("原文", systemImage: "book")
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(.secondary)
-                Text(verbatim: session.passage)
+                referenceText
                     .font(.title2)
+                    .lineSpacing(8)
+                    .textRenderer(PassageRenderer())
+                    .padding(.bottom, 7)
                     .textSelection(.enabled)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -62,6 +65,55 @@ struct ContentView: View {
                 session.retry()
                 attempt += 1
             }
+        }
+    }
+
+    /// The scored passage with a cursor target only while the attempt is active.
+    private var referenceText: Text {
+        var result = AttributedString(session.passage)
+        let matches = session.matches
+        let cursor = session.cursor
+        var index = result.startIndex
+        for match in matches {
+            let end = result.characters.index(after: index)
+            result[index..<end].foregroundColor = match ? .green : .red
+            index = end
+        }
+        guard !session.isComplete else { return Text(result) }
+        let split = result.characters.index(result.startIndex, offsetBy: cursor)
+        let prefix = Text(AttributedString(result[..<split]))
+        let suffix = Text(AttributedString(result[split...])).customAttribute(CursorTarget())
+        return Text("\(prefix)\(suffix)")
+    }
+}
+
+/// Marks the suffix starting at the caret without inserting a character into the passage.
+private struct CursorTarget: TextAttribute {}
+
+/// Draws a pointer below the caret without changing character spacing.
+private struct PassageRenderer: TextRenderer {
+    /// Renders the passage and marks the first line containing the cursor target.
+    ///
+    /// - Parameters:
+    ///   - layout: The wrapped lines and glyph runs supplied by SwiftUI.
+    ///   - context: The drawing destination for both the text and the pointer.
+    func draw(layout: Text.Layout, in context: inout GraphicsContext) {
+        var marked = false
+        for line in layout {
+            context.draw(line)
+            // Use the first marked run so the pointer follows wrapping without taking up space.
+            guard !marked, let run = line.first(where: { $0[CursorTarget.self] != nil }) else {
+                continue
+            }
+            let x = run.typographicBounds.rect.minX
+            let y = line.typographicBounds.rect.maxY
+            var pointer = Path()
+            pointer.move(to: CGPoint(x: x, y: y))
+            pointer.addLine(to: CGPoint(x: x - 4, y: y + 6))
+            pointer.addLine(to: CGPoint(x: x + 4, y: y + 6))
+            pointer.closeSubpath()
+            context.fill(pointer, with: .color(.blue))
+            marked = true
         }
     }
 }

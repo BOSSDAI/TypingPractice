@@ -24,15 +24,13 @@ struct PassageEditor: View {
                         .allowsHitTesting(false)
                 }
             HStack {
-                Text("\(draft.count) 字")
+                Text("\(draft.count { !$0.isNewline }) 字")
                     .foregroundStyle(.secondary)
                 Spacer()
                 Button("取消", role: .cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                 Button("载入") {
-                    onLoad(
-                        draft.replacingOccurrences(of: "\r\n", with: "\n")
-                            .replacingOccurrences(of: "\r", with: "\n"))
+                    onLoad(draft)
                     dismiss()
                 }
                 .keyboardShortcut(.return, modifiers: .command)

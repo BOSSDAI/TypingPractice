@@ -57,9 +57,9 @@ final class PracticeSession {
     /// Number of characters that match the passage at the same position.
     var correct: Int { matches.count { $0 } }
 
-    /// Starts an empty attempt that scores punctuation and whitespace like any other character.
+    /// Joins lines without inserting spaces. Existing spaces and punctuation still count.
     init(passage: String) {
-        self.passage = passage
+        self.passage = passage.filter { !$0.isNewline }
     }
 
     /// Whether the input has reached the length of a nonempty passage, even with errors.

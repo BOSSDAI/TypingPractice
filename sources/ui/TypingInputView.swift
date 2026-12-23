@@ -3,8 +3,42 @@ import AppKit
 import SwiftUI
 
 /// Observes only this editor's key events before AppKit handles composition.
-private final class PracticeEditor: NSTextView {
+final class PracticeEditor: NSTextView {
     weak var session: PracticeSession?
+    var onLoad: ((String) -> Void)?
+
+    override func paste(_ sender: Any?) {
+        loadPassage(from: .general)
+    }
+
+    /// Pasting replaces the exercise, never the scored input.
+    func loadPassage(from pasteboard: NSPasteboard) {
+        guard let text = pasteboard.string(forType: .string),
+            !text.allSatisfy(\.isWhitespace)
+        else {
+            NSSound.beep()
+            return
+        }
+        onLoad?(text)
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        window?.makeFirstResponder(self)
+    }
+
+    override func pasteAsPlainText(_ sender: Any?) {
+        paste(sender)
+    }
+
+    override func pasteAsRichText(_ sender: Any?) {
+        paste(sender)
+    }
+
+    override func validateUserInterfaceItem(_ item: NSValidatedUserInterfaceItem) -> Bool {
+        if item.action == #selector(paste(_:)) { return true }
+        return super.validateUserInterfaceItem(item)
+    }
 
     override func keyDown(with event: NSEvent) {
         if isEditable {
@@ -35,11 +69,13 @@ private final class PracticeEditor: NSTextView {
 /// Bridges AppKit editing events to the session while the editor owns IME composition.
 struct TypingInputView: NSViewRepresentable {
     let session: PracticeSession
+    let onLoad: (String) -> Void
 
     func makeNSView(context: Context) -> NSScrollView {
         let scrollView = PracticeEditor.scrollableTextView()
         if let editor = scrollView.documentView as? PracticeEditor {
             editor.session = session
+            editor.onLoad = onLoad
             editor.isRichText = false
             // Match the leading edge of the SwiftUI reference text.
             editor.textContainer?.lineFragmentPadding = 0

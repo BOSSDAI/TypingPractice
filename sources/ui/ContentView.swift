@@ -105,7 +105,7 @@ struct ContentView: View {
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(Color.accentColor)
                 #if os(macOS)
-                TypingInputView(session: session)
+                TypingInputView(session: session, onLoad: loadPassage)
                     .id(attempt)
                 #else
                 TextEditor(
@@ -132,11 +132,7 @@ struct ContentView: View {
         .frame(maxWidth: .infinity, alignment: .center)
         .navigationTitle("五笔跟打器")
         .sheet(isPresented: $showsPassageEditor) {
-            PassageEditor { passage in
-                session = PracticeSession(passage: passage)
-                attempt += 1
-                referencePosition.scrollTo(edge: .top)
-            }
+            PassageEditor(onLoad: loadPassage)
         }
         .toolbar {
             Button("重打", systemImage: "arrow.counterclockwise") {
@@ -144,6 +140,13 @@ struct ContentView: View {
                 attempt += 1
             }
         }
+    }
+
+    private func loadPassage(_ text: String) {
+        guard !text.allSatisfy(\.isWhitespace) else { return }
+        session = PracticeSession(passage: text)
+        attempt += 1
+        referencePosition.scrollTo(edge: .top)
     }
 
     /// Track edits independently of scrolling so the reader can browse between keystrokes.

@@ -10,11 +10,7 @@ struct ContentView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             StatisticsPanel(session: session)
-            ProgressView(
-                value: Double(min(session.input.count, session.passage.count)),
-                total: Double(session.passage.count)
-            )
-            .accessibilityLabel("跟打进度")
+            PassageProgress(completed: session.matches.count, total: session.passage.count)
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Label("原文", systemImage: "book")
@@ -98,6 +94,45 @@ struct ContentView: View {
         let prefix = Text(AttributedString(result[..<split]))
         let suffix = Text(AttributedString(result[split...])).customAttribute(CursorTarget())
         return Text("\(prefix)\(suffix)")
+    }
+}
+
+/// Counts reached positions, including errors, independently of typing accuracy.
+private struct PassageProgress: View {
+    let completed: Int
+    let total: Int
+
+    var body: some View {
+        let fraction = total > 0 ? Double(completed) / Double(total) : 0
+        let percent = fraction.formatted(
+            .percent.precision(.fractionLength(0...1)).rounded(rule: .down))
+        let counts = Text("已打 \(completed) / \(total) 字")
+        let summary = HStack(spacing: 12) {
+            Text("剩余 \(total - completed) 字")
+                .foregroundStyle(.secondary)
+            Text(verbatim: percent)
+                .fontWeight(.semibold)
+                .foregroundStyle(Color.accentColor)
+        }
+
+        VStack(alignment: .leading, spacing: 6) {
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    counts
+                    Spacer(minLength: 16)
+                    summary
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    counts
+                    summary
+                }
+            }
+            .font(.subheadline)
+            .monospacedDigit()
+            ProgressView(value: fraction)
+                .accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

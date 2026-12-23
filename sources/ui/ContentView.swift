@@ -9,9 +9,11 @@ struct ContentView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             StatisticsPanel(session: session)
-            ProgressView(value: Double(min(session.input.count, session.passage.count)),
-                         total: Double(session.passage.count))
-                .accessibilityLabel("跟打进度")
+            ProgressView(
+                value: Double(min(session.input.count, session.passage.count)),
+                total: Double(session.passage.count)
+            )
+            .accessibilityLabel("跟打进度")
             VStack(alignment: .leading, spacing: 10) {
                 Label("原文", systemImage: "book")
                     .font(.subheadline.weight(.medium))
@@ -35,10 +37,12 @@ struct ContentView: View {
                 TypingInputView(session: session)
                     .id(attempt)
                 #else
-                TextEditor(text: Binding(
-                    get: { session.input },
-                    set: { session.update(committedText: $0) }
-                ))
+                TextEditor(
+                    text: Binding(
+                        get: { session.input },
+                        set: { session.update(committedText: $0) }
+                    )
+                )
                 .disabled(session.isComplete)
                 #endif
             }
@@ -86,11 +90,6 @@ private struct CursorTarget: TextAttribute {}
 
 /// Draws a pointer below the caret without changing character spacing.
 private struct PassageRenderer: TextRenderer {
-    /// Renders the passage and marks the first line containing the cursor target.
-    ///
-    /// - Parameters:
-    ///   - layout: The wrapped lines and glyph runs supplied by SwiftUI.
-    ///   - context: The drawing destination for both the text and the pointer.
     func draw(layout: Text.Layout, in context: inout GraphicsContext) {
         var marked = false
         for line in layout {

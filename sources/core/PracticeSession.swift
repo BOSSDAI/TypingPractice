@@ -12,7 +12,7 @@ final class PracticeSession {
     /// One result per position shared by the input and passage. A match is `true`.
     private(set) var matches: [Bool] = []
 
-    /// Character offset in the passage. The end position hides the pointer on completion.
+    /// The zero-based character offset of the insertion point in the passage.
     private(set) var cursor = 0
 
     private var start: ContinuousClock.Instant?
@@ -54,9 +54,7 @@ final class PracticeSession {
     /// Number of characters that match the passage at the same position.
     var correct: Int { matches.count { $0 } }
 
-    /// Creates an empty attempt.
-    ///
-    /// - Parameter passage: The text to copy, including punctuation and whitespace.
+    /// Starts an empty attempt that scores punctuation and whitespace like any other character.
     init(passage: String) {
         self.passage = passage
     }
@@ -66,13 +64,15 @@ final class PracticeSession {
         !passage.isEmpty && input.count >= passage.count
     }
 
-    /// Fraction of correct input characters, or `nil` before any text is committed.
+    /// The fraction of correct characters, or `nil` when the input is empty.
+    ///
     /// Extra characters in the final commit count as errors.
     var accuracy: Double? {
         input.isEmpty ? nil : Double(correct) / Double(input.count)
     }
 
     /// Rescores the attempt and moves the cursor to the end of the compared text.
+    ///
     /// A completed attempt ignores further edits until `retry()`.
     ///
     /// - Parameter committedText: The full editor contents after an edit, including

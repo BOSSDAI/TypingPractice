@@ -7,6 +7,7 @@ import SwiftUI
             ContentView()
         }
         #if os(macOS)
+        .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 900, height: 600)
         #endif
     }

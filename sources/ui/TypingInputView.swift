@@ -95,7 +95,9 @@ struct TypingInputView: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSScrollView {
         let scrollView = PracticeEditor.scrollableTextView()
+        scrollView.drawsBackground = false
         if let editor = scrollView.documentView as? PracticeEditor {
+            editor.drawsBackground = false
             editor.session = session
             editor.onLoad = onLoad
             editor.isRichText = false

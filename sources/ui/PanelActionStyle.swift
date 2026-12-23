@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Shared visual feedback for actions in practice panel headers.
 struct PanelActionStyle: ButtonStyle {
+    var showsChevron = true
     @State private var isHovered = false
 
     func makeBody(configuration: Configuration) -> some View {
@@ -9,9 +10,11 @@ struct PanelActionStyle: ButtonStyle {
             configuration.label
                 .labelStyle(.titleAndIcon)
             Spacer(minLength: 0)
-            Image(systemName: "chevron.down")
-                .imageScale(.small)
-                .accessibilityHidden(true)
+            if showsChevron {
+                Image(systemName: "chevron.down")
+                    .imageScale(.small)
+                    .accessibilityHidden(true)
+            }
         }
         .font(.subheadline.weight(.medium))
         .frame(minWidth: 88)

@@ -128,8 +128,7 @@ struct StatisticsPanel: View {
             }
             PassageProgress(completed: session.matches.count, total: session.passage.count)
         }
-        .padding(16)
-        .background(.secondary.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
+        .practicePanel()
     }
 
     private func visibility(of metric: Metric) -> Binding<Bool> {

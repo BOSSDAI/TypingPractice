@@ -15,13 +15,17 @@ struct ContentView: View {
     private let referenceHeight: CGFloat = 120
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: AppTheme.panelSpacing) {
             StatisticsPanel(session: session)
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline) {
                     Label("原文", systemImage: "book")
                         .foregroundStyle(.secondary)
                     Spacer()
+                    #if os(macOS)
+                    Text("⌘V 从剪贴板载文")
+                        .foregroundStyle(Color.secondary)
+                    #endif
                     Button {
                         showsPassageOptions.toggle()
                     } label: {
@@ -97,24 +101,30 @@ struct ContentView: View {
                 .padding(.horizontal, -4)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(16)
-            .background(.secondary.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
+            .practicePanel()
 
             VStack(alignment: .leading, spacing: 10) {
-                HStack {
+                HStack(alignment: .firstTextBaseline) {
                     Label("输入区", systemImage: "keyboard")
+                        .foregroundStyle(Color.accentColor)
                     Spacer()
                     #if os(macOS)
                     if session.isPaused {
                         Label("已暂停，输入文字或按回车继续", systemImage: "pause.circle")
+                            .foregroundStyle(Color.accentColor)
                     } else if !session.isComplete {
-                        Text("回车暂停 · ⌘V 载文")
-                            .foregroundStyle(.secondary)
+                        Text("回车暂停")
+                            .foregroundStyle(Color.secondary)
                     }
                     #endif
+                    Button("重打", systemImage: "arrow.counterclockwise") {
+                        session.retry()
+                        attempt += 1
+                    }
+                    .buttonStyle(PanelActionStyle(showsChevron: false))
+                    .fixedSize()
                 }
                 .font(.subheadline.weight(.medium))
-                .foregroundStyle(Color.accentColor)
                 #if os(macOS)
                 TypingInputView(session: session, onLoad: loadPassage)
                     .id(attempt)
@@ -126,30 +136,25 @@ struct ContentView: View {
                     )
                 )
                 .font(.title)
+                .scrollContentBackground(.hidden)
                 .disabled(session.isComplete)
                 #endif
             }
-            .frame(minHeight: 86, alignment: .topLeading)
-            .padding(16)
-            .background(.background, in: RoundedRectangle(cornerRadius: 12))
-            .overlay {
-                RoundedRectangle(cornerRadius: 12)
-                    .strokeBorder(Color.accentColor.opacity(0.4))
-                    .allowsHitTesting(false)
-            }
+            .frame(minHeight: 64, alignment: .topLeading)
+            .practicePanel(isInput: true)
         }
-        .padding()
-        .frame(maxWidth: 900)
-        .frame(maxWidth: .infinity, alignment: .center)
-        .navigationTitle("五笔跟打器")
+        .padding(.horizontal, AppTheme.horizontalMargin)
+        .padding(.top, AppTheme.topMargin)
+        .padding(.bottom, AppTheme.bottomMargin)
+        .frame(maxWidth: AppTheme.maximumWidth, maxHeight: AppTheme.maximumHeight)
+        .containerRelativeFrame(.vertical, alignment: .top) { height, _ in
+            // Center this container so 40% of the extra height sits above the workspace.
+            height - max(0, height - AppTheme.maximumHeight) * 0.8
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(AppTheme.canvas(for: colorScheme).ignoresSafeArea())
         .sheet(isPresented: $showsPassageEditor) {
             PassageEditor(onLoad: loadPassage)
-        }
-        .toolbar {
-            Button("重打", systemImage: "arrow.counterclockwise") {
-                session.retry()
-                attempt += 1
-            }
         }
     }
 

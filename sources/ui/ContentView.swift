@@ -6,6 +6,10 @@ struct ContentView: View {
     /// Changing the editor's identity on retry clears AppKit's text and undo history.
     @State private var attempt = 0
     @State private var showsPassageEditor = false
+    @State private var referencePosition = ScrollPosition(edge: .top)
+    @State private var visibleReference = CGRect.zero
+    @State private var referenceOverflows = false
+    private let referenceHeight: CGFloat = 120
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -24,12 +28,44 @@ struct ContentView: View {
                     }
                     .fixedSize()
                 }
-                referenceText
-                    .font(.title2)
-                    .lineSpacing(8)
-                    .textRenderer(PassageRenderer())
-                    .padding(.bottom, 7)
-                    .textSelection(.enabled)
+                ScrollView(.vertical) {
+                    referenceText
+                        .font(.title2)
+                        .lineSpacing(8)
+                        .textRenderer(PassageRenderer())
+                        .textSelection(.enabled)
+                        .overlayPreferenceValue(Text.LayoutKey.self) { layouts in
+                            if let layout = layouts.first {
+                                GeometryReader { geometry in
+                                    let target = referenceTarget(layout, in: geometry)
+                                    Color.clear
+                                        .onChange(of: target, initial: true) {
+                                            reveal(target.line)
+                                        }
+                                }
+                                .allowsHitTesting(false)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.bottom, 8)
+                        .padding(.horizontal, 4)
+                }
+                .scrollPosition($referencePosition)
+                .scrollDisabled(!referenceOverflows)
+                .scrollBounceBehavior(.basedOnSize, axes: .vertical)
+                .onScrollGeometryChange(for: Bool.self) {
+                    $0.contentSize.height > $0.containerSize.height
+                } action: { _, overflows in
+                    referenceOverflows = overflows
+                    if !overflows { referencePosition.scrollTo(edge: .top) }
+                }
+                .onScrollGeometryChange(for: CGRect.self) {
+                    $0.visibleRect
+                } action: { _, rect in
+                    visibleReference = rect
+                }
+                .frame(height: referenceHeight)
+                .padding(.horizontal, -4)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
@@ -52,6 +88,7 @@ struct ContentView: View {
                 .disabled(session.isComplete)
                 #endif
             }
+            .frame(minHeight: 86, alignment: .topLeading)
             .padding(16)
             .background(.background, in: RoundedRectangle(cornerRadius: 12))
             .overlay {
@@ -68,6 +105,7 @@ struct ContentView: View {
             PassageEditor { passage in
                 session = PracticeSession(passage: passage)
                 attempt += 1
+                referencePosition.scrollTo(edge: .top)
             }
         }
         .toolbar {
@@ -75,6 +113,37 @@ struct ContentView: View {
                 session.retry()
                 attempt += 1
             }
+        }
+    }
+
+    /// Track edits independently of scrolling so the reader can browse between keystrokes.
+    private struct ReferenceTarget: Equatable {
+        let line: CGRect
+        let cursor: Int
+        let attempt: Int
+        let width: CGFloat
+    }
+
+    private func referenceTarget(
+        _ text: Text.LayoutKey.AnchoredLayout, in geometry: GeometryProxy
+    ) -> ReferenceTarget {
+        let line =
+            text.layout.first { line in
+                line.contains { $0[CursorTarget.self] != nil }
+            } ?? text.layout.last
+        let bounds = line?.typographicBounds.rect ?? .zero
+        let rect = bounds.offsetBy(dx: 0, dy: geometry[text.origin].y)
+        return ReferenceTarget(
+            line: rect, cursor: session.cursor, attempt: attempt, width: geometry.size.width)
+    }
+
+    private func reveal(_ line: CGRect) {
+        // Leave enough space below the baseline for the triangular pointer.
+        if line.minY < visibleReference.minY {
+            referencePosition.scrollTo(y: max(0, line.minY))
+        } else if line.maxY + 8 > visibleReference.maxY {
+            let lookAhead = min(line.height + 8, max(0, referenceHeight - line.height - 8))
+            referencePosition.scrollTo(y: max(0, line.maxY + 8 + lookAhead - referenceHeight))
         }
     }
 

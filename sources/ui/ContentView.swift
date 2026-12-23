@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Owns one practice session and shows its progress alongside the editor.
 struct ContentView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @State private var session = PracticeSession(passage: "清晨，阳光穿过树叶，落在窗前的书页上。")
     /// Changing the editor's identity on retry clears AppKit's text and undo history.
     @State private var attempt = 0
@@ -182,10 +183,14 @@ struct ContentView: View {
         let matches = session.matches
         let cursor = session.cursor
         var index = result.startIndex
+        let opacity = colorScheme == .dark ? 0.36 : 0.26
+        let corrected = Color.indigo.opacity(colorScheme == .dark ? 0.43 : 0.26)
         for (offset, match) in matches.enumerated() {
             let end = result.characters.index(after: index)
-            let correctColor: Color = session.mistakePositions.contains(offset) ? .orange : .green
-            result[index..<end].foregroundColor = match ? correctColor : .red
+            let correctColor =
+                session.mistakePositions.contains(offset)
+                ? corrected : Color.green.opacity(opacity)
+            result[index..<end].backgroundColor = match ? correctColor : Color.red.opacity(opacity)
             index = end
         }
         guard !session.isComplete else { return Text(result) }

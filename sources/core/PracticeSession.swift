@@ -1,5 +1,11 @@
 import Observation
 
+/// The score after a committed edit, measured in active practice time.
+struct TypingProgress: Equatable {
+    let elapsedTime: Duration
+    let correctCharacterCount: Int
+}
+
 /// Scores committed text against a fixed passage, one Swift character at a time.
 @Observable
 final class PracticeSession {
@@ -19,6 +25,9 @@ final class PracticeSession {
 
     /// The zero-based character offset of the insertion point in the passage.
     private(set) var cursorPosition = 0
+
+    /// Retains scores for the current attempt without keeping copies of the typed text.
+    private(set) var typingProgress: [TypingProgress] = []
 
     // MARK: - Private Properties
 
@@ -96,6 +105,7 @@ final class PracticeSession {
         committedText = ""
         currentCorrectnessByPosition = []
         positionsEverIncorrect.removeAll()
+        typingProgress.removeAll()
         cursorPosition = 0
     }
 
@@ -173,6 +183,12 @@ final class PracticeSession {
             pendingKeystrokeCount = 0
         }
         cursorPosition = currentCorrectnessByPosition.count
+        if newText != previousText, let adjustedStartTime {
+            typingProgress.append(
+                TypingProgress(
+                    elapsedTime: adjustedStartTime.duration(to: timestamp),
+                    correctCharacterCount: correctCharacterCount))
+        }
         if isCompleted {
             completionTime = timestamp
         }

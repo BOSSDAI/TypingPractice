@@ -159,6 +159,35 @@ struct PracticeSessionTests {
         #expect(initialStatistics.keystrokesPerCharacter == nil)
     }
 
+    @Test("Progress records committed edits on the active clock and resets on retry")
+    func recordTypingProgress() {
+        let session = PracticeSession(referenceText: "清晨阳光")
+        let start = ContinuousClock.now
+        session.recordKeystroke(at: start)
+        session.recordKeystroke(at: start + .milliseconds(500))
+
+        #expect(session.typingProgress.isEmpty)
+
+        session.updateCommittedText("清晨", at: start + .seconds(1))
+        session.updateCommittedText("清", at: start + .seconds(2))
+        session.togglePause(at: start + .seconds(3))
+        session.updateCommittedText("清城", at: start + .seconds(4))
+        session.togglePause(at: start + .seconds(8))
+        session.updateCommittedText("清晨阳光", at: start + .seconds(9))
+        session.updateCommittedText("", at: start + .seconds(10))
+
+        #expect(
+            session.typingProgress == [
+                TypingProgress(elapsedTime: .seconds(1), correctCharacterCount: 2),
+                TypingProgress(elapsedTime: .seconds(2), correctCharacterCount: 1),
+                TypingProgress(elapsedTime: .seconds(4), correctCharacterCount: 4),
+            ])
+
+        session.restartAttempt()
+
+        #expect(session.typingProgress.isEmpty)
+    }
+
     @Test("Completion freezes timing and scores even if more keys arrive")
     func freezeCompletedStatistics() {
         let session = PracticeSession(referenceText: "中国")

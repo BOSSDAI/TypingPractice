@@ -84,9 +84,10 @@ struct ContentView: View {
         let matches = session.matches
         let cursor = session.cursor
         var index = result.startIndex
-        for match in matches {
+        for (offset, match) in matches.enumerated() {
             let end = result.characters.index(after: index)
-            result[index..<end].foregroundColor = match ? .green : .red
+            let correctColor: Color = session.mistakePositions.contains(offset) ? .orange : .green
+            result[index..<end].foregroundColor = match ? correctColor : .red
             index = end
         }
         guard !session.isComplete else { return Text(result) }

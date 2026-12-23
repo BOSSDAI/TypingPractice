@@ -12,6 +12,9 @@ final class PracticeSession {
     /// One result per position shared by the input and passage. A match is `true`.
     private(set) var matches: [Bool] = []
 
+    /// Passage positions that were incorrect at least once, retained across deletions.
+    private(set) var mistakePositions: Set<Int> = []
+
     /// The zero-based character offset of the insertion point in the passage.
     private(set) var cursor = 0
 
@@ -84,6 +87,7 @@ final class PracticeSession {
         let previous = input
         input = committedText
         matches = zip(passage, input).map { $0 == $1 }
+        mistakePositions.formUnion(matches.indices.filter { !matches[$0] })
         if pendingKeys > 0 && input != previous {
             // An IME commit can produce a whole phrase. Only score the changed range.
             let prefix = zip(previous, input).prefix { $0 == $1 }.count
@@ -120,6 +124,7 @@ final class PracticeSession {
         backspaces = 0
         input = ""
         matches = []
+        mistakePositions.removeAll()
         cursor = 0
     }
 }

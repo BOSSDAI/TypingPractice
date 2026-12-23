@@ -5,6 +5,21 @@ import Testing
 /// Exercises scoring with committed text snapshots, independent of the installed IME.
 @MainActor
 struct PracticeSessionTests {
+    @Test func correctedPositionsSurviveDeletionUntilRetry() {
+        let session = PracticeSession(passage: "清晨，阳光")
+        session.update(committedText: "清城")
+        session.update(committedText: "清")
+        session.update(committedText: "清晨，")
+        #expect(session.mistakePositions == [1])
+        #expect(session.accuracy == 1)
+        session.update(committedText: "清晨，洋")
+        session.update(committedText: "清晨，阳光")
+        #expect(session.mistakePositions == [1, 3])
+        #expect(session.correct == 5)
+        session.retry()
+        #expect(session.mistakePositions.isEmpty)
+    }
+
     @Test func effectiveKeysCreditOnlyCorrectCommits() {
         let session = PracticeSession(passage: "中国人")
         for _ in 0..<4 { session.recordKey() }

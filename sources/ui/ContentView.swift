@@ -5,6 +5,7 @@ struct ContentView: View {
     @State private var session = PracticeSession(passage: "清晨，阳光穿过树叶，落在窗前的书页上。")
     /// Changing the editor's identity on retry clears AppKit's text and undo history.
     @State private var attempt = 0
+    @State private var showsPassageEditor = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -15,9 +16,18 @@ struct ContentView: View {
             )
             .accessibilityLabel("跟打进度")
             VStack(alignment: .leading, spacing: 10) {
-                Label("原文", systemImage: "book")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.secondary)
+                HStack {
+                    Label("原文", systemImage: "book")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Menu("载文") {
+                        Button("打开写字板…", systemImage: "square.and.pencil") {
+                            showsPassageEditor = true
+                        }
+                    }
+                    .fixedSize()
+                }
                 referenceText
                     .font(.title2)
                     .lineSpacing(8)
@@ -58,6 +68,12 @@ struct ContentView: View {
         .frame(maxWidth: 900)
         .frame(maxWidth: .infinity, alignment: .center)
         .navigationTitle("五笔跟打器")
+        .sheet(isPresented: $showsPassageEditor) {
+            PassageEditor { passage in
+                session = PracticeSession(passage: passage)
+                attempt += 1
+            }
+        }
         .toolbar {
             Button("重打", systemImage: "arrow.counterclockwise") {
                 session.retry()

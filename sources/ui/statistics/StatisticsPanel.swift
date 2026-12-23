@@ -147,7 +147,9 @@ struct StatisticsPanel: View {
                         ForEach(metrics, id: \.self) { metric in
                             let formattedValue = metric.formatValue(stats)
                             if metric.shouldShowGraphButton(isCompleted: isCompleted) {
-                                MetricGraphButton(metric: metric, formattedValue: formattedValue)
+                                MetricGraphButton(
+                                    metric: metric, formattedValue: formattedValue,
+                                    typingProgress: session.typingProgress)
                             } else {
                                 MetricValue(metric: metric, formattedValue: formattedValue)
                             }
@@ -204,10 +206,11 @@ private struct MetricValue: View {
     }
 }
 
-/// Presents the final average for one metric. The session doesn't yet record trend samples.
+/// Opens a completed attempt's results from the corresponding grid cell.
 private struct MetricGraphButton: View {
     let metric: PracticeMetric
     let formattedValue: String
+    let typingProgress: [TypingProgress]
     @State private var isHovered = false
     @State private var isGraphPresented = false
 
@@ -234,14 +237,20 @@ private struct MetricGraphButton: View {
         .help("查看趋势图")
         .accessibilityHint("查看趋势图")
         .popover(isPresented: $isGraphPresented) {
-            VStack(spacing: 8) {
-                Label(metric.title, systemImage: "chart.xyaxis.line")
-                    .font(.headline)
-                Text("本次平均值：\(formattedValue)")
-                Text("暂无趋势数据")
-                    .foregroundStyle(.secondary)
+            if metric == .correctCharactersPerMinute {
+                TypingSpeedChart(
+                    samples: TypingSpeedSample.makeSamples(from: typingProgress),
+                    formattedAverage: formattedValue)
+            } else {
+                VStack(spacing: 8) {
+                    Label(metric.title, systemImage: "chart.xyaxis.line")
+                        .font(.headline)
+                    Text("本次平均值：\(formattedValue)")
+                    Text("暂无趋势数据")
+                        .foregroundStyle(.secondary)
+                }
+                .padding()
             }
-            .padding()
         }
     }
 }

@@ -33,12 +33,19 @@ extension PracticeSession {
         return session
     }
 
-    /// Finishes a short passage with a fixed elapsed time so both rate buttons show values.
+    /// Varies the time between phrase commits so the speed graph shows changes in pace.
     static func makeCompletedPreviewSession() -> PracticeSession {
-        let session = PracticeSession(referenceText: "清晨")
+        let session = PracticeSession(referenceText: "清晨，阳光穿过树叶，洒在窗台上。")
         let startTime = ContinuousClock.now
-        session.recordKeystroke(at: startTime)
-        session.updateCommittedText(session.referenceText, at: startTime + .seconds(1))
+        let commits = [
+            (1, "清"), (2, "晨，"), (3, "阳光"), (5, "穿过"), (6, "树叶"),
+            (7, "，"), (10, "洒在"), (11, "窗台"), (12, "上。"),
+        ]
+        for (seconds, phrase) in commits {
+            session.recordKeystroke(at: startTime + .seconds(seconds - 1))
+            session.updateCommittedText(
+                session.committedText + phrase, at: startTime + .seconds(seconds))
+        }
         return session
     }
 }

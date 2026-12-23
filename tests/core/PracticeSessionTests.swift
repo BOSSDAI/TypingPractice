@@ -1,8 +1,85 @@
 import Testing
+
 @testable import TypingPractice
 
+/// Exercises scoring with committed text snapshots, independent of the installed IME.
 @MainActor
 struct PracticeSessionTests {
+    @Test func effectiveKeysCreditOnlyCorrectCommits() {
+        let session = PracticeSession(passage: "中国人")
+        for _ in 0..<4 { session.recordKey() }
+        session.update(committedText: "中果")
+        #expect(session.statistics().effectiveKeys == 0)
+        session.recordKey(isBackspace: true)
+        session.update(committedText: "中")
+        for _ in 0..<3 { session.recordKey() }
+        session.update(committedText: "中国人")
+        session.recordKey(isBackspace: true)
+        let stats = session.statistics()
+        #expect(stats.keys == 8)
+        #expect(stats.effectiveKeys == 3)
+        #expect(stats.keyEfficiency == 0.375)
+        #expect(stats.backspaces == 1)
+        session.retry()
+        #expect(session.statistics().backspaces == 0)
+        #expect(session.statistics().keyEfficiency == nil)
+        #expect(session.statistics().effectiveKeys == 0)
+    }
+
+    @Test func discardedCompositionKeysOnlyCountTowardTotal() {
+        let session = PracticeSession(passage: "你好")
+        session.recordKey()
+        session.cancelComposition()
+        session.recordKey()
+        session.recordKey()
+        session.recordKey(isBackspace: true)
+        session.recordKey()
+        session.update(committedText: "你好")
+        let stats = session.statistics()
+        #expect(stats.keys == 5)
+        #expect(stats.backspaces == 1)
+        #expect(stats.effectiveKeys == 2)
+    }
+
+    @Test func timingIncludesCompositionAndFreezesAtCompletion() {
+        let session = PracticeSession(passage: "中国")
+        let start = ContinuousClock.now
+        session.recordKey(at: start)
+        session.recordKey(at: start + .milliseconds(250))
+        #expect(session.isRunning)
+        #expect(session.statistics(at: start).speed == nil)
+        #expect(session.statistics(at: start).codeLength == nil)
+        session.update(committedText: "中果", at: start + .seconds(2))
+        session.recordKey(at: start + .seconds(3))
+        let result = session.statistics(at: start + .seconds(20))
+        #expect(!session.isRunning)
+        #expect(result.elapsed == .seconds(2))
+        #expect(result.speed == 30)
+        #expect(result.keysPerSecond == 1)
+        #expect(result.codeLength == 1)
+        #expect(result.errorRate == 0.5)
+        session.retry()
+        let reset = session.statistics()
+        #expect(reset.elapsed == .zero)
+        #expect(reset.keys == 0)
+        #expect(reset.errorRate == nil)
+    }
+
+    @Test func correctionsKeepKeystrokesAndMilliseconds() {
+        let session = PracticeSession(passage: "你好")
+        let start = ContinuousClock.now
+        session.recordKey(at: start)
+        session.update(committedText: "你", at: start)
+        session.recordKey(at: start + .milliseconds(100))
+        session.update(committedText: "", at: start + .milliseconds(100))
+        session.recordKey(at: start + .milliseconds(200))
+        session.update(committedText: "你好", at: start + .milliseconds(1234))
+        let stats = session.statistics()
+        #expect(stats.elapsed == .milliseconds(1234))
+        #expect(stats.codeLength == 1.5)
+        #expect(stats.errors == 0)
+    }
+
     @Test func correctionsReplacePreviousScore() {
         let session = PracticeSession(passage: "中国人")
         #expect(session.accuracy == nil)

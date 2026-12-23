@@ -2,13 +2,46 @@
 import AppKit
 import SwiftUI
 
+/// Observes only this editor's key events before AppKit handles composition.
+private final class PracticeEditor: NSTextView {
+    weak var session: PracticeSession?
+
+    override func keyDown(with event: NSEvent) {
+        if isEditable {
+            if event.keyCode == 53 {
+                session?.cancelComposition()
+            } else if Self.isTypingKey(event) {
+                session?.recordKey(isBackspace: event.keyCode == 51)
+            }
+        }
+        super.keyDown(with: event)
+        if !hasMarkedText() { session?.cancelComposition() }
+    }
+
+    static func isTypingKey(_ event: NSEvent) -> Bool {
+        guard event.modifierFlags.isDisjoint(with: [.command, .control]) else { return false }
+        switch event.keyCode {
+        case 36, 51, 76, 117: return true  // Return, Backspace, keypad Enter, forward Delete.
+        default:
+            guard let scalar = event.charactersIgnoringModifiers?.unicodeScalars.first else {
+                return false
+            }
+            return !CharacterSet.controlCharacters.contains(scalar)
+                && !(0xF700...0xF8FF).contains(scalar.value)
+        }
+    }
+}
+
+/// Bridges AppKit editing events to the session while the editor owns IME composition.
 struct TypingInputView: NSViewRepresentable {
     let session: PracticeSession
 
     func makeNSView(context: Context) -> NSScrollView {
-        let scrollView = NSTextView.scrollableTextView()
-        if let editor = scrollView.documentView as? NSTextView {
+        let scrollView = PracticeEditor.scrollableTextView()
+        if let editor = scrollView.documentView as? PracticeEditor {
+            editor.session = session
             editor.isRichText = false
+            // Match the leading edge of the SwiftUI reference text.
             editor.textContainer?.lineFragmentPadding = 0
             editor.font = .preferredFont(forTextStyle: .title2)
             editor.delegate = context.coordinator
@@ -27,6 +60,7 @@ struct TypingInputView: NSViewRepresentable {
         Coordinator(session: session)
     }
 
+    /// Keeps the reference pointer and score in sync with AppKit editing events.
     final class Coordinator: NSObject, NSTextViewDelegate {
         let session: PracticeSession
 
@@ -35,18 +69,23 @@ struct TypingInputView: NSViewRepresentable {
         }
 
         func textDidChange(_ notification: Notification) {
+            // Marked text can change as the typist selects candidates. Wait for confirmation.
             guard let editor = notification.object as? NSTextView,
-                  !editor.hasMarkedText() else { return }
+                !editor.hasMarkedText()
+            else { return }
             session.update(committedText: editor.string)
             updateCursor(in: editor)
         }
 
         func textViewDidChangeSelection(_ notification: Notification) {
+            // A selection notification can arrive before the corresponding text change.
             guard let editor = notification.object as? NSTextView,
-                  !editor.hasMarkedText(), editor.string == session.input else { return }
+                !editor.hasMarkedText(), editor.string == session.input
+            else { return }
             updateCursor(in: editor)
         }
 
+        /// Positions the reference pointer at the start of the selection.
         private func updateCursor(in editor: NSTextView) {
             // AppKit selection offsets use UTF-16, while scoring uses Swift characters.
             let text = editor.string

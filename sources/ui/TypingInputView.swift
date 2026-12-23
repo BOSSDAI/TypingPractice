@@ -15,9 +15,10 @@ struct TypingInputView: NSViewRepresentable {
         let scrollView = NSTextView.scrollableTextView()
         if let editor = scrollView.documentView as? NSTextView {
             editor.isRichText = false
+            editor.textContainer?.lineFragmentPadding = 0
             editor.font = .preferredFont(forTextStyle: .title2)
             editor.delegate = context.coordinator
-            editor.setAccessibilityLabel(String(localized: "Typing area"))
+            editor.setAccessibilityLabel(String(localized: "跟打输入区"))
         }
         return scrollView
     }

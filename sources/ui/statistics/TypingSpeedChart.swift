@@ -26,32 +26,48 @@ struct TypingSpeedChart: View {
 /// Plots the running average over active practice time, excluding pauses.
 private struct TypingSpeedPlot: View {
     let samples: [TypingSpeedSample]
+    @State private var hoveredSample: TypingSpeedSample?
+    @State private var pinnedSample: TypingSpeedSample?
 
     var body: some View {
         if let finalSample = samples.last {
             Chart {
-                // The last running average covers the entire attempt.
                 RuleMark(y: .value("平均速度", finalSample.correctCharactersPerMinute))
                     .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
                     .foregroundStyle(.secondary)
                 ForEach(samples, id: \.elapsedTime) { sample in
-                    LineMark(
-                        x: .value("用时（秒）", sample.elapsedTime / .seconds(1)),
-                        y: .value("速度（字/分）", sample.correctCharactersPerMinute)
-                    )
-                    .foregroundStyle(Color.accentColor)
+                    let time = PlottableValue.value("用时（秒）", sample.elapsedTime / .seconds(1))
+                    let speed = PlottableValue.value("速度（字/分）", sample.correctCharactersPerMinute)
+                    LineMark(x: time, y: speed)
+                        .foregroundStyle(Color.accentColor)
+                    // A selection at the finish replaces the default endpoint.
+                    if sample == finalSample && sample != pinnedSample && sample != hoveredSample {
+                        PointMark(x: time, y: speed)
+                            .foregroundStyle(Color.accentColor)
+                    }
                 }
-                // A single sample has no line segment, so always mark the finish.
-                PointMark(
-                    x: .value("用时（秒）", finalSample.elapsedTime / .seconds(1)),
-                    y: .value("速度（字/分）", finalSample.correctCharactersPerMinute)
-                )
-                .foregroundStyle(Color.accentColor)
+                if let pinnedSample {
+                    SpeedSelection(
+                        sample: pinnedSample, isPinned: true, endTime: finalSample.elapsedTime,
+                        otherSpeed: hoveredSample?.correctCharactersPerMinute)
+                }
+                if let hoveredSample {
+                    SpeedSelection(
+                        sample: hoveredSample, isPinned: false, endTime: finalSample.elapsedTime,
+                        otherSpeed: pinnedSample?.correctCharactersPerMinute)
+                }
+            }
+            .chartOverlay { chartProxy in
+                SpeedSelectionOverlay(
+                    samples: samples, chartProxy: chartProxy, hoveredSample: $hoveredSample,
+                    pinnedSample: $pinnedSample)
             }
             .chartXScale(
                 domain: 0...(finalSample.elapsedTime / .seconds(1)),
                 range: .plotDimension(endPadding: 28)
             )
+            // Keep the two labels separated even at the top and bottom of the plot.
+            .chartYScale(range: .plotDimension(startPadding: 12, endPadding: 12))
             .chartXAxis {
                 AxisMarks(values: .automatic(desiredCount: 6))
             }

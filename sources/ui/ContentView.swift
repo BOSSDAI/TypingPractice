@@ -59,6 +59,8 @@ struct ContentView: View {
             }
         }
         .padding()
+        .frame(maxWidth: 900)
+        .frame(maxWidth: .infinity, alignment: .center)
         .navigationTitle("五笔跟打器")
         .toolbar {
             Button("重打", systemImage: "arrow.counterclockwise") {

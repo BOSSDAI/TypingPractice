@@ -6,5 +6,8 @@ import SwiftUI
         WindowGroup {
             ContentView()
         }
+        #if os(macOS)
+        .defaultSize(width: 900, height: 600)
+        #endif
     }
 }

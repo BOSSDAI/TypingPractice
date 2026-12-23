@@ -101,9 +101,20 @@ struct ContentView: View {
             .background(.secondary.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
 
             VStack(alignment: .leading, spacing: 10) {
-                Label("输入区", systemImage: "keyboard")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(Color.accentColor)
+                HStack {
+                    Label("输入区", systemImage: "keyboard")
+                    Spacer()
+                    #if os(macOS)
+                    if session.isPaused {
+                        Label("已暂停，输入文字或按回车继续", systemImage: "pause.circle")
+                    } else if !session.isComplete {
+                        Text("回车暂停 · ⌘V 载文")
+                            .foregroundStyle(.secondary)
+                    }
+                    #endif
+                }
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Color.accentColor)
                 #if os(macOS)
                 TypingInputView(session: session, onLoad: loadPassage)
                     .id(attempt)

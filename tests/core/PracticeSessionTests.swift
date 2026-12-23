@@ -10,6 +10,47 @@ struct PracticeSessionTests {
         #expect(session.passage == "清晨，阳光穿过树叶。Hello world")
     }
 
+    @Test func pausesExcludeTimeAndIgnoreInput() {
+        let session = PracticeSession(passage: "你好")
+        let start = ContinuousClock.now
+        session.togglePause(at: start)
+        #expect(!session.isPaused)
+        session.recordKey(at: start)
+        session.update(committedText: "你", at: start)
+        session.togglePause(at: start + .seconds(2))
+        session.recordKey(at: start + .seconds(3))
+        session.update(committedText: "你好", at: start + .seconds(3))
+        #expect(session.input == "你")
+        #expect(session.statistics(at: start + .seconds(5)).elapsed == .seconds(2))
+        session.togglePause(at: start + .seconds(10))
+        session.update(committedText: "你好", at: start + .seconds(11))
+        #expect(session.statistics().elapsed == .seconds(3))
+        #expect(session.statistics().keys == 1)
+        session.togglePause()
+        #expect(!session.isPaused)
+        session.retry()
+        session.recordKey()
+        session.togglePause()
+        session.retry()
+        #expect(!session.isPaused)
+        #expect(session.statistics().elapsed == .zero)
+    }
+
+    @Test func correctedPositionsSurviveDeletionUntilRetry() {
+        let session = PracticeSession(passage: "清晨，阳光")
+        session.update(committedText: "清城")
+        session.update(committedText: "清")
+        session.update(committedText: "清晨，")
+        #expect(session.mistakePositions == [1])
+        #expect(session.accuracy == 1)
+        session.update(committedText: "清晨，洋")
+        session.update(committedText: "清晨，阳光")
+        #expect(session.mistakePositions == [1, 3])
+        #expect(session.correct == 5)
+        session.retry()
+        #expect(session.mistakePositions.isEmpty)
+    }
+
     @Test func effectiveKeysCreditOnlyCorrectCommits() {
         let session = PracticeSession(passage: "中国人")
         for _ in 0..<4 { session.recordKey() }

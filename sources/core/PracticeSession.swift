@@ -20,16 +20,29 @@ final class PracticeSession {
 
     private var start: ContinuousClock.Instant?
     private var finish: ContinuousClock.Instant?
+    private var pausedAt: ContinuousClock.Instant?
     private var keyCount = 0
     private var pendingKeys = 0
     private var effectiveKeys = 0
     private var backspaces = 0
 
-    var isRunning: Bool { start != nil && finish == nil }
+    var isPaused: Bool { pausedAt != nil }
+    var isRunning: Bool { start != nil && finish == nil && !isPaused }
+
+    /// Shift the start by each pause so elapsed time excludes all breaks.
+    func togglePause(at now: ContinuousClock.Instant = .now) {
+        guard let start, finish == nil else { return }
+        if let pausedAt {
+            self.start = start.advanced(by: pausedAt.duration(to: now))
+            self.pausedAt = nil
+        } else {
+            pausedAt = now
+        }
+    }
 
     /// Counts typing keys during composition, before the IME commits any text.
     func recordKey(isBackspace: Bool = false, at now: ContinuousClock.Instant = .now) {
-        guard finish == nil else { return }
+        guard finish == nil, !isPaused else { return }
         if start == nil { start = now }
         keyCount += 1
         if isBackspace {
@@ -48,7 +61,7 @@ final class PracticeSession {
     /// Returns a snapshot using the same monotonic clock for live and final results.
     func statistics(at now: ContinuousClock.Instant = .now) -> PracticeStatistics {
         PracticeStatistics(
-            elapsed: start?.duration(to: finish ?? now) ?? .zero,
+            elapsed: start?.duration(to: finish ?? pausedAt ?? now) ?? .zero,
             keys: keyCount, effectiveKeys: effectiveKeys, backspaces: backspaces,
             characters: input.count, correct: correct
         )
@@ -82,7 +95,7 @@ final class PracticeSession {
     ///   any deletions or replacements and excluding unconfirmed IME text.
     /// - Parameter now: The edit timestamp, also used when no initial key was observed.
     func update(committedText: String, at now: ContinuousClock.Instant = .now) {
-        guard !isComplete else { return }
+        guard !isComplete, !isPaused else { return }
         if start == nil && !committedText.isEmpty { start = now }
         let previous = input
         input = committedText
@@ -110,12 +123,13 @@ final class PracticeSession {
     /// - Parameter position: A zero-based Swift character offset, clamped to the
     ///   compared text. Convert AppKit UTF-16 offsets before calling this method.
     func moveCursor(to position: Int) {
-        guard !isComplete else { return }
+        guard !isComplete, !isPaused else { return }
         cursor = min(max(0, position), matches.count)
     }
 
     /// Clears the input, score, and cursor while keeping the same passage.
     func retry() {
+        pausedAt = nil
         start = nil
         finish = nil
         keyCount = 0

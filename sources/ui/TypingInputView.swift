@@ -41,6 +41,28 @@ final class PracticeEditor: NSTextView {
     }
 
     override func keyDown(with event: NSEvent) {
+        // Let the IME confirm marked text before interpreting Return as a shortcut.
+        if event.keyCode == 36 || event.keyCode == 76, !hasMarkedText(),
+            event.modifierFlags.isDisjoint(with: [.command, .control, .option])
+        {
+            if !event.modifierFlags.contains(.shift), !event.isARepeat {
+                session?.togglePause()
+                if session?.isRunning == true { isEditable = true }
+            }
+            return
+        }
+        if let session, session.isPaused {
+            guard Self.isTypingKey(event) else { return }
+            if event.keyCode != 51 {
+                guard let character = event.charactersIgnoringModifiers?.first,
+                    character.isLetter || character.isNumber || character.isPunctuation
+                        || character.isSymbol
+                else { return }
+            }
+            session.togglePause()
+            // Restore editing before forwarding this same key to the IME.
+            isEditable = true
+        }
         if isEditable {
             if event.keyCode == 53 {
                 session?.cancelComposition()
@@ -89,7 +111,7 @@ struct TypingInputView: NSViewRepresentable {
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         guard let editor = scrollView.documentView as? NSTextView else { return }
         // SwiftUI refreshes must leave the IME's composition and selection intact.
-        editor.isEditable = !session.isComplete
+        editor.isEditable = !session.isComplete && !session.isPaused
     }
 
     func makeCoordinator() -> Coordinator {

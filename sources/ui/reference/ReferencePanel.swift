@@ -27,7 +27,7 @@ struct ReferencePanel: View {
 }
 
 #if DEBUG
-#Preview {
+#Preview("Reference Panel") {
     @Previewable @State var session = PracticeSession.makePreviewSession()
     ReferencePanel(session: session, attemptID: 0) { passageText in
         session = PracticeSession(referenceText: passageText)

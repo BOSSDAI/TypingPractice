@@ -51,7 +51,7 @@ struct InputPanel: View {
     }
 }
 
-#Preview {
+#Preview("Input Panel") {
     @Previewable @State var session = PracticeSession(
         referenceText: PracticeConfiguration.initialPassage)
     @Previewable @State var attemptID = 0

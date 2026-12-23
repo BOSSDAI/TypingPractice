@@ -32,5 +32,14 @@ extension PracticeSession {
         session.togglePause(at: startTime + simulatedElapsedTime)
         return session
     }
+
+    /// Finishes a short passage with a fixed elapsed time so both rate buttons show values.
+    static func makeCompletedPreviewSession() -> PracticeSession {
+        let session = PracticeSession(referenceText: "清晨")
+        let startTime = ContinuousClock.now
+        session.recordKeystroke(at: startTime)
+        session.updateCommittedText(session.referenceText, at: startTime + .seconds(1))
+        return session
+    }
 }
 #endif

@@ -56,6 +56,6 @@ struct PassageEditor: View {
     }
 }
 
-#Preview {
+#Preview("Passage Editor") {
     PassageEditor { _ in }
 }

@@ -5,6 +5,21 @@ import Testing
 
 @MainActor
 struct PracticeMetricTests {
+    @Test("Graph buttons appear only for speed and keystrokes per second after completion")
+    func showGraphButtonsAfterCompletion() {
+        let graphMetrics: Set<PracticeMetric> = [.correctCharactersPerMinute, .keystrokesPerSecond]
+
+        let completedButtons = PracticeMetric.allCases.filter {
+            $0.shouldShowGraphButton(isCompleted: true)
+        }
+        let unfinishedButtons = PracticeMetric.allCases.filter {
+            $0.shouldShowGraphButton(isCompleted: false)
+        }
+
+        #expect(Set(completedButtons) == graphMetrics)
+        #expect(unfinishedButtons.isEmpty)
+    }
+
     @Test("Unavailable rates show a dash while zero counts remain visible")
     func formatUnavailableMetrics() {
         let statistics = PracticeSession(referenceText: "测试").makeStatisticsSnapshot()

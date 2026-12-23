@@ -31,7 +31,7 @@ struct PanelActionStyle: ButtonStyle {
     }
 }
 
-#Preview {
+#Preview("Panel Action Buttons") {
     HStack {
         Button("载文", systemImage: "doc.badge.plus") {}
             .buttonStyle(PanelActionStyle())

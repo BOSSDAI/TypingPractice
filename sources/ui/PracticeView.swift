@@ -44,6 +44,6 @@ struct PracticeView: View {
     }
 }
 
-#Preview {
+#Preview("Practice Workspace") {
     PracticeView()
 }

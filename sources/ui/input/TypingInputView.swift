@@ -183,7 +183,7 @@ struct TypingInputView: NSViewRepresentable {
     }
 }
 
-#Preview {
+#Preview("Typing Input") {
     @Previewable @State var session = PracticeSession(
         referenceText: PracticeConfiguration.initialPassage)
     TypingInputView(session: session) { passageText in

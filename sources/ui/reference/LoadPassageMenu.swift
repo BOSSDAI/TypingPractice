@@ -52,7 +52,7 @@ struct LoadPassageMenu: View {
     }
 }
 
-#Preview {
+#Preview("Load Passage Menu") {
     LoadPassageMenu { _ in }
         .padding()
 }

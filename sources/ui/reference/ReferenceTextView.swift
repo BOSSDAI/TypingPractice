@@ -172,7 +172,7 @@ private struct PassageRenderer: TextRenderer {
     }
 }
 #if DEBUG
-#Preview {
+#Preview("Reference Text with Corrections") {
     let session: PracticeSession = {
         let session = PracticeSession(referenceText: PracticeConfiguration.initialPassage)
         session.updateCommittedText("清城")

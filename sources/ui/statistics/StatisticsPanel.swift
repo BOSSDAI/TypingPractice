@@ -27,6 +27,11 @@ enum PracticeMetric: Int, CaseIterable {
         isVisible ? mask | bit : mask & ~bit
     }
 
+    /// Only the two typing rates offer a trend popover after an attempt ends.
+    func shouldShowGraphButton(isCompleted: Bool) -> Bool {
+        isCompleted && (self == .correctCharactersPerMinute || self == .keystrokesPerSecond)
+    }
+
     var title: LocalizedStringKey {
         switch self {
         case .correctCharactersPerMinute: "速度（字/分）"
@@ -94,14 +99,15 @@ struct StatisticsPanel: View {
         | PracticeMetric.errorRate.bit | PracticeMetric.accuracy.bit
 
     var body: some View {
+        let isCompleted = session.isCompleted
         let metrics = PracticeMetric.allCases.filter {
             $0.isVisible(in: visibleMetricMask)
         }
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
                 Label(
-                    session.isCompleted ? "跟打完成" : "跟打统计",
-                    systemImage: session.isCompleted ? "checkmark.circle" : "chart.bar"
+                    isCompleted ? "跟打完成" : "跟打统计",
+                    systemImage: isCompleted ? "checkmark.circle" : "chart.bar"
                 )
                 .foregroundStyle(.secondary)
                 Spacer()
@@ -139,17 +145,12 @@ struct StatisticsPanel: View {
                         alignment: .leading, spacing: 12
                     ) {
                         ForEach(metrics, id: \.self) { metric in
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(metric.title)
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                                Text(verbatim: metric.formatValue(stats))
-                                    .font(.title3.weight(.semibold))
-                                    .monospacedDigit()
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.75)
+                            let formattedValue = metric.formatValue(stats)
+                            if metric.shouldShowGraphButton(isCompleted: isCompleted) {
+                                MetricGraphButton(metric: metric, formattedValue: formattedValue)
+                            } else {
+                                MetricValue(metric: metric, formattedValue: formattedValue)
                             }
-                            .accessibilityElement(children: .combine)
                         }
                     }
                 }
@@ -171,6 +172,77 @@ struct StatisticsPanel: View {
                 visibleMetricMask = metric.setVisibility(enabled, in: visibleMetricMask)
             }
         )
+    }
+}
+
+/// Keeps the title and value aligned when a metric becomes a button.
+private struct MetricValue: View {
+    let metric: PracticeMetric
+    let formattedValue: String
+    var showsGraphIcon = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(metric.title)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            HStack(spacing: 5) {
+                Text(verbatim: formattedValue)
+                    .font(.title3.weight(.semibold))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                if showsGraphIcon {
+                    Image(systemName: "chart.xyaxis.line")
+                        .font(.caption.weight(.semibold))
+                        .accessibilityHidden(true)
+                }
+            }
+            .foregroundStyle(showsGraphIcon ? Color.accentColor : Color.primary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Presents the final average for one metric. The session doesn't yet record trend samples.
+private struct MetricGraphButton: View {
+    let metric: PracticeMetric
+    let formattedValue: String
+    @State private var isHovered = false
+    @State private var isGraphPresented = false
+
+    var body: some View {
+        let highlightPadding: CGFloat = 4
+        Button {
+            isGraphPresented = true
+        } label: {
+            MetricValue(metric: metric, formattedValue: formattedValue, showsGraphIcon: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                // Extend the highlight and hit area without changing the grid's spacing.
+                .padding(highlightPadding)
+                .background(
+                    Color.accentColor.opacity(isHovered ? 0.18 : 0.09),
+                    in: RoundedRectangle(cornerRadius: 7)
+                )
+                .contentShape(Rectangle())
+                .padding(-highlightPadding)
+        }
+        .buttonStyle(.plain)
+        .onHover {
+            isHovered = $0
+        }
+        .help("查看趋势图")
+        .accessibilityHint("查看趋势图")
+        .popover(isPresented: $isGraphPresented) {
+            VStack(spacing: 8) {
+                Label(metric.title, systemImage: "chart.xyaxis.line")
+                    .font(.headline)
+                Text("本次平均值：\(formattedValue)")
+                Text("暂无趋势数据")
+                    .foregroundStyle(.secondary)
+            }
+            .padding()
+        }
     }
 }
 
@@ -214,7 +286,13 @@ private struct PassageProgress: View {
 }
 
 #if DEBUG
-#Preview {
+#Preview("Completed Attempt Statistics") {
+    StatisticsPanel(session: PracticeSession.makeCompletedPreviewSession())
+        .padding()
+        .frame(width: 840)
+}
+
+#Preview("Paused Attempt Statistics") {
     StatisticsPanel(session: PracticeSession.makePreviewSession())
         .padding()
         .frame(width: 840)

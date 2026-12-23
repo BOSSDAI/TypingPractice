@@ -71,9 +71,12 @@ struct StatisticsPanel: View {
     var body: some View {
         let metrics = Metric.allCases.filter { visible & $0.bit != 0 }
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text(session.isComplete ? "跟打完成" : "跟打练习")
-                    .font(.headline)
+            HStack(alignment: .firstTextBaseline) {
+                Label(
+                    session.isComplete ? "跟打完成" : "跟打统计",
+                    systemImage: session.isComplete ? "checkmark.circle" : "chart.bar"
+                )
+                .foregroundStyle(.secondary)
                 Spacer()
                 Button("显示数据", systemImage: "slider.horizontal.3") {
                     showsOptions.toggle()
@@ -113,8 +116,12 @@ struct StatisticsPanel: View {
                         }
                     }
                 }
+                Divider()
             }
+            PassageProgress(completed: session.matches.count, total: session.passage.count)
         }
+        .padding(16)
+        .background(.secondary.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
     }
 
     private func visibility(of metric: Metric) -> Binding<Bool> {
@@ -124,5 +131,44 @@ struct StatisticsPanel: View {
                 visible = enabled ? visible | metric.bit : visible & ~metric.bit
             }
         )
+    }
+}
+
+/// Counts reached positions, including errors, independently of typing accuracy.
+private struct PassageProgress: View {
+    let completed: Int
+    let total: Int
+
+    var body: some View {
+        let fraction = total > 0 ? Double(completed) / Double(total) : 0
+        let percent = fraction.formatted(
+            .percent.precision(.fractionLength(0...1)).rounded(rule: .down))
+        let counts = Text("已打 \(completed) / \(total) 字")
+        let summary = HStack(spacing: 12) {
+            Text("剩余 \(total - completed) 字")
+                .foregroundStyle(.secondary)
+            Text(verbatim: percent)
+                .fontWeight(.semibold)
+                .foregroundStyle(Color.accentColor)
+        }
+
+        VStack(alignment: .leading, spacing: 6) {
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    counts
+                    Spacer(minLength: 16)
+                    summary
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    counts
+                    summary
+                }
+            }
+            .font(.subheadline)
+            .monospacedDigit()
+            ProgressView(value: fraction)
+                .accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .combine)
     }
 }

@@ -2,18 +2,9 @@ import SwiftUI
 
 /// Highlights committed characters and keeps the next character visible during typing.
 struct ReferenceTextView: View {
-    /// Track edits independently of scrolling so the reader can browse between keystrokes.
-    private struct ReferenceTarget: Equatable {
-        let cursorLineFrame: CGRect
-        let cursorPosition: Int
-        let attemptID: Int
-        let viewportWidth: CGFloat
-    }
-
-    private static let referencePanelHeight: CGFloat = 120
-
     let session: PracticeSession
     let attemptID: Int
+    private static let referencePanelHeight: CGFloat = 120
 
     @Environment(\.colorScheme) private var colorScheme
     @State private var referenceScrollPosition = ScrollPosition(edge: .top)
@@ -95,6 +86,14 @@ struct ReferenceTextView: View {
 
     // MARK: - Reference Scrolling
 
+    /// Track edits independently of scrolling so the reader can browse between keystrokes.
+    private struct ReferenceTarget: Equatable {
+        let cursorLineFrame: CGRect
+        let cursorPosition: Int
+        let attemptID: Int
+        let viewportWidth: CGFloat
+    }
+
     private func findReferenceTarget(
         _ anchoredLayout: Text.LayoutKey.AnchoredLayout, in scrollGeometry: GeometryProxy
     ) -> ReferenceTarget {
@@ -171,6 +170,7 @@ private struct PassageRenderer: TextRenderer {
         }
     }
 }
+
 #if DEBUG
 #Preview("Reference Text with Corrections") {
     let session: PracticeSession = {

@@ -7,12 +7,6 @@ struct PassageEditor: View {
     @State private var draft = ""
     @FocusState private var isEditing: Bool
 
-    private var characterCount: Int {
-        draft.count {
-            !$0.isNewline
-        }
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("写字板")
@@ -52,6 +46,12 @@ struct PassageEditor: View {
         #endif
         .onAppear {
             isEditing = true
+        }
+    }
+
+    private var characterCount: Int {
+        draft.count {
+            !$0.isNewline
         }
     }
 }

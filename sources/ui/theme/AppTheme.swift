@@ -22,6 +22,12 @@ enum AppTheme {
     }
 }
 
+extension View {
+    func applyPracticePanelStyle(isInput: Bool = false) -> some View {
+        modifier(PracticePanel(isInput: isInput))
+    }
+}
+
 private struct PracticePanel: ViewModifier {
     let isInput: Bool
     @Environment(\.colorScheme) private var scheme
@@ -39,11 +45,5 @@ private struct PracticePanel: ViewModifier {
             .overlay {
                 shape.strokeBorder(border).allowsHitTesting(false)
             }
-    }
-}
-
-extension View {
-    func applyPracticePanelStyle(isInput: Bool = false) -> some View {
-        modifier(PracticePanel(isInput: isInput))
     }
 }

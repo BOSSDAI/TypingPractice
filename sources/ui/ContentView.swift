@@ -8,15 +8,7 @@ struct ContentView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Text(session.isComplete ? "跟打完成" : "跟打练习")
-                    .font(.headline)
-                Spacer()
-                if let accuracy = session.accuracy {
-                    Text("准确率 \(accuracy, format: .percent.precision(.fractionLength(1)))")
-                        .monospacedDigit()
-                }
-            }
+            StatisticsPanel(session: session)
             ProgressView(value: Double(min(session.input.count, session.passage.count)),
                          total: Double(session.passage.count))
                 .accessibilityLabel("跟打进度")

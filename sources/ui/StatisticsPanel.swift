@@ -78,19 +78,27 @@ struct StatisticsPanel: View {
                 )
                 .foregroundStyle(.secondary)
                 Spacer()
-                Button("显示数据", systemImage: "slider.horizontal.3") {
+                Button {
                     showsOptions.toggle()
+                } label: {
+                    Label("选择数据", systemImage: "slider.horizontal.3")
                 }
+                .buttonStyle(PanelActionStyle())
                 .fixedSize()
-                .popover(isPresented: $showsOptions) {
+                .popover(isPresented: $showsOptions, arrowEdge: .bottom) {
                     VStack(alignment: .leading, spacing: 10) {
                         ForEach(Metric.allCases, id: \.self) { metric in
-                            Toggle(metric.title, isOn: visibility(of: metric))
+                            Toggle(isOn: visibility(of: metric)) {
+                                Text(metric.title)
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(Color.primary)
+                            }
                         }
                     }
                     .padding()
                 }
             }
+            .font(.subheadline.weight(.medium))
             if !metrics.isEmpty {
                 TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !session.isRunning)) {
                     _ in

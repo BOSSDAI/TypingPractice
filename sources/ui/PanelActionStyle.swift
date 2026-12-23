@@ -1,0 +1,27 @@
+import SwiftUI
+
+/// Shared visual feedback for actions in practice panel headers.
+struct PanelActionStyle: ButtonStyle {
+    @State private var isHovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 5) {
+            configuration.label
+                .labelStyle(.titleAndIcon)
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.down")
+                .imageScale(.small)
+                .accessibilityHidden(true)
+        }
+        .font(.subheadline.weight(.medium))
+        .frame(minWidth: 88)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(
+            .primary.opacity(configuration.isPressed ? 0.19 : (isHovered ? 0.13 : 0.07)),
+            in: RoundedRectangle(cornerRadius: 7)
+        )
+        .contentShape(Rectangle())
+        .onHover { isHovered = $0 }
+    }
+}

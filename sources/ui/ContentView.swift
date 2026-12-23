@@ -6,6 +6,8 @@ struct ContentView: View {
     /// Changing the editor's identity on retry clears AppKit's text and undo history.
     @State private var attempt = 0
     @State private var showsPassageEditor = false
+    @State private var showsPassageOptions = false
+    @State private var isPassageEditorHovered = false
     @State private var referencePosition = ScrollPosition(edge: .top)
     @State private var visibleReference = CGRect.zero
     @State private var referenceOverflows = false
@@ -15,18 +17,45 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 16) {
             StatisticsPanel(session: session)
             VStack(alignment: .leading, spacing: 10) {
-                HStack {
+                HStack(alignment: .firstTextBaseline) {
                     Label("原文", systemImage: "book")
-                        .font(.subheadline.weight(.medium))
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Menu("载文") {
-                        Button("打开写字板…", systemImage: "square.and.pencil") {
-                            showsPassageEditor = true
-                        }
+                    Button {
+                        showsPassageOptions.toggle()
+                    } label: {
+                        Label("载文", systemImage: "doc.badge.plus")
                     }
+                    .buttonStyle(PanelActionStyle())
                     .fixedSize()
+                    .popover(isPresented: $showsPassageOptions, arrowEdge: .bottom) {
+                        Button {
+                            showsPassageOptions = false
+                            showsPassageEditor = true
+                        } label: {
+                            Label {
+                                Text("打开写字板")
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(Color.primary)
+                            } icon: {
+                                Image(systemName: "square.and.pencil")
+                                    .foregroundStyle(Color.accentColor)
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(
+                                .primary.opacity(isPassageEditorHovered ? 0.13 : 0),
+                                in: RoundedRectangle(cornerRadius: 7)
+                            )
+                            .contentShape(Rectangle())
+                            .onHover { isPassageEditorHovered = $0 }
+                        }
+                        .buttonStyle(.plain)
+                        .padding(5)
+                        .onDisappear { isPassageEditorHovered = false }
+                    }
                 }
+                .font(.subheadline.weight(.medium))
                 ScrollView(.vertical) {
                     referenceText
                         .font(.title2)

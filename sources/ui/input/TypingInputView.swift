@@ -17,7 +17,7 @@ struct TypingInputView: NSViewRepresentable {
             editor.session = session
             editor.onLoad = onLoad
             editor.isRichText = false
-            // Match the leading edge of the SwiftUI reference text.
+            // Match the leading edge of the SwiftUI passage text.
             editor.textContainer?.lineFragmentPadding = 0
             editor.font = .preferredFont(forTextStyle: .title1)
             editor.delegate = context.coordinator
@@ -40,7 +40,7 @@ struct TypingInputView: NSViewRepresentable {
         Coordinator(session: session)
     }
 
-    /// Keeps the reference pointer and score in sync with AppKit editing events.
+    /// Keeps the passage cursor and score in sync with AppKit editing events.
     final class Coordinator: NSObject, NSTextViewDelegate {
         let session: PracticeSession
 
@@ -69,7 +69,7 @@ struct TypingInputView: NSViewRepresentable {
             updateCursor(in: editor)
         }
 
-        /// Positions the reference pointer at the start of the selection.
+        /// Positions the passage cursor at the start of the selection.
         private func updateCursor(in editor: NSTextView) {
             // AppKit selection offsets use UTF-16, while scoring uses Swift characters.
             let text = editor.string
@@ -186,9 +186,9 @@ final class PracticeEditor: NSTextView {
 
 #Preview("Typing Input") {
     @Previewable @State var session = PracticeSession(
-        referenceText: PracticeConfiguration.initialPassage)
+        passageText: PracticeConfiguration.initialPassageText)
     TypingInputView(session: session) { passageText in
-        session = PracticeSession(referenceText: passageText)
+        session = PracticeSession(passageText: passageText)
     }
     .id(ObjectIdentifier(session))
     .frame(width: 540, height: 120)

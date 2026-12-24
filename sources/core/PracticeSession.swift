@@ -11,8 +11,8 @@ struct TypingProgress: Equatable {
 final class PracticeSession {
     // MARK: - Stored Properties
 
-    /// The reference text shared by all attempts in this session.
-    let referenceText: String
+    /// The passage text shared by all attempts in this session.
+    let passageText: String
 
     /// The latest committed editor contents, excluding active IME composition.
     private(set) var committedText = ""
@@ -51,7 +51,7 @@ final class PracticeSession {
 
     /// Whether the input has reached the length of a nonempty passage, even with errors.
     var isCompleted: Bool {
-        !referenceText.isEmpty && committedText.count >= referenceText.count
+        !passageText.isEmpty && committedText.count >= passageText.count
     }
 
     /// Number of characters that match the passage at the same position.
@@ -70,12 +70,12 @@ final class PracticeSession {
 
     // MARK: - Initialization
 
-    init(referenceText: String) {
-        self.referenceText = Self.normalizePassage(referenceText)
+    init(passageText: String) {
+        self.passageText = Self.normalizePassageText(passageText)
     }
 
     /// Each line break requires one Return. Preserve spacing within nonblank lines.
-    static func normalizePassage(_ text: String) -> String {
+    static func normalizePassageText(_ text: String) -> String {
         text.split(whereSeparator: \.isNewline)
             .filter { !$0.allSatisfy(\.isWhitespace) }
             .joined(separator: "\n")
@@ -155,7 +155,7 @@ final class PracticeSession {
         }
         let previousText = committedText
         committedText = newText
-        currentCorrectnessByPosition = zip(referenceText, committedText).map {
+        currentCorrectnessByPosition = zip(passageText, committedText).map {
             $0 == $1
         }
         positionsEverIncorrect.formUnion(
@@ -198,7 +198,7 @@ final class PracticeSession {
         }
     }
 
-    /// Moves the reference pointer without changing the score.
+    /// Moves the passage cursor without changing the score.
     ///
     /// - Parameter characterPosition: A zero-based Swift character offset, clamped to the
     ///   compared text. Convert AppKit UTF-16 offsets before calling this method.

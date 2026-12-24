@@ -19,7 +19,7 @@ struct StatisticsPanel: View {
             }
             PassageProgress(
                 completed: session.currentCorrectnessByPosition.count,
-                total: session.referenceText.count)
+                total: session.passageText.count)
         }
         .applyPracticePanelStyle()
     }

@@ -1,8 +1,8 @@
 #if DEBUG
 extension PracticeSession {
-    /// Builds a paused attempt for the reference and statistics previews.
+    /// Builds a paused attempt for the passage and statistics previews.
     static func makePreviewSession() -> PracticeSession {
-        let session = PracticeSession(referenceText: PracticeConfiguration.initialPassage)
+        let session = PracticeSession(passageText: PracticeConfiguration.initialPassageText)
         let startTime = ContinuousClock.now
         let simulatedElapsedTime: Duration = .seconds(4)
         let simulatedFirstCharacterKeystrokeCount = 4
@@ -35,7 +35,7 @@ extension PracticeSession {
 
     /// Varies the time between phrase commits so the speed graph shows changes in pace.
     static func makeCompletedPreviewSession() -> PracticeSession {
-        let session = PracticeSession(referenceText: "清晨，阳光穿过树叶，洒在窗台上。")
+        let session = PracticeSession(passageText: "清晨，阳光穿过树叶，洒在窗台上。")
         let startTime = ContinuousClock.now
         let commits = [
             (1, "清"), (2, "晨，"), (3, "阳光"), (5, "穿过"), (6, "树叶"),

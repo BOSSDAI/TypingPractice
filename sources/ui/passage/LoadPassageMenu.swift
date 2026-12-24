@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Loads a passage from the editor or the built-in collection.
 struct LoadPassageMenu: View {
-    let currentPassage: String
+    let currentPassageText: String
     let onLoadPassage: (String) -> Void
 
     @State private var isPassageEditorPresented = false
@@ -24,7 +24,8 @@ struct LoadPassageMenu: View {
                 }
                 PassageOption(title: "随机载文", systemImage: "shuffle") {
                     isPassageOptionsPresented = false
-                    onLoadPassage(PracticeConfiguration.randomPassage(excluding: currentPassage))
+                    onLoadPassage(
+                        PracticeConfiguration.randomPassageText(excluding: currentPassageText))
                 }
             }
             .fixedSize()
@@ -70,7 +71,7 @@ private struct PassageOption: View {
 }
 
 #Preview("Load Passage Menu") {
-    @Previewable @State var passage = PracticeConfiguration.initialPassage
-    LoadPassageMenu(currentPassage: passage) { passage = $0 }
+    @Previewable @State var passageText = PracticeConfiguration.initialPassageText
+    LoadPassageMenu(currentPassageText: passageText) { passageText = $0 }
         .padding()
 }

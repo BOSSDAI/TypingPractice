@@ -1,19 +1,19 @@
 import SwiftUI
 
 /// Highlights committed characters and keeps the next character visible during typing.
-struct ReferenceTextView: View {
+struct PassageTextView: View {
     let session: PracticeSession
     let attemptID: Int
-    private static let referencePanelHeight: CGFloat = 120
+    private static let passagePanelHeight: CGFloat = 120
 
     @Environment(\.colorScheme) private var colorScheme
-    @State private var referenceScrollPosition = ScrollPosition(edge: .top)
-    @State private var visibleReferenceRect = CGRect.zero
-    @State private var isReferenceScrollable = false
+    @State private var passageScrollPosition = ScrollPosition(edge: .top)
+    @State private var visiblePassageRect = CGRect.zero
+    @State private var isPassageScrollable = false
 
     var body: some View {
         ScrollView(.vertical) {
-            highlightedReferenceText
+            highlightedPassageText
                 .font(.title)
                 .lineSpacing(8)
                 .textRenderer(PassageRenderer())
@@ -21,7 +21,7 @@ struct ReferenceTextView: View {
                 .overlayPreferenceValue(Text.LayoutKey.self) { textLayouts in
                     if let textLayout = textLayouts.first {
                         GeometryReader { scrollGeometry in
-                            let cursorTarget = findReferenceTarget(textLayout, in: scrollGeometry)
+                            let cursorTarget = findPassageTarget(textLayout, in: scrollGeometry)
                             Color.clear
                                 .onChange(of: cursorTarget, initial: true) {
                                     reveal(cursorTarget.cursorLineFrame)
@@ -34,73 +34,74 @@ struct ReferenceTextView: View {
                 .padding(.bottom, 8)
                 .padding(.horizontal, 4)
         }
-        .scrollPosition($referenceScrollPosition)
+        .scrollPosition($passageScrollPosition)
         .onChange(of: ObjectIdentifier(session)) {
             // Loading replaces the session, even when the passage text is identical.
-            referenceScrollPosition.scrollTo(edge: .top)
+            passageScrollPosition.scrollTo(edge: .top)
         }
-        .scrollDisabled(!isReferenceScrollable)
+        .scrollDisabled(!isPassageScrollable)
         .scrollBounceBehavior(.basedOnSize, axes: .vertical)
         .onScrollGeometryChange(for: Bool.self) {
             $0.contentSize.height > $0.containerSize.height
         } action: { _, isScrollable in
-            isReferenceScrollable = isScrollable
+            isPassageScrollable = isScrollable
             if !isScrollable {
-                referenceScrollPosition.scrollTo(edge: .top)
+                passageScrollPosition.scrollTo(edge: .top)
             }
         }
         .onScrollGeometryChange(for: CGRect.self) {
             $0.visibleRect
         } action: { _, visibleRect in
-            visibleReferenceRect = visibleRect
+            visiblePassageRect = visibleRect
         }
-        .frame(height: Self.referencePanelHeight)
+        .frame(height: Self.passagePanelHeight)
         .padding(.horizontal, -4)
     }
 
     /// The scored passage with a cursor target only while the attempt is active.
-    private var highlightedReferenceText: Text {
-        var attributedPassage = AttributedString(session.referenceText)
-        var characterStartIndex = attributedPassage.startIndex
+    private var highlightedPassageText: Text {
+        var attributedPassageText = AttributedString(session.passageText)
+        var characterStartIndex = attributedPassageText.startIndex
         let highlightOpacity = colorScheme == .dark ? 0.36 : 0.26
         let afterCorrectionBackground = Color.indigo.opacity(colorScheme == .dark ? 0.43 : 0.26)
         for (characterPosition, isCorrect) in session.currentCorrectnessByPosition.enumerated() {
-            let characterEndIndex = attributedPassage.characters.index(after: characterStartIndex)
+            let characterEndIndex = attributedPassageText.characters.index(
+                after: characterStartIndex)
             let matchingCharacterBackground =
                 session.positionsEverIncorrect.contains(characterPosition)
                 ? afterCorrectionBackground : Color.green.opacity(highlightOpacity)
-            attributedPassage[characterStartIndex..<characterEndIndex].backgroundColor =
+            attributedPassageText[characterStartIndex..<characterEndIndex].backgroundColor =
                 isCorrect ? matchingCharacterBackground : Color.red.opacity(highlightOpacity)
             characterStartIndex = characterEndIndex
         }
         guard !session.isCompleted else {
-            return Text(attributedPassage)
+            return Text(attributedPassageText)
         }
-        let cursorIndex = attributedPassage.characters.index(
-            attributedPassage.startIndex, offsetBy: session.cursorPosition)
+        let cursorIndex = attributedPassageText.characters.index(
+            attributedPassageText.startIndex, offsetBy: session.cursorPosition)
         // Newlines have no visible run. Anchor the pointer to the preceding character.
-        let isLineBreak = attributedPassage.characters[cursorIndex...].first?.isNewline == true
+        let isLineBreak = attributedPassageText.characters[cursorIndex...].first?.isNewline == true
         let targetIndex =
-            isLineBreak ? attributedPassage.characters.index(before: cursorIndex) : cursorIndex
-        let beforeTarget = Text(AttributedString(attributedPassage[..<targetIndex]))
-        let fromTarget = Text(AttributedString(attributedPassage[targetIndex...]))
+            isLineBreak ? attributedPassageText.characters.index(before: cursorIndex) : cursorIndex
+        let beforeTarget = Text(AttributedString(attributedPassageText[..<targetIndex]))
+        let fromTarget = Text(AttributedString(attributedPassageText[targetIndex...]))
             .customAttribute(CursorTarget(isLineBreak: isLineBreak))
         return Text("\(beforeTarget)\(fromTarget)")
     }
 
-    // MARK: - Reference Scrolling
+    // MARK: - Passage Scrolling
 
     /// Track edits independently of scrolling so the reader can browse between keystrokes.
-    private struct ReferenceTarget: Equatable {
+    private struct PassageTarget: Equatable {
         let cursorLineFrame: CGRect
         let cursorPosition: Int
         let attemptID: Int
         let viewportWidth: CGFloat
     }
 
-    private func findReferenceTarget(
+    private func findPassageTarget(
         _ anchoredLayout: Text.LayoutKey.AnchoredLayout, in scrollGeometry: GeometryProxy
-    ) -> ReferenceTarget {
+    ) -> PassageTarget {
         let cursorLine =
             anchoredLayout.layout.first { line in
                 line.contains {
@@ -110,23 +111,23 @@ struct ReferenceTextView: View {
         let localLineBounds = cursorLine?.typographicBounds.rect ?? .zero
         let lineFrameInScrollView = localLineBounds.offsetBy(
             dx: 0, dy: scrollGeometry[anchoredLayout.origin].y)
-        return ReferenceTarget(
+        return PassageTarget(
             cursorLineFrame: lineFrameInScrollView, cursorPosition: session.cursorPosition,
             attemptID: attemptID, viewportWidth: scrollGeometry.size.width
         )
     }
 
     private func reveal(_ cursorLineFrame: CGRect) {
-        if let offset = ReferenceScroll.calculateOffset(
-            for: cursorLineFrame, visibleRect: visibleReferenceRect,
-            panelHeight: Self.referencePanelHeight
+        if let offset = PassageScroll.calculateOffset(
+            for: cursorLineFrame, visibleRect: visiblePassageRect,
+            panelHeight: Self.passagePanelHeight
         ) {
-            referenceScrollPosition.scrollTo(y: offset)
+            passageScrollPosition.scrollTo(y: offset)
         }
     }
 }
 
-enum ReferenceScroll {
+enum PassageScroll {
     /// Returns nil when the line and its cursor already fit, preserving manual scrolling.
     static func calculateOffset(
         for lineFrame: CGRect, visibleRect: CGRect, panelHeight: CGFloat
@@ -180,14 +181,14 @@ private struct PassageRenderer: TextRenderer {
 }
 
 #if DEBUG
-#Preview("Reference Text with Corrections") {
+#Preview("Passage Text with Corrections") {
     let session: PracticeSession = {
-        let session = PracticeSession(referenceText: PracticeConfiguration.initialPassage)
+        let session = PracticeSession(passageText: PracticeConfiguration.initialPassageText)
         session.updateCommittedText("清城")
         session.updateCommittedText("清晨，阳光川")
         return session
     }()
-    ReferenceTextView(session: session, attemptID: 0)
+    PassageTextView(session: session, attemptID: 0)
         .padding()
         .frame(width: 580)
 }

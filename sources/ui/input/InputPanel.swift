@@ -53,12 +53,12 @@ struct InputPanel: View {
 
 #Preview("Input Panel") {
     @Previewable @State var session = PracticeSession(
-        referenceText: PracticeConfiguration.initialPassage)
+        passageText: PracticeConfiguration.initialPassageText)
     @Previewable @State var attemptID = 0
     InputPanel(
         session: session, attemptID: attemptID,
         onLoadPassage: { passageText in
-            session = PracticeSession(referenceText: passageText)
+            session = PracticeSession(passageText: passageText)
             attemptID += 1
         },
         onRestartAttempt: {

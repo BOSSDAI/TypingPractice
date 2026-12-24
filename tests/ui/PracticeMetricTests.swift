@@ -22,7 +22,7 @@ struct PracticeMetricTests {
 
     @Test("Unavailable rates show a dash while zero counts remain visible")
     func formatUnavailableMetrics() {
-        let statistics = PracticeSession(referenceText: "测试").makeStatisticsSnapshot()
+        let statistics = PracticeSession(passageText: "测试").makeStatisticsSnapshot()
 
         let accuracyText = PracticeMetric.accuracy.formatValue(statistics)
         let errorRateText = PracticeMetric.errorRate.formatValue(statistics)
@@ -35,7 +35,7 @@ struct PracticeMetricTests {
 
     @Test("Accuracy and error rate display complementary percentages")
     func formatAccuracyAndErrors() {
-        let session = PracticeSession(referenceText: "清晨阳光")
+        let session = PracticeSession(passageText: "清晨阳光")
         session.updateCommittedText("清城阳光")
         let statistics = session.makeStatisticsSnapshot()
         let percent = FloatingPointFormatStyle<Double>.Percent.percent.precision(.fractionLength(1))

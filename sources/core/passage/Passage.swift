@@ -20,7 +20,7 @@ struct Passage: Equatable {
     init?(
         text: String, category: PassageCategory, metadata: PassageMetadata, isExcerpt: Bool = false
     ) {
-        let normalizedText = PracticeSession.normalizePassage(text)
+        let normalizedText = PracticeSession.normalizePassageText(text)
         guard !normalizedText.isEmpty, !metadata.license.allSatisfy(\.isWhitespace) else {
             return nil
         }

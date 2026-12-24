@@ -4,14 +4,14 @@ import SwiftUI
 struct PracticeView: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var session = PracticeSession(
-        referenceText: PracticeConfiguration.initialPassage)
+        passageText: PracticeConfiguration.initialPassageText)
     /// Changing the editor's identity on retry clears AppKit's text and undo history.
     @State private var attemptID = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppTheme.panelSpacing) {
             StatisticsPanel(session: session)
-            ReferencePanel(session: session, attemptID: attemptID, onLoadPassage: loadPassage)
+            PassagePanel(session: session, attemptID: attemptID, onLoadPassage: loadPassage)
             InputPanel(
                 session: session, attemptID: attemptID,
                 onLoadPassage: loadPassage, onRestartAttempt: restartAttempt
@@ -34,7 +34,7 @@ struct PracticeView: View {
         guard !passageText.allSatisfy(\.isWhitespace) else {
             return
         }
-        session = PracticeSession(referenceText: passageText)
+        session = PracticeSession(passageText: passageText)
         attemptID += 1
     }
 

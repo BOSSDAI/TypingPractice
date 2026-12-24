@@ -65,7 +65,7 @@ struct PracticeEditorTests {
     @Test("Return inserts a newline and counts as a typing key")
     func typeNewline() throws {
         let editor = PracticeEditor()
-        let session = PracticeSession(referenceText: "你\n好")
+        let session = PracticeSession(passageText: "你\n好")
         editor.session = session
         editor.string = "你"
         editor.setSelectedRange(NSRange(location: 1, length: 0))
@@ -90,7 +90,7 @@ struct PracticeEditorTests {
     @Test("Shift-Space toggles pause without inserting text or counting keystrokes")
     func togglePauseWithShiftSpace() throws {
         let editor = PracticeEditor()
-        let session = PracticeSession(referenceText: "你好")
+        let session = PracticeSession(passageText: "你好")
         editor.session = session
         session.recordKeystroke()
         let event = try #require(
@@ -115,7 +115,7 @@ struct PracticeEditorTests {
     private func preparePausedEditor(for key: String) throws -> (
         PracticeSession, PracticeEditor, NSEvent
     ) {
-        let session = PracticeSession(referenceText: "测试")
+        let session = PracticeSession(passageText: "测试")
         let editor = PracticeEditor()
         editor.session = session
         session.recordKeystroke()

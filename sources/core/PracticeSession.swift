@@ -155,43 +155,18 @@ final class PracticeSession {
         }
         let previousText = committedText
         committedText = newText
-        currentCorrectnessByPosition = zip(passageText, committedText).map {
-            $0 == $1
-        }
-        positionsEverIncorrect.formUnion(
-            currentCorrectnessByPosition.indices.filter {
-                !currentCorrectnessByPosition[$0]
-            })
-        if pendingKeystrokeCount > 0 && committedText != previousText {
-            // An IME commit can produce a whole phrase. Only score the changed range.
-            let commonPrefixLength = zip(previousText, committedText).prefix {
-                $0 == $1
-            }.count
-            let commonSuffixLength = zip(
-                previousText.dropFirst(commonPrefixLength).reversed(),
-                committedText.dropFirst(commonPrefixLength).reversed()
-            )
-            .prefix {
-                $0 == $1
-            }.count
-            let changedRangeEnd = committedText.count - commonSuffixLength
-            if commonPrefixLength < changedRangeEnd,
-                changedRangeEnd <= currentCorrectnessByPosition.count,
-                currentCorrectnessByPosition[commonPrefixLength..<changedRangeEnd].allSatisfy({
-                    $0
-                }
-                )
-            {
-                effectiveKeystrokeCount += pendingKeystrokeCount
-            }
-            pendingKeystrokeCount = 0
-        }
+        updateCharacterCorrectness()
         cursorPosition = currentCorrectnessByPosition.count
-        if newText != previousText, let adjustedStartTime {
-            typingProgress.append(
-                TypingProgress(
-                    elapsedTime: adjustedStartTime.duration(to: timestamp),
-                    correctCharacterCount: correctCharacterCount))
+
+        guard newText != previousText else {
+            return
+        }
+        scorePendingKeystrokes(previousText: previousText)
+        if let adjustedStartTime {
+            let progress = TypingProgress(
+                elapsedTime: adjustedStartTime.duration(to: timestamp),
+                correctCharacterCount: correctCharacterCount)
+            typingProgress.append(progress)
         }
         if isCompleted {
             completionTime = timestamp
@@ -207,6 +182,49 @@ final class PracticeSession {
             return
         }
         cursorPosition = min(max(0, characterPosition), currentCorrectnessByPosition.count)
+    }
+
+    // MARK: - Edit Scoring
+
+    /// Recomputes current matches while retaining errors from earlier edits.
+    private func updateCharacterCorrectness() {
+        currentCorrectnessByPosition = zip(passageText, committedText).map(==)
+        let incorrectPositions = currentCorrectnessByPosition.indices.filter {
+            !currentCorrectnessByPosition[$0]
+        }
+        positionsEverIncorrect.formUnion(incorrectPositions)
+    }
+
+    /// Credits the pending keys only when the entire inserted or replaced phrase is correct.
+    /// A deletion consumes the pending keys without earning credit.
+    ///
+    /// - Parameter previousText: The committed text immediately before this edit.
+    private func scorePendingKeystrokes(previousText: String) {
+        guard pendingKeystrokeCount > 0 else {
+            return
+        }
+        let changedRange = changedCharacterRange(from: previousText)
+        if !changedRange.isEmpty,
+            changedRange.upperBound <= currentCorrectnessByPosition.count,
+            currentCorrectnessByPosition[changedRange].allSatisfy(\.self)
+        {
+            effectiveKeystrokeCount += pendingKeystrokeCount
+        }
+        pendingKeystrokeCount = 0
+    }
+
+    /// Excludes the common prefix before comparing suffixes so repeated characters
+    /// cannot count toward both ends of the edit.
+    ///
+    /// - Parameter previousText: The committed text immediately before this edit.
+    /// - Returns: Character offsets in the new text, or an empty range for a deletion.
+    private func changedCharacterRange(from previousText: String) -> Range<Int> {
+        let prefixLength = zip(previousText, committedText).prefix(while: ==).count
+        let previousRemainder = previousText.dropFirst(prefixLength)
+        let currentRemainder = committedText.dropFirst(prefixLength)
+        let suffixLength = zip(previousRemainder.reversed(), currentRemainder.reversed())
+            .prefix(while: ==).count
+        return prefixLength..<(committedText.count - suffixLength)
     }
 
     // MARK: - Statistics

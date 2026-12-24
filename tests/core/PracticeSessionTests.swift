@@ -142,6 +142,36 @@ struct PracticeSessionTests {
         #expect(stats.backspaceCount == 1)
     }
 
+    @Test("An unchanged editor update preserves pending keys for a middle replacement")
+    func creditMiddleReplacement() {
+        let session = PracticeSession(passageText: "清晨阳光")
+        session.updateCommittedText("清城羊")
+        session.recordKeystroke()
+        session.recordKeystroke()
+        session.updateCommittedText("清城羊")
+
+        #expect(session.typingProgress.count == 1)
+        #expect(session.makeStatisticsSnapshot().effectiveKeystrokeCount == 0)
+
+        // The unchanged suffix is still wrong, but the replacement itself is correct.
+        session.updateCommittedText("清晨羊")
+
+        #expect(session.makeStatisticsSnapshot().effectiveKeystrokeCount == 2)
+        #expect(session.positionsEverIncorrect == [1, 2])
+    }
+
+    @Test("A deletion consumes pending keys without crediting the next commit")
+    func discardKeysOnDeletion() {
+        let session = PracticeSession(passageText: "清晨阳光")
+        session.updateCommittedText("清晨晨")
+        session.recordKeystroke()
+        session.updateCommittedText("清晨")
+        session.recordKeystroke()
+        session.updateCommittedText("清晨阳")
+
+        #expect(session.makeStatisticsSnapshot().effectiveKeystrokeCount == 1)
+    }
+
     @Test("Canceled and erased composition keys count only toward total keystrokes")
     func discardComposition() {
         let session = PracticeSession(passageText: "你好")

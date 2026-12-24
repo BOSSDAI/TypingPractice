@@ -1,11 +1,12 @@
 import SwiftUI
 
-/// Loads a passage from the editor or the built-in collection.
+/// Offers manual, built-in, and online passages for a new practice session.
 struct LoadPassageMenu: View {
     let currentPassageText: String
-    let onLoadPassage: (String) -> Void
+    let onStartSession: (PracticeSession) -> Void
 
     @State private var isPassageEditorPresented = false
+    @State private var isWikisourcePresented = false
     @State private var isPassageOptionsPresented = false
 
     var body: some View {
@@ -24,15 +25,26 @@ struct LoadPassageMenu: View {
                 }
                 PassageOption(title: "随机载文", systemImage: "shuffle") {
                     isPassageOptionsPresented = false
-                    onLoadPassage(
-                        PracticeConfiguration.randomPassageText(excluding: currentPassageText))
+                    let text = PracticeConfiguration.randomPassageText(excluding: currentPassageText)
+                    onStartSession(PracticeSession(passageText: text))
+                }
+                PassageOption(title: "维基文库", systemImage: "books.vertical") {
+                    isPassageOptionsPresented = false
+                    isWikisourcePresented = true
                 }
             }
             .fixedSize()
             .padding(5)
         }
         .sheet(isPresented: $isPassageEditorPresented) {
-            PassageEditor(onLoad: onLoadPassage)
+            PassageEditor { text in
+                onStartSession(PracticeSession(passageText: text))
+            }
+        }
+        .sheet(isPresented: $isWikisourcePresented) {
+            WikisourcePassageSheet { passage in
+                onStartSession(PracticeSession(passage: passage))
+            }
         }
     }
 }
@@ -72,6 +84,6 @@ private struct PassageOption: View {
 
 #Preview("Load Passage Menu") {
     @Previewable @State var passageText = PracticeConfiguration.initialPassageText
-    LoadPassageMenu(currentPassageText: passageText) { passageText = $0 }
+    LoadPassageMenu(currentPassageText: passageText) { passageText = $0.passage.text }
         .padding()
 }

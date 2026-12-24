@@ -11,7 +11,7 @@ struct PracticeView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: AppTheme.panelSpacing) {
             StatisticsPanel(session: session)
-            PassagePanel(session: session, attemptID: attemptID, onLoadPassage: loadPassage)
+            PassagePanel(session: session, attemptID: attemptID, onStartSession: startSession)
             InputPanel(
                 session: session, attemptID: attemptID,
                 onLoadPassage: loadPassage, onRestartAttempt: restartAttempt
@@ -30,11 +30,21 @@ struct PracticeView: View {
 
     // MARK: - Session Control
 
+    /// Ignores blank clipboard text so an empty paste preserves the current attempt.
+    ///
+    /// - Parameter passageText: The clipboard contents before normalization.
     private func loadPassage(_ passageText: String) {
         guard !passageText.allSatisfy(\.isWhitespace) else {
             return
         }
-        session = PracticeSession(passageText: passageText)
+        startSession(PracticeSession(passageText: passageText))
+    }
+
+    /// Replaces the session and resets the editor's text, undo history, and scroll position.
+    ///
+    /// - Parameter newSession: The session prepared for the newly loaded passage.
+    private func startSession(_ newSession: PracticeSession) {
+        session = newSession
         attemptID += 1
     }
 

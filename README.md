@@ -1,5 +1,5 @@
 <h1 align="center">
-  <img src="sources/resources/Assets.xcassets/AppIcon.appiconset/AppIcon-256.png" width="96" alt="打着玩儿跟打器图标">
+  <img src="sources/resources/Assets.xcassets/AppIcon.appiconset/AppIcon-512.png" width="160" alt="打着玩儿跟打器图标">
   <br>
   打着玩儿跟打器
 </h1>

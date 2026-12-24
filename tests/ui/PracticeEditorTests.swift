@@ -62,23 +62,48 @@ struct PracticeEditorTests {
         #expect(editor.string == "你")
     }
 
-    @Test("Return pauses and resumes without inserting text or counting keystrokes")
-    func togglePauseWithReturn() throws {
+    @Test("Return inserts a newline and counts as a typing key")
+    func typeNewline() throws {
         let editor = PracticeEditor()
-        let session = PracticeSession(referenceText: "你好")
+        let session = PracticeSession(referenceText: "你\n好")
         editor.session = session
-        session.recordKeystroke()
+        editor.string = "你"
+        editor.setSelectedRange(NSRange(location: 1, length: 0))
+        session.updateCommittedText(editor.string)
+        let coordinator = TypingInputView.Coordinator(session: session)
+        editor.delegate = coordinator
         let event = try #require(
             NSEvent.keyEvent(
                 with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
                 windowNumber: 0, context: nil, characters: "\r", charactersIgnoringModifiers: "\r",
                 isARepeat: false, keyCode: 36))
 
+        withExtendedLifetime(coordinator) {
+            editor.keyDown(with: event)
+        }
+
+        #expect(session.isRunning)
+        #expect(session.committedText == "你\n")
+        #expect(session.makeStatisticsSnapshot().effectiveKeystrokeCount == 1)
+    }
+
+    @Test("Shift-Space toggles pause without inserting text or counting keystrokes")
+    func togglePauseWithShiftSpace() throws {
+        let editor = PracticeEditor()
+        let session = PracticeSession(referenceText: "你好")
+        editor.session = session
+        session.recordKeystroke()
+        let event = try #require(
+            NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [.shift], timestamp: 0,
+                windowNumber: 0, context: nil, characters: " ", charactersIgnoringModifiers: " ",
+                isARepeat: false, keyCode: 49))
+
         editor.keyDown(with: event)
 
         #expect(session.isPaused)
 
-        // Mirror the SwiftUI update before sending Return a second time.
+        // Mirror the SwiftUI update before sending Shift-Space a second time.
         editor.isEditable = false
         editor.keyDown(with: event)
 

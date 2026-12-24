@@ -78,10 +78,14 @@ struct ReferenceTextView: View {
         }
         let cursorIndex = attributedPassage.characters.index(
             attributedPassage.startIndex, offsetBy: session.cursorPosition)
-        let textBeforeCursor = Text(AttributedString(attributedPassage[..<cursorIndex]))
-        let textFromCursor = Text(AttributedString(attributedPassage[cursorIndex...]))
-            .customAttribute(CursorTarget())
-        return Text("\(textBeforeCursor)\(textFromCursor)")
+        // Newlines have no visible run. Anchor the pointer to the preceding character.
+        let isLineBreak = attributedPassage.characters[cursorIndex...].first?.isNewline == true
+        let targetIndex =
+            isLineBreak ? attributedPassage.characters.index(before: cursorIndex) : cursorIndex
+        let beforeTarget = Text(AttributedString(attributedPassage[..<targetIndex]))
+        let fromTarget = Text(AttributedString(attributedPassage[targetIndex...]))
+            .customAttribute(CursorTarget(isLineBreak: isLineBreak))
+        return Text("\(beforeTarget)\(fromTarget)")
     }
 
     // MARK: - Reference Scrolling
@@ -142,7 +146,9 @@ enum ReferenceScroll {
 }
 
 /// Marks the suffix starting at the caret without inserting a character into the passage.
-private struct CursorTarget: TextAttribute {}
+private struct CursorTarget: TextAttribute {
+    let isLineBreak: Bool
+}
 
 /// Draws a pointer below the caret without changing character spacing.
 private struct PassageRenderer: TextRenderer {
@@ -158,7 +164,9 @@ private struct PassageRenderer: TextRenderer {
             else {
                 continue
             }
-            let cursorTipX = cursorRun.typographicBounds.rect.minX
+            let bounds = cursorRun.typographicBounds.rect
+            let cursorTipX =
+                cursorRun[CursorTarget.self]?.isLineBreak == true ? bounds.maxX : bounds.minX
             let cursorTipY = line.typographicBounds.rect.maxY
             var cursorPath = Path()
             cursorPath.move(to: CGPoint(x: cursorTipX, y: cursorTipY))

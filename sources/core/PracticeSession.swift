@@ -70,11 +70,15 @@ final class PracticeSession {
 
     // MARK: - Initialization
 
-    /// Joins lines without inserting spaces. Existing spaces and punctuation still count.
     init(referenceText: String) {
-        self.referenceText = referenceText.filter {
-            !$0.isNewline
-        }
+        self.referenceText = Self.normalizePassage(referenceText)
+    }
+
+    /// Each line break requires one Return. Preserve spacing within nonblank lines.
+    static func normalizePassage(_ text: String) -> String {
+        text.split(whereSeparator: \.isNewline)
+            .filter { !$0.allSatisfy(\.isWhitespace) }
+            .joined(separator: "\n")
     }
 
     // MARK: - Session Control

@@ -126,11 +126,12 @@ final class PracticeEditor: NSTextView {
     // MARK: - Keyboard Handling
 
     override func keyDown(with event: NSEvent) {
-        // Let the IME confirm marked text before interpreting Return as a shortcut.
-        if event.keyCode == 36 || event.keyCode == 76, !hasMarkedText(),
-            event.modifierFlags.isDisjoint(with: [.command, .control, .option])
+        // Leave Shift-Space to the IME while the user is composing text.
+        if event.keyCode == 49, event.modifierFlags.contains(.shift),
+            event.modifierFlags.isDisjoint(with: [.command, .control, .option]),
+            !hasMarkedText()
         {
-            if !event.modifierFlags.contains(.shift), !event.isARepeat {
+            if !event.isARepeat {
                 session?.togglePause()
                 if session?.isRunning == true {
                     isEditable = true

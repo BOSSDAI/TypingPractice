@@ -5,13 +5,27 @@ import Testing
 /// Exercises scoring with committed text snapshots, independent of the installed IME.
 @MainActor
 struct PracticeSessionTests {
-    @Test("Loading multiline text removes line breaks and preserves existing spaces")
-    func joinPassageLines() {
-        let multilinePassage = "清晨，\r\n阳光\n\n穿过\r树叶。\u{2028}Hello world"
+    @Test("Loading a passage keeps one newline between nonblank lines")
+    func normalizePassageLines() {
+        let passage = "\n清晨，\r\n阳光\n\n穿过\r树叶。\u{2028} \t\n  Hello world\n\n"
 
-        let session = PracticeSession(referenceText: multilinePassage)
+        let session = PracticeSession(referenceText: passage)
 
-        #expect(session.referenceText == "清晨，阳光穿过树叶。Hello world")
+        #expect(session.referenceText == "清晨，\n阳光\n穿过\n树叶。\n  Hello world")
+    }
+
+    @Test("A newline counts as one character when scoring a passage")
+    func scoreMultilinePassage() {
+        let session = PracticeSession(referenceText: "你\r\n\n好")
+        session.updateCommittedText("你\n")
+
+        #expect(session.cursorPosition == 2)
+        #expect(!session.isCompleted)
+
+        session.updateCommittedText("你\n好")
+
+        #expect(session.isCompleted)
+        #expect(session.correctCharacterCount == 3)
     }
 
     @Test("Pausing before the first keystroke has no effect")

@@ -11,8 +11,8 @@ struct TypingProgress: Equatable {
 final class PracticeSession {
     // MARK: - Stored Properties
 
-    /// The passage text shared by all attempts in this session.
-    let passageText: String
+    /// The passage and its source stay the same across attempts.
+    let passage: Passage
 
     /// The latest committed editor contents, excluding active IME composition.
     private(set) var committedText = ""
@@ -51,7 +51,7 @@ final class PracticeSession {
 
     /// Whether the input has reached the length of a nonempty passage, even with errors.
     var isCompleted: Bool {
-        !passageText.isEmpty && committedText.count >= passageText.count
+        !passage.text.isEmpty && committedText.count >= passage.characterCount
     }
 
     /// Number of characters that match the passage at the same position.
@@ -70,15 +70,18 @@ final class PracticeSession {
 
     // MARK: - Initialization
 
-    init(passageText: String) {
-        self.passageText = Self.normalizePassageText(passageText)
+    /// Keeps the prepared passage and its source across retries. Timing starts with input.
+    ///
+    /// - Parameter passage: The prepared text and any attribution shared by all attempts.
+    init(passage: Passage) {
+        self.passage = passage
     }
 
-    /// Each line break requires one Return. Preserve spacing within nonblank lines.
-    static func normalizePassageText(_ text: String) -> String {
-        text.split(whereSeparator: \.isNewline)
-            .filter { !$0.allSatisfy(\.isWhitespace) }
-            .joined(separator: "\n")
+    /// Prepares plain text from the clipboard, editor, or built-in collection for practice.
+    ///
+    /// - Parameter passageText: The raw text before line cleanup and Simplified Chinese conversion.
+    convenience init(passageText: String) {
+        self.init(passage: Passage(text: passageText))
     }
 
     // MARK: - Session Control
@@ -188,7 +191,7 @@ final class PracticeSession {
 
     /// Recomputes current matches while retaining errors from earlier edits.
     private func updateCharacterCorrectness() {
-        currentCorrectnessByPosition = zip(passageText, committedText).map(==)
+        currentCorrectnessByPosition = zip(passage.text, committedText).map(==)
         let incorrectPositions = currentCorrectnessByPosition.indices.filter {
             !currentCorrectnessByPosition[$0]
         }

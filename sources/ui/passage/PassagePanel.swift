@@ -17,7 +17,7 @@ struct PassagePanel: View {
                     .foregroundStyle(Color.secondary)
                 #endif
                 LoadPassageMenu(
-                    currentPassageText: session.passageText, onLoadPassage: onLoadPassage)
+                    currentPassageText: session.passage.text, onLoadPassage: onLoadPassage)
             }
             .font(.subheadline.weight(.medium))
             PassageTextView(session: session, attemptID: attemptID)

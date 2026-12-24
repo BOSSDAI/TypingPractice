@@ -60,7 +60,7 @@ struct PassageTextView: View {
 
     /// The scored passage with a cursor target only while the attempt is active.
     private var highlightedPassageText: Text {
-        var attributedPassageText = AttributedString(session.passageText)
+        var attributedPassageText = AttributedString(session.passage.text)
         var characterStartIndex = attributedPassageText.startIndex
         let highlightOpacity = colorScheme == .dark ? 0.36 : 0.26
         let afterCorrectionBackground = Color.indigo.opacity(colorScheme == .dark ? 0.43 : 0.26)

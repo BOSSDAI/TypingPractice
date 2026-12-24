@@ -5,6 +5,17 @@ import Testing
 
 @MainActor
 struct PassageTests {
+    @Test("Plain text uses the same cleanup and conversion without publication details")
+    func preparePlainText() {
+        let passage = Passage(text: "\n風起了。\r\n　\n  雲散了。\n")
+
+        #expect(passage.text == "风起了。\n  云散了。")
+        #expect(passage.wasConvertedToSimplifiedChinese)
+        #expect(passage.category == nil)
+        #expect(passage.metadata == nil)
+        #expect(!passage.isExcerpt)
+    }
+
     @Test("Only the normalized body counts toward practice progress")
     func countPracticeCharacters() throws {
         let metadata = try makeMetadata()
@@ -13,8 +24,23 @@ struct PassageTests {
 
         #expect(passage.text == "山间，\n  风起。")
         #expect(passage.characterCount == 9)
+        #expect(!passage.wasConvertedToSimplifiedChinese)
         #expect(passage.category == .foreignProse)
         #expect(passage.metadata == metadata)
+    }
+
+    @Test("All categories use simplified Chinese without modifying the original edition")
+    func simplifyPassageText() throws {
+        let metadata = try makeMetadata(title: "風與雲")
+        for category in PassageCategory.allCases {
+            let passage = try #require(
+                Passage(text: "風起了。\n\n  雲散了。", category: category, metadata: metadata))
+
+            #expect(passage.text == "风起了。\n  云散了。")
+            #expect(passage.wasConvertedToSimplifiedChinese)
+            #expect(passage.metadata == metadata)
+            #expect(passage.metadata?.title?.simplifiedChinese == "风与云")
+        }
     }
 
     @Test("An untitled work and its excerpt share the same metadata")
@@ -25,7 +51,8 @@ struct PassageTests {
         let excerpt = try #require(
             Passage(text: "雨停了。", category: .chineseProse, metadata: metadata, isExcerpt: true))
 
-        #expect(fullWork.metadata.title == nil)
+        let original = try #require(fullWork.metadata)
+        #expect(original.title == nil)
         #expect(!fullWork.isExcerpt)
         #expect(excerpt.isExcerpt)
         #expect(excerpt.metadata == fullWork.metadata)
@@ -55,6 +82,11 @@ struct PassageTests {
         #expect(passage.text == text)
     }
 
+    /// Builds source details for passage validation tests.
+    ///
+    /// - Parameter title: The original work's title, or `nil` for an untitled work.
+    /// - Parameter license: The usage basis to validate, which may be blank in rejection tests.
+    /// - Returns: Metadata with the supplied title and license and a fixed source URL.
     private func makeMetadata(
         title: String? = "山间", license: String = "Public domain"
     ) throws -> PassageMetadata {

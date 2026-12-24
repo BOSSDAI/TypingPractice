@@ -11,7 +11,17 @@ struct PracticeSessionTests {
 
         let session = PracticeSession(passageText: passageText)
 
-        #expect(session.passageText == "清晨，\n阳光\n穿过\n树叶。\n  Hello world")
+        #expect(session.passage.text == "清晨，\n阳光\n穿过\n树叶。\n  Hello world")
+    }
+
+    @Test("Manual passages are simplified without changing what the user types")
+    func simplifyManualPassage() {
+        let session = PracticeSession(passageText: "繁體，简体。\n\n  Swift 123！")
+
+        #expect(session.passage.text == "繁体，简体。\n  Swift 123！")
+        session.updateCommittedText("繁體")
+        #expect(session.committedText == "繁體")
+        #expect(session.correctCharacterCount == 1)
     }
 
     @Test("A newline counts as one character when scoring a passage")
@@ -343,7 +353,7 @@ struct PracticeSessionTests {
 
         session.restartAttempt()
 
-        #expect(session.passageText == "你好")
+        #expect(session.passage.text == "你好")
         #expect(session.committedText.isEmpty)
         #expect(session.correctCharacterCount == 0)
         #expect(!session.isCompleted)
@@ -394,7 +404,7 @@ struct PracticeSessionTests {
 
         session.movePassageCursor(to: 0)
 
-        #expect(session.cursorPosition == session.passageText.count)
+        #expect(session.cursorPosition == session.passage.characterCount)
     }
 
     @Test("Restarting clears character feedback and returns the cursor to the start")

@@ -50,7 +50,7 @@ struct PassageEditor: View {
     }
 
     private var characterCount: Int {
-        PracticeSession.normalizePassageText(draft).count
+        Passage.normalizeText(draft).count
     }
 }
 

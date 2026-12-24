@@ -7,6 +7,9 @@ struct PassageLengthSelection: Equatable {
     let range: ClosedRange<Int>
 
     /// The first choice includes every nonempty passage up to 50 characters.
+    ///
+    /// - Parameter upperBound: The inclusive character limit chosen from `upperBounds`.
+    /// - Returns: The selected range, or `nil` if the limit is not a supported slider value.
     init?(upperBound: Int) {
         guard Self.upperBounds.contains(upperBound) else {
             return nil

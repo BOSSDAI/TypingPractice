@@ -1,0 +1,214 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1254" height="1254" viewBox="0 0 1254 1254">
+  <title>打着玩儿跟打器</title>
+  <desc>蓝色背景上的珊瑚橙速度表和两排无字键帽。上排第二颗键已按下。</desc>
+  <defs>
+    <linearGradient id="blue" x1=".28" y1="0" x2=".66" y2="1">
+      <stop stop-color="#51cafa"/><stop offset=".45" stop-color="#19a4fa"/><stop offset="1" stop-color="#0075ed"/>
+    </linearGradient>
+    <radialGradient id="sky" cx=".54" cy=".42" r=".69">
+      <stop stop-color="#008efd" stop-opacity=".16"/><stop offset=".79" stop-color="#38deff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#0045bf" stop-opacity=".26"/>
+    </radialGradient>
+    <linearGradient id="rimLight" x2="0" y2="1">
+      <stop stop-color="#f2ffff" stop-opacity=".85"/><stop offset=".55" stop-color="#8bf0ff" stop-opacity=".19"/>
+      <stop offset="1" stop-color="#065bda" stop-opacity=".48"/>
+    </linearGradient>
+    <path id="tile" d="M 397 95 H 857 C 957 95 1008 105 1057 139 C 1129 189 1159 255 1159 397 V 857
+      C 1159 999 1129 1065 1057 1115 C 1008 1149 957 1159 857 1159 H 397
+      C 297 1159 246 1149 197 1115 C 125 1065 95 999 95 857 V 397
+      C 95 255 125 189 197 139 C 246 105 297 95 397 95 Z"/>
+    <linearGradient id="coral" gradientUnits="userSpaceOnUse" x1="-384" y1="0" x2="148" y2="-367">
+      <stop stop-color="#ff8957"/><stop offset=".45" stop-color="#ff7750"/><stop offset="1" stop-color="#ff8961"/>
+    </linearGradient>
+    <linearGradient id="ivory" x1="0" y1="0" x2=".9" y2=".82">
+      <stop stop-color="#ffffff"/><stop offset="1" stop-color="#f1f3fb"/>
+    </linearGradient>
+    <linearGradient id="glint" gradientUnits="userSpaceOnUse" x1="0" y1="-405" x2="0" y2="0">
+      <stop stop-color="white" stop-opacity=".74"/><stop offset="1" stop-color="#fffffc" stop-opacity=".13"/>
+    </linearGradient>
+    <linearGradient id="wash" gradientUnits="userSpaceOnUse" x1="-282" y1="-135" x2="211" y2="-287">
+      <stop stop-color="#ffcc96" stop-opacity="0"/><stop offset=".58" stop-color="#ffcc96" stop-opacity=".05"/>
+      <stop offset="1" stop-color="#ffbd85" stop-opacity=".35"/>
+    </linearGradient>
+    <radialGradient id="fade" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="379">
+      <stop offset=".38" stop-color="white" stop-opacity="0"/><stop offset="1" stop-color="white"/>
+    </radialGradient>
+    <mask id="washFade" maskUnits="userSpaceOnUse" x="-400" y="-400" width="800" height="410">
+      <circle r="379" fill="url(#fade)"/>
+    </mask>
+    <linearGradient id="wake" x1="0" y1=".85" x2="1" y2=".25">
+      <stop stop-color="#ffe4c0" stop-opacity=".02"/><stop offset=".44" stop-color="#ffdbb8" stop-opacity=".38"/>
+      <stop offset="1" stop-color="#ffd2ac" stop-opacity=".86"/>
+    </linearGradient>
+    <linearGradient id="tipWake" x1="0" y1=".2" x2="1" y2=".8">
+      <stop stop-color="#ffe1c5" stop-opacity=".03"/><stop offset="1" stop-color="#ffcfaa" stop-opacity=".96"/>
+    </linearGradient>
+    <linearGradient id="hand" x1=".1" y1=".8" x2=".85" y2=".1">
+      <stop stop-color="#ff7300"/><stop offset="1" stop-color="#ff4414"/>
+    </linearGradient>
+    <linearGradient id="facet" x1=".1" y1="1" x2=".6" y2="0">
+      <stop stop-color="#ff9e1f"/><stop offset="1" stop-color="#ff7927"/>
+    </linearGradient>
+    <radialGradient id="cap" cx=".32" cy=".22" r=".83">
+      <stop stop-color="#ffab22"/><stop offset=".63" stop-color="#ff7900"/><stop offset="1" stop-color="#f54800"/>
+    </radialGradient>
+    <linearGradient id="silver" x1=".16" y1=".06" x2=".86" y2=".9">
+      <stop stop-color="#fff"/><stop offset=".32" stop-color="#bcbcc2"/><stop offset=".64" stop-color="#f9faf9"/>
+      <stop offset="1" stop-color="#abaeb6"/>
+    </linearGradient>
+    <linearGradient id="porcelain" x1=".18" y1="0" x2=".82" y2="1">
+      <stop stop-color="#e1e7ef"/><stop offset=".54" stop-color="#d3dbe6"/><stop offset="1" stop-color="#c4cedc"/>
+    </linearGradient>
+    <radialGradient id="pressed" cx=".48" cy=".34" r=".75">
+      <stop stop-color="#fffefa"/><stop offset=".58" stop-color="#fff5e5"/>
+      <stop offset=".86" stop-color="#ffe0b3"/><stop offset="1" stop-color="#ffbf78"/>
+    </radialGradient>
+    <linearGradient id="hubRim" x1=".19" y1=".04" x2=".76" y2=".97">
+      <stop stop-color="#fff4bf"/><stop offset=".46" stop-color="#ffc853"/>
+      <stop offset=".85" stop-color="#f65b05"/><stop offset="1" stop-color="#dc4300"/>
+    </linearGradient>
+    <linearGradient id="bevel" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#f5f8fc"/><stop offset=".52" stop-color="#e4ebf4"/><stop offset="1" stop-color="#b0bdcd"/>
+    </linearGradient>
+    <linearGradient id="pressedBevel" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#92502c"/><stop offset=".12" stop-color="#d87728"/>
+      <stop offset=".52" stop-color="#ffac3d"/><stop offset=".92" stop-color="#ffcf78"/>
+      <stop offset="1" stop-color="#fff4c6"/>
+    </linearGradient>
+    <linearGradient id="recessShade" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#87401e" stop-opacity=".76"/>
+      <stop offset=".035" stop-color="#a65017" stop-opacity=".51"/>
+      <stop offset=".095" stop-color="#c96d24" stop-opacity=".22"/>
+      <stop offset=".21" stop-color="#ffb34f" stop-opacity="0"/>
+      <stop offset=".75" stop-color="#ffbf5d" stop-opacity="0"/>
+      <stop offset="1" stop-color="#ffe398" stop-opacity=".32"/>
+    </linearGradient>
+    <!-- Soft shadows use layered contours so the icon also renders in CoreSVG. -->
+    <path id="rimContour" d="M -389 0 A 389 389 0 0 1 389 0" fill="none" stroke-linecap="round"/>
+    <path id="tickContour" d="M -226.08596 -158.3071 L -259.6712 -181.82373 M 0 -276 L 0 -317 M 226.08596 -158.3071 L 259.6712 -181.82373" fill="none" stroke-linecap="round"/>
+    <path id="handContour" d="M -47.4059 -38.38854 L 287.27 -378.58414 Q 313.40155 -387.01869 310.58438 -359.70453 L 47.4059 38.38854 A 61 61 0 0 1 -47.4059 -38.38854 Z" stroke-linejoin="round"/>
+    <g id="rimContourShadow" fill="#003378" stroke="#003378">
+      <use xlink:href="#rimContour" y="11" stroke-width="74" opacity="0.025"/>
+      <use xlink:href="#rimContour" y="10" stroke-width="70" opacity="0.045"/>
+      <use xlink:href="#rimContour" y="9" stroke-width="66" opacity="0.065"/>
+      <use xlink:href="#rimContour" y="8" stroke-width="63" opacity="0.095"/>
+      <use xlink:href="#rimContour" y="7" stroke-width="61" opacity="0.12"/>
+      <use xlink:href="#rimContour" y="6" stroke-width="60" opacity="0.15"/>
+    </g>
+    <g id="tickContourShadow" fill="#003378" stroke="#003378">
+      <use xlink:href="#tickContour" y="11" stroke-width="58" opacity="0.025"/>
+      <use xlink:href="#tickContour" y="10" stroke-width="54" opacity="0.045"/>
+      <use xlink:href="#tickContour" y="9" stroke-width="50" opacity="0.065"/>
+      <use xlink:href="#tickContour" y="8" stroke-width="47" opacity="0.095"/>
+      <use xlink:href="#tickContour" y="7" stroke-width="45" opacity="0.12"/>
+      <use xlink:href="#tickContour" y="6" stroke-width="44" opacity="0.15"/>
+    </g>
+    <g id="handContourShadow" fill="#003378" stroke="#003378">
+      <use xlink:href="#handContour" y="11" stroke-width="14" opacity="0.025"/>
+      <use xlink:href="#handContour" y="10" stroke-width="10" opacity="0.045"/>
+      <use xlink:href="#handContour" y="9" stroke-width="6" opacity="0.065"/>
+      <use xlink:href="#handContour" y="8" stroke-width="3" opacity="0.095"/>
+      <use xlink:href="#handContour" y="7" stroke-width="1" opacity="0.12"/>
+      <use xlink:href="#handContour" y="6" stroke-width="0" opacity="0.15"/>
+    </g>
+    <rect id="keyFace" width="160" height="149" rx="24"/>
+    <rect id="spaceFace" width="338" height="149" rx="24"/>
+    <g id="keyFaceShadow" fill="#003378" stroke="#003378">
+      <use xlink:href="#keyFace" y="11" stroke-width="14" opacity="0.025"/>
+      <use xlink:href="#keyFace" y="10" stroke-width="10" opacity="0.045"/>
+      <use xlink:href="#keyFace" y="9" stroke-width="6" opacity="0.065"/>
+      <use xlink:href="#keyFace" y="8" stroke-width="3" opacity="0.095"/>
+      <use xlink:href="#keyFace" y="7" stroke-width="1" opacity="0.12"/>
+      <use xlink:href="#keyFace" y="6" stroke-width="0" opacity="0.15"/>
+    </g>
+    <g id="raisedKey">
+      <use xlink:href="#keyFaceShadow" y="6"/>
+      <use xlink:href="#keyFace" y="7" fill="#92a3ba"/>
+      <use xlink:href="#keyFace" y="4" fill="#b3c0d1"/>
+      <use xlink:href="#keyFace" fill="url(#porcelain)" stroke="url(#bevel)" stroke-width="3"/>
+    </g>
+    <g id="pressedKey">
+      <!-- The key travels into its own footprint. The upper lip casts a shadow across the face. -->
+      <g fill="#ff9427" stroke="#ffa42b">
+        <use xlink:href="#keyFace" y="4" stroke-width="30" opacity=".07"/>
+        <use xlink:href="#keyFace" y="4" stroke-width="22" opacity=".12"/>
+        <use xlink:href="#keyFace" y="4" stroke-width="16" opacity=".2"/>
+        <use xlink:href="#keyFace" y="4" stroke-width="10" opacity=".38"/>
+        <use xlink:href="#keyFace" y="4" stroke-width="6" opacity=".65"/>
+      </g>
+      <rect width="160" height="156" rx="24" fill="url(#pressedBevel)" stroke="url(#pressedBevel)" stroke-width="3"/>
+      <use xlink:href="#keyFace" y="6" fill="url(#pressed)"/>
+      <use xlink:href="#keyFace" y="6" fill="url(#recessShade)"/>
+      <path d="M 1.5 127 Q 1.5 153.5 25 153.5 H 135 Q 158.5 153.5 158.5 127" fill="none" stroke="#fffacf" stroke-width="3.5" stroke-linecap="round"/>
+    </g>
+    <g id="spaceFaceShadow" fill="#003378" stroke="#003378">
+      <use xlink:href="#spaceFace" y="11" stroke-width="14" opacity="0.025"/>
+      <use xlink:href="#spaceFace" y="10" stroke-width="10" opacity="0.045"/>
+      <use xlink:href="#spaceFace" y="9" stroke-width="6" opacity="0.065"/>
+      <use xlink:href="#spaceFace" y="8" stroke-width="3" opacity="0.095"/>
+      <use xlink:href="#spaceFace" y="7" stroke-width="1" opacity="0.12"/>
+      <use xlink:href="#spaceFace" y="6" stroke-width="0" opacity="0.15"/>
+    </g>
+    <g id="spaceKey">
+      <use xlink:href="#spaceFaceShadow" y="6"/>
+      <use xlink:href="#spaceFace" y="7" fill="#92a3ba"/>
+      <use xlink:href="#spaceFace" y="4" fill="#b3c0d1"/>
+      <use xlink:href="#spaceFace" fill="url(#porcelain)" stroke="url(#bevel)" stroke-width="3"/>
+    </g>
+  </defs>
+  <use xlink:href="#tile" fill="url(#blue)"/>
+  <use xlink:href="#tile" fill="url(#sky)" stroke="url(#rimLight)" stroke-width="3"/>
+  <use xlink:href="#tile" transform="translate(6.27 6.27) scale(.99)" fill="none" stroke="url(#rimLight)" stroke-width="1.8" opacity=".6"/>
+
+  <!-- The pivot is the local origin of all five arcs, the ticks and the hand. -->
+  <g id="speedometer" transform="translate(627 604)">
+    <path d="M -380 0 A 380 380 0 0 1 239.14175 -295.31547 L 0 0 Z" fill="url(#wash)" mask="url(#washFade)"/>
+    <g fill="none" stroke-linecap="round">
+      <g id="motion">
+        <path d="M -226.75099 -23.83249 A 228 228 0 0 1 92.73595 -208.28836" stroke="url(#wake)" stroke-width="18"/>
+        <path d="M -168.57325 -78.607 A 186 186 0 0 1 29.09681 -183.71003" stroke="url(#wake)" stroke-width="12" opacity=".84"/>
+        <path d="M 101.00302 -437.49216 A 449 449 0 0 1 237.93375 -380.7736" stroke="url(#tipWake)" stroke-width="16"/>
+      </g>
+      <g id="scale">
+        <use xlink:href="#rimContourShadow"/>
+        <use xlink:href="#tickContourShadow"/>
+        <path d="M 250.04438 -297.99129 A 389 389 0 0 1 389 0" stroke="url(#ivory)" stroke-width="60"/>
+        <path d="M -389 0 A 389 389 0 0 1 223.12123 -318.65015" stroke="url(#coral)" stroke-width="60"/>
+        <path d="M -417 0 A 417 417 0 0 1 417 0" stroke="url(#glint)" stroke-width="2.8"/>
+        <path d="M -226.08596 -158.3071 L -259.6712 -181.82373 M 0 -276 L 0 -317" stroke="url(#coral)" stroke-width="44"/>
+        <path d="M 226.08596 -158.3071 L 259.6712 -181.82373" stroke="#fafbfe" stroke-width="44"/>
+      </g>
+    </g>
+    <g id="needle">
+      <use xlink:href="#handContourShadow"/>
+      <g transform="rotate(39)">
+        <path d="M -61 0 L -15 -475 Q 0 -498 15 -475 L 61 0 Z" fill="url(#hand)"/>
+        <path d="M -61 0 L -15 -475 Q -7.5 -486.5 0 -486.5 V 0 Z" fill="url(#facet)"/>
+        <path d="M -59 -6 L -14 -475" fill="none" stroke="#ffd278" stroke-width="2.4" opacity=".82"/>
+      </g>
+      <!-- A contact shadow and a lit bevel separate the hub from the needle. -->
+      <g transform="scale(1.31)">
+        <circle cy="2" r="50" fill="#9b3000" opacity=".23"/>
+        <circle r="48" fill="#bd4200" opacity=".76"/>
+        <circle r="45" fill="url(#cap)" stroke="url(#hubRim)" stroke-width="4"/>
+        <path d="M -40 -10 A 41.23 41.23 0 0 1 28 -30.26" fill="none" stroke="#ffba42" stroke-width="1.6" opacity=".75"/>
+        <circle cy="3" r="23" fill="#8a3000" opacity=".22"/>
+        <circle cy="2" r="21" fill="#601d00" opacity=".45"/>
+        <circle r="20" fill="url(#silver)" stroke="white" stroke-width="1.5"/>
+      </g>
+    </g>
+  </g>
+
+  <!-- Identical key faces. The backlit key keeps the same overall bounds with a recessed face. -->
+  <g id="keyboard" transform="translate(627 691)">
+    <use xlink:href="#raisedKey" x="-444"/>
+    <use xlink:href="#pressedKey" x="-262"/>
+    <use xlink:href="#raisedKey" x="-80"/>
+    <use xlink:href="#raisedKey" x="102"/>
+    <use xlink:href="#raisedKey" x="284"/>
+    <use xlink:href="#raisedKey" x="-351" y="184"/>
+    <use xlink:href="#spaceKey" x="-169" y="184"/>
+    <use xlink:href="#raisedKey" x="191" y="184"/>
+  </g>
+</svg>

@@ -182,13 +182,7 @@ private struct PassageRenderer: TextRenderer {
 
 #if DEBUG
 #Preview("Passage Text with Corrections") {
-    let session: PracticeSession = {
-        let session = PracticeSession(passageText: PracticeConfiguration.initialPassageText)
-        session.updateCommittedText("清城")
-        session.updateCommittedText("清晨，阳光川")
-        return session
-    }()
-    PassageTextView(session: session, attemptID: 0)
+    PassageTextView(session: PracticeSession.makePreviewSession(), attemptID: 0)
         .padding()
         .frame(width: 580)
 }

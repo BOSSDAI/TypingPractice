@@ -2,7 +2,7 @@
 extension PracticeSession {
     /// Builds a paused attempt for the reference and statistics previews.
     static func makePreviewSession() -> PracticeSession {
-        let session = PracticeSession(referenceText: PracticeConfiguration.initialPassage)
+        let session = PracticeSession(referenceText: "清晨，阳光穿过树叶，落在窗前的书页上。")
         let startTime = ContinuousClock.now
         let simulatedElapsedTime: Duration = .seconds(4)
         let simulatedFirstCharacterKeystrokeCount = 4

@@ -173,13 +173,7 @@ private struct PassageRenderer: TextRenderer {
 
 #if DEBUG
 #Preview("Reference Text with Corrections") {
-    let session: PracticeSession = {
-        let session = PracticeSession(referenceText: PracticeConfiguration.initialPassage)
-        session.updateCommittedText("清城")
-        session.updateCommittedText("清晨，阳光川")
-        return session
-    }()
-    ReferenceTextView(session: session, attemptID: 0)
+    ReferenceTextView(session: PracticeSession.makePreviewSession(), attemptID: 0)
         .padding()
         .frame(width: 580)
 }

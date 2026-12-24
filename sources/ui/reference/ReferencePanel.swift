@@ -16,7 +16,8 @@ struct ReferencePanel: View {
                 Text("⌘V 从剪贴板载文")
                     .foregroundStyle(Color.secondary)
                 #endif
-                LoadPassageMenu(onLoadPassage: onLoadPassage)
+                LoadPassageMenu(
+                    currentPassage: session.referenceText, onLoadPassage: onLoadPassage)
             }
             .font(.subheadline.weight(.medium))
             ReferenceTextView(session: session, attemptID: attemptID)

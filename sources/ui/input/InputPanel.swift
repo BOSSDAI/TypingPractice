@@ -15,10 +15,10 @@ struct InputPanel: View {
                 Spacer()
                 #if os(macOS)
                 if session.isPaused {
-                    Label("已暂停，输入文字或按回车继续", systemImage: "pause.circle")
+                    Label("已暂停，输入文字或按 Shift + 回车继续", systemImage: "pause.circle")
                         .foregroundStyle(Color.accentColor)
                 } else if !session.isCompleted {
-                    Text("回车暂停")
+                    Text("Shift + 回车暂停")
                         .foregroundStyle(Color.secondary)
                 }
                 #endif
@@ -53,12 +53,12 @@ struct InputPanel: View {
 
 #Preview("Input Panel") {
     @Previewable @State var session = PracticeSession(
-        referenceText: PracticeConfiguration.initialPassage)
+        passageText: PracticeConfiguration.initialPassageText)
     @Previewable @State var attemptID = 0
     InputPanel(
         session: session, attemptID: attemptID,
         onLoadPassage: { passageText in
-            session = PracticeSession(referenceText: passageText)
+            session = PracticeSession(passageText: passageText)
             attemptID += 1
         },
         onRestartAttempt: {

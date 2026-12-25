@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Stable bit positions preserve the user's choices across launches.
+/// Keep each metric's bit position fixed so saved choices still work after an update.
 enum PracticeMetric: Int, CaseIterable {
     case correctCharactersPerMinute = 0
     case elapsedTime = 1
@@ -51,7 +51,7 @@ enum PracticeMetric: Int, CaseIterable {
         isVisible ? mask | bit : mask & ~bit
     }
 
-    /// Only the two typing rates offer a trend popover after an attempt ends.
+    /// Only typing speed and keystrokes per second show a graph button after practice.
     func shouldShowGraphButton(isCompleted: Bool) -> Bool {
         isCompleted && (self == .correctCharactersPerMinute || self == .keystrokesPerSecond)
     }

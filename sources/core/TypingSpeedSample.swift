@@ -3,7 +3,7 @@ struct TypingSpeedSample: Equatable {
     let elapsedTime: Duration
     let correctCharactersPerMinute: Double
 
-    /// Replay committed edits at whole seconds, then include the exact finish time.
+    /// Calculate the speed at each whole second and at the exact finish time.
     static func makeSamples(from progress: [TypingProgress]) -> [TypingSpeedSample] {
         guard let finish = progress.last else {
             return []
@@ -23,7 +23,7 @@ struct TypingSpeedSample: Equatable {
         }
 
         for edit in progress {
-            // Wait for all edits at a second boundary before sampling that second.
+            // Include all edits made at this exact second before calculating its speed.
             while nextSecond < edit.elapsedTime {
                 appendSample(at: nextSecond)
                 nextSecond += .seconds(1)

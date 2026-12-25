@@ -62,23 +62,51 @@ struct PracticeEditorTests {
         #expect(editor.string == "你")
     }
 
-    @Test("Return pauses and resumes without inserting text or counting keystrokes")
-    func togglePauseWithReturn() throws {
+    @Test("Return inserts a newline and counts as a typing key")
+    func typeNewline() throws {
         let editor = PracticeEditor()
-        let session = PracticeSession(referenceText: "你好")
+        let session = PracticeSession(passageText: "你\n好")
         editor.session = session
-        session.recordKeystroke()
+        editor.string = "你"
+        editor.setSelectedRange(NSRange(location: 1, length: 0))
+        session.updateCommittedText(editor.string)
+        let coordinator = TypingInputView.Coordinator(session: session)
+        editor.delegate = coordinator
         let event = try #require(
             NSEvent.keyEvent(
                 with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
                 windowNumber: 0, context: nil, characters: "\r", charactersIgnoringModifiers: "\r",
                 isARepeat: false, keyCode: 36))
 
+        withExtendedLifetime(coordinator) {
+            editor.keyDown(with: event)
+        }
+
+        #expect(session.isRunning)
+        #expect(session.committedText == "你\n")
+        #expect(session.makeStatisticsSnapshot().effectiveKeystrokeCount == 1)
+    }
+
+    /// - Parameter keyCode: The main Return key or the numeric keypad's Enter key.
+    @Test("Shift-Return toggles pause without inserting text or counting keystrokes",
+        arguments: [UInt16(36), UInt16(76)])
+    func togglePauseWithShiftReturn(_ keyCode: UInt16) throws {
+        let editor = PracticeEditor()
+        let session = PracticeSession(passageText: "你好")
+        editor.session = session
+        session.recordKeystroke()
+        let key = keyCode == 36 ? "\r" : "\u{3}"
+        let event = try #require(
+            NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [.shift], timestamp: 0,
+                windowNumber: 0, context: nil, characters: key, charactersIgnoringModifiers: key,
+                isARepeat: false, keyCode: keyCode))
+
         editor.keyDown(with: event)
 
         #expect(session.isPaused)
 
-        // Mirror the SwiftUI update before sending Return a second time.
+        // Make the editor read-only as SwiftUI would while the session is paused.
         editor.isEditable = false
         editor.keyDown(with: event)
 
@@ -87,10 +115,28 @@ struct PracticeEditorTests {
         #expect(session.makeStatisticsSnapshot().totalKeystrokeCount == 1)
     }
 
+    @Test("Shift-Space leaves the practice session running")
+    func keepTypingWithShiftSpace() throws {
+        let editor = PracticeEditor()
+        let session = PracticeSession(passageText: "你 好")
+        editor.session = session
+        session.recordKeystroke()
+        let event = try #require(
+            NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [.shift], timestamp: 0,
+                windowNumber: 0, context: nil, characters: " ", charactersIgnoringModifiers: " ",
+                isARepeat: false, keyCode: 49))
+
+        editor.keyDown(with: event)
+
+        #expect(session.isRunning)
+        #expect(!session.isPaused)
+    }
+
     private func preparePausedEditor(for key: String) throws -> (
         PracticeSession, PracticeEditor, NSEvent
     ) {
-        let session = PracticeSession(referenceText: "测试")
+        let session = PracticeSession(passageText: "测试")
         let editor = PracticeEditor()
         editor.session = session
         session.recordKeystroke()

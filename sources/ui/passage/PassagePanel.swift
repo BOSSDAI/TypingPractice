@@ -1,25 +1,27 @@
 import SwiftUI
 
-/// Groups passage loading controls with the scrollable reference text.
-struct ReferencePanel: View {
+/// Groups the loading controls with the scrollable passage text.
+struct PassagePanel: View {
     let session: PracticeSession
     let attemptID: Int
-    let onLoadPassage: (String) -> Void
+    let onStartSession: (PracticeSession) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Label("原文", systemImage: "book")
                     .foregroundStyle(.secondary)
+                PassageSourceButton(passage: session.passage)
                 Spacer()
                 #if os(macOS)
                 Text("⌘V 从剪贴板载文")
                     .foregroundStyle(Color.secondary)
                 #endif
-                LoadPassageMenu(onLoadPassage: onLoadPassage)
+                LoadPassageMenu(
+                    currentPassageText: session.passage.text, onStartSession: onStartSession)
             }
             .font(.subheadline.weight(.medium))
-            ReferenceTextView(session: session, attemptID: attemptID)
+            PassageTextView(session: session, attemptID: attemptID)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .applyPracticePanelStyle()
@@ -27,11 +29,9 @@ struct ReferencePanel: View {
 }
 
 #if DEBUG
-#Preview("Reference Panel") {
+#Preview("Passage Panel") {
     @Previewable @State var session = PracticeSession.makePreviewSession()
-    ReferencePanel(session: session, attemptID: 0) { passageText in
-        session = PracticeSession(referenceText: passageText)
-    }
+    PassagePanel(session: session, attemptID: 0) { session = $0 }
     .padding()
     .frame(width: 720)
 }

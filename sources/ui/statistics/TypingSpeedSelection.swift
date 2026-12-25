@@ -1,7 +1,7 @@
 import Charts
 import SwiftUI
 
-/// Maps hovering and clicking to the same plot coordinates.
+/// Uses the same chart coordinates for clicks and mouse movement.
 struct SpeedSelectionOverlay: View {
     let samples: [TypingSpeedSample]
     let chartProxy: ChartProxy
@@ -17,7 +17,7 @@ struct SpeedSelectionOverlay: View {
                     .contentShape(Rectangle())
                     .onContinuousHover { phase in
                         if case .active(let location) = phase {
-                            // Show only the pinned marker when both selections coincide.
+                            // Show only the pinned marker when both point to the same sample.
                             let sample = nearestSample(at: location.x)
                             hoveredSample = sample == pinnedSample ? nil : sample
                         } else {
@@ -47,7 +47,7 @@ struct SpeedSelectionOverlay: View {
     }
 }
 
-/// Distinguishes the pinned speed from the sample under the pointer.
+/// Shows which speed the user pinned and which one is under the pointer.
 struct SpeedSelection: ChartContent {
     let sample: TypingSpeedSample
     let isPinned: Bool

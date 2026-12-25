@@ -1,4 +1,4 @@
-/// One attempt's metrics. Undefined rates stay nil until there is enough input.
+/// Statistics for one attempt. A rate is `nil` until there is enough data to calculate it.
 struct PracticeStatistics {
     // MARK: - Stored Properties
 
@@ -9,12 +9,12 @@ struct PracticeStatistics {
 
     /// 总击键
     ///
-    /// Includes backspaces and keystrokes from canceled compositions.
+    /// Includes backspaces and keys typed before the user canceled IME input.
     let totalKeystrokeCount: Int
 
     /// 有效击键
     ///
-    /// Cumulative keys for fully correct commits, excluding erased composition codes.
+    /// Keys used to type correct text. Keys erased before confirming IME input do not count.
     let effectiveKeystrokeCount: Int
 
     /// 退格数
@@ -30,7 +30,7 @@ struct PracticeStatistics {
 
     /// 击键有效率
     ///
-    /// Fraction of all observed keys credited to correct commits, including backspaces in the total.
+    /// Effective keystrokes divided by all keystrokes, including backspaces.
     var keystrokeEfficiency: Double? {
         totalKeystrokeCount > 0
             ? Double(effectiveKeystrokeCount) / Double(totalKeystrokeCount) : nil
@@ -51,7 +51,7 @@ struct PracticeStatistics {
 
     /// 码长（键/字）
     ///
-    /// Corrections retain their keystrokes even when the corresponding text is deleted.
+    /// Keys still count after the user deletes the text they typed.
     var keystrokesPerCharacter: Double? {
         committedCharacterCount > 0 && totalKeystrokeCount > 0
             ? Double(totalKeystrokeCount) / Double(committedCharacterCount) : nil
@@ -66,7 +66,7 @@ struct PracticeStatistics {
 
     /// 错误率
     ///
-    /// Fraction of committed characters that are currently incorrect.
+    /// The number of wrong characters divided by the number of characters typed.
     var errorRate: Double? {
         committedCharacterCount > 0 ? Double(errorCount) / Double(committedCharacterCount) : nil
     }

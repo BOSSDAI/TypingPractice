@@ -6,7 +6,7 @@ import Testing
 struct TypingSpeedSampleTests {
     @Test("Each second reflects the latest committed score, including idle time and corrections")
     func sampleActiveSeconds() {
-        let session = PracticeSession(referenceText: "清晨阳光")
+        let session = PracticeSession(passageText: "清晨阳光")
         let start = ContinuousClock.now
         session.recordKeystroke(at: start)
         session.updateCommittedText("清城", at: start + .seconds(2))
@@ -39,10 +39,10 @@ struct TypingSpeedSampleTests {
 
     @Test("Without positive elapsed time there is no speed to plot")
     func omitUndefinedSpeed() {
-        let session = PracticeSession(referenceText: "清晨")
+        let session = PracticeSession(passageText: "清晨")
         #expect(TypingSpeedSample.makeSamples(from: session.typingProgress).isEmpty)
 
-        // Without a captured key, a single commit can start and finish the attempt at once.
+        // If no key was recorded, one edit can start and finish the exercise.
         session.updateCommittedText("清晨")
 
         #expect(TypingSpeedSample.makeSamples(from: session.typingProgress).isEmpty)

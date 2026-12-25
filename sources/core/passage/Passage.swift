@@ -55,6 +55,41 @@ struct Passage: Equatable {
             .joined(separator: "\n")
     }
 
+    /// Keeps a matching work intact and only shortens prose at natural boundaries.
+    ///
+    /// - Parameter length: The character interval selected for this exercise.
+    /// - Returns: A matching passage, or `nil` if no complete selection fits the interval.
+    func selectPassage(for length: PassageLengthSelection) -> Passage? {
+        guard let category, metadata != nil else {
+            return nil
+        }
+        let count = characterCount
+        if category == .classicalPoetry {
+            return !isExcerpt && length.range.contains(count) ? self : nil
+        }
+        if length.range.contains(count) {
+            return self
+        }
+        guard count > length.range.upperBound,
+            let excerpt = PassageExcerptSelector(text: text).selectExcerpt(for: length)
+        else {
+            return nil
+        }
+        return Passage(excerpt: excerpt, from: self)
+    }
+
+    /// Keeps the original conversion history when slicing already simplified text.
+    ///
+    /// - Parameter excerpt: A continuous part of the prepared practice text.
+    /// - Parameter source: The passage supplying the category and attribution.
+    private init(excerpt: String, from source: Passage) {
+        text = excerpt
+        category = source.category
+        metadata = source.metadata
+        isExcerpt = true
+        wasConvertedToSimplifiedChinese = source.wasConvertedToSimplifiedChinese
+    }
+
     /// Compares the text after line cleanup so only script changes count as conversion.
     ///
     /// - Parameter normalizedText: The body after line cleanup and before script conversion.

@@ -5,23 +5,25 @@ import Observation
 @MainActor
 @Observable
 final class OnlinePassagePicker {
-    enum PreviewState {
-        case loading
-        case ready
-        case noMatchingPassage
-        case noMorePassages
-        case loadFailed
+    /// The latest search can finish without replacing the current preview.
+    enum SearchState {
+        case searching
+        case foundMatch
+        /// This search found no match, but there are still pages to check.
+        case noMatchYet
+        case exhausted
+        case failed
     }
 
     let availableCategories: Set<PassageCategory>
     private(set) var selectedCategories: Set<PassageCategory>
     private(set) var selectedCharacterLimit: Int
     private(set) var previewPassage: Passage?
-    private(set) var previewState = PreviewState.loading
+    private(set) var searchState = SearchState.searching
     private(set) var previewRequestID = 0
 
     private let userDefaults: UserDefaults
-    private let provider: any PassageProvider
+    private var activeProvider: any PassageProvider
     private let currentPassageText: String
     private var previewedPassageTexts: Set<String> = []
 
@@ -38,7 +40,7 @@ final class OnlinePassagePicker {
     ) {
         self.currentPassageText = currentPassageText
         self.userDefaults = userDefaults
-        self.provider = provider
+        activeProvider = provider
         let availableCategories = provider.categories
         self.availableCategories = availableCategories
         let savedCategoryNames = userDefaults.stringArray(forKey: Self.selectedCategoriesKey) ?? []
@@ -83,7 +85,7 @@ final class OnlinePassagePicker {
 
     /// Tries to find another passage. Keeps the current preview if none is available.
     func requestAnotherPassage() {
-        previewState = .loading
+        searchState = .searching
         previewRequestID += 1
     }
 
@@ -92,31 +94,38 @@ final class OnlinePassagePicker {
         guard !selectedCategories.isEmpty,
             let lengthSelection = PassageLengthSelection(upperBound: selectedCharacterLimit)
         else {
-            previewState = .noMatchingPassage
+            searchState = .exhausted
             return
         }
         let requestID = previewRequestID
+        // Advance a local copy so a failed or superseded request cannot skip a page.
+        var pendingProvider = activeProvider
         do {
-            let searchResult = try await provider.findPassage(
+            let searchResult = try await pendingProvider.findPassage(
                 preferredCategories: selectedCategories, length: lengthSelection,
                 excluding: previewedPassageTexts.union([currentPassageText]))
             guard !Task.isCancelled, requestID == previewRequestID else { return }
-            guard case .found(let matchingPassage) = searchResult else {
-                previewState = previewPassage == nil ? .noMatchingPassage : .noMorePassages
-                return
+            activeProvider = pendingProvider
+            switch searchResult {
+            case .noMatchYet:
+                searchState = .noMatchYet
+            case .exhausted:
+                searchState = .exhausted
+            case .found(let matchingPassage):
+                previewedPassageTexts.insert(matchingPassage.text)
+                previewPassage = matchingPassage
+                searchState = .foundMatch
             }
-            previewedPassageTexts.insert(matchingPassage.text)
-            previewPassage = matchingPassage
-            previewState = .ready
         } catch {
             guard !Task.isCancelled, requestID == previewRequestID else { return }
-            previewState = .loadFailed
+            searchState = .failed
         }
     }
 
     /// Clears the old preview so the user cannot load it after changing the filters.
     private func resetPreview() {
         previewPassage = nil
+        activeProvider.resetSearch()
         previewedPassageTexts.removeAll()
         requestAnotherPassage()
     }
@@ -130,7 +139,7 @@ extension OnlinePassagePicker {
     func prepareForPreview(with passage: Passage) {
         guard let length = PassageLengthSelection(upperBound: selectedCharacterLimit) else { return }
         previewPassage = passage.selectPassage(for: length)
-        previewState = previewPassage == nil ? .noMatchingPassage : .ready
+        searchState = previewPassage == nil ? .exhausted : .foundMatch
     }
 }
 #endif

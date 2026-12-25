@@ -15,7 +15,8 @@ struct WikiPassageProviderTests {
         }
         let picker = OnlinePassagePicker(
             currentPassageText: "", userDefaults: UserDefaults(suiteName: title)!,
-            provider: WikiPassageProvider(client: client))
+            provider: WikiPassageProvider(
+                client: client, roots: [.classicalProse: [.category("記")]]))
         defer { UserDefaults.standard.removePersistentDomain(forName: title) }
         picker.selectLength(50)
 
@@ -52,7 +53,7 @@ struct WikiPassageProviderTests {
         let length = try #require(PassageLengthSelection(upperBound: 50))
 
         let searchTask = Task {
-            let provider = WikiPassageProvider(client: client)
+            var provider = WikiPassageProvider(client: client)
             return try await provider.findPassage(
                 preferredCategories: [], length: length, excluding: [])
         }
@@ -60,6 +61,165 @@ struct WikiPassageProviderTests {
 
         await #expect(throws: CancellationError.self) { try await searchTask.value }
         #expect(client.requestedQueries.isEmpty)
+    }
+}
+
+extension WikiPassageProviderTests {
+    @Test("A search with more pages to check keeps the previous preview")
+    func keepPreviewWhenSearchCanContinue() async throws {
+        let suiteName = UUID().uuidString
+        let settings = try #require(UserDefaults(suiteName: suiteName))
+        defer { settings.removePersistentDomain(forName: suiteName) }
+        let client = CatalogStub()
+        client.responseHandler = { _, cursor in
+            if cursor.isEmpty {
+                return WikiBatch(
+                    pages: [makeProseRevision("遊記", "風起。")],
+                    continuationParameters: ["gcmcontinue": "second"])
+            }
+            return WikiBatch(continuationParameters: ["gcmcontinue": "third"])
+        }
+        let picker = OnlinePassagePicker(
+            currentPassageText: "", userDefaults: settings,
+            provider: WikiPassageProvider(
+                client: client, roots: [.classicalProse: [.category("記")]], requestLimit: 1))
+        picker.selectLength(50)
+
+        await picker.loadPreview()
+
+        #expect(picker.searchState == .foundMatch)
+        let firstPreview = try #require(picker.previewPassage)
+
+        picker.requestAnotherPassage()
+        await picker.loadPreview()
+
+        #expect(picker.searchState == .noMatchYet)
+        #expect(picker.previewPassage == firstPreview)
+    }
+
+    @Test("Changing the length restarts the search at the first page")
+    func restartSearchAfterLengthChange() async throws {
+        let suiteName = UUID().uuidString
+        let settings = try #require(UserDefaults(suiteName: suiteName))
+        defer { settings.removePersistentDomain(forName: suiteName) }
+        let client = CatalogStub()
+        let proseText = String(repeating: "山", count: 59) + "。"
+        client.responseHandler = { _, cursor in
+            #expect(cursor.isEmpty)
+            return WikiBatch(
+                pages: [makeProseRevision("遊記", proseText)],
+                continuationParameters: ["gcmcontinue": "next"])
+        }
+        let picker = OnlinePassagePicker(
+            currentPassageText: "", userDefaults: settings,
+            provider: WikiPassageProvider(
+                client: client, roots: [.classicalProse: [.category("記")]], requestLimit: 1))
+
+        picker.selectLength(50)
+
+        await picker.loadPreview()
+
+        #expect(picker.searchState == .noMatchYet)
+
+        picker.selectLength(100)
+        await picker.loadPreview()
+
+        #expect(picker.previewPassage?.text == proseText)
+        #expect(client.requestedQueries.count == 2)
+    }
+
+    @Test("A failed request retries the same page after a batch with no matching text")
+    func continuePastAnEmptyBatchAndRetryTheSameCursor() async throws {
+        let suite = UUID().uuidString
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let client = CatalogStub()
+        let next = ["continue": "gcmcontinue||", "gcmcontinue": "a+b"]
+        var offline = false
+        client.responseHandler = { query, cursor in
+            if cursor.isEmpty {
+                return WikiBatch(
+                    pages: [makeProseRevision("甲", "舊文。")], continuationParameters: next)
+            }
+            #expect(cursor == next)
+            if offline { throw URLError(.notConnectedToInternet) }
+            return WikiBatch(pages: [makeProseRevision(suite, "新文。", id: 72)])
+        }
+        let picker = OnlinePassagePicker(
+            currentPassageText: "旧文。", userDefaults: UserDefaults(suiteName: suite)!,
+            provider: WikiPassageProvider(
+                client: client, roots: [.classicalProse: [.category("記")]], requestLimit: 1))
+        picker.selectLength(50)
+
+        await picker.loadPreview()
+
+        #expect(picker.searchState == .noMatchYet)
+
+        offline = true
+
+        picker.requestAnotherPassage()
+        await picker.loadPreview()
+
+        #expect(picker.searchState == .failed)
+
+        offline = false
+
+        picker.requestAnotherPassage()
+        await picker.loadPreview()
+
+        #expect(picker.previewPassage?.metadata?.title == suite)
+        #expect(picker.previewPassage?.text == "新文。")
+        #expect(client.requestedQueries.count == 3)
+    }
+
+    @Test("Category cycles and repeated cursors eventually exhaust the search")
+    func stopCategoryCyclesAndRepeatedCursors() async throws {
+        let client = CatalogStub()
+        client.responseHandler = { _, _ in
+            WikiBatch(subcategories: ["一", "二"], continuationParameters: ["gcmcontinue": "same"])
+        }
+        var provider = WikiPassageProvider(
+            client: client, roots: [.classicalProse: [.category("一")]])
+        let length = try #require(PassageLengthSelection(upperBound: 100))
+
+        let result = try await provider.findPassage(
+            preferredCategories: [], length: length, excluding: [])
+
+        guard case .exhausted = result else {
+            Issue.record("Expected exhaustion")
+            return
+        }
+        #expect(client.requestedQueries.count == 4)
+    }
+
+    @Test("Fallback categories keep the requested length range")
+    func reserveFallbackWithinOriginalRange() async throws {
+        let client = CatalogStub()
+        client.responseHandler = { query, _ in
+            if query == .category("甲") {
+                return WikiBatch(
+                    pages: [makeProseRevision("短", "短。")],
+                    continuationParameters: ["gcmcontinue": "next"])
+            }
+            return WikiBatch(pages: [
+                makeProseRevision("長", String(repeating: "山", count: 2950) + "。")
+            ])
+        }
+        var provider = WikiPassageProvider(
+            client: client,
+            roots: [.classicalPoetry: [.category("甲")], .classicalProse: [.category("乙")]],
+            requestLimit: 2)
+        let length = try #require(PassageLengthSelection(upperBound: 3000))
+
+        let result = try await provider.findPassage(
+            preferredCategories: [.classicalPoetry], length: length, excluding: [])
+
+        guard case .found(let passage) = result else {
+            Issue.record("Expected fallback")
+            return
+        }
+        #expect(passage.characterCount == 2951)
+        #expect(passage.category == .classicalProse)
+        #expect(client.requestedQueries == [.category("甲"), .category("乙")])
     }
 }
 

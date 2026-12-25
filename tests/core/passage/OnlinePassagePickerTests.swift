@@ -60,7 +60,7 @@ final class OnlinePassagePickerTests {
 
         await picker.loadPreview()
 
-        #expect(picker.previewState == .noMatchingPassage)
+        #expect(picker.searchState == .exhausted)
         #expect(picker.previewPassage == nil)
 
         picker.selectLength(100)
@@ -95,7 +95,7 @@ final class OnlinePassagePickerTests {
         picker.requestAnotherPassage()
         await picker.loadPreview()
 
-        #expect(picker.previewState == .noMorePassages)
+        #expect(picker.searchState == .exhausted)
         #expect(picker.previewPassage == secondPreview)
 
         picker.selectLength(100)
@@ -124,7 +124,7 @@ final class OnlinePassagePickerTests {
         picker.requestAnotherPassage()
         await picker.loadPreview()
 
-        #expect(picker.previewState == .loadFailed)
+        #expect(picker.searchState == .failed)
         #expect(picker.previewPassage == firstPreview)
 
         provider.isOffline = false
@@ -132,7 +132,7 @@ final class OnlinePassagePickerTests {
         picker.requestAnotherPassage()
         await picker.loadPreview()
 
-        #expect(picker.previewState == .ready)
+        #expect(picker.searchState == .foundMatch)
         #expect(picker.previewPassage?.category == .classicalProse)
     }
 
@@ -144,7 +144,7 @@ final class OnlinePassagePickerTests {
 
         await picker.loadPreview()
 
-        #expect(picker.previewState == .loading)
+        #expect(picker.searchState == .searching)
         #expect(picker.previewPassage == nil)
 
         provider.searchHandler = nil
@@ -177,6 +177,8 @@ private final class PreviewProvider: PassageProvider {
     var requestedCategories: [Set<PassageCategory>] = []
     var isOffline = false
     var searchHandler: (() -> Void)?
+
+    func resetSearch() {}
 
     func findPassage(
         preferredCategories: Set<PassageCategory>, length: PassageLengthSelection,

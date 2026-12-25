@@ -41,6 +41,8 @@ private struct PreviewProvider: PassageProvider {
     let passage: Passage
     let categories = Set(PassageCategory.allCases)
 
+    func resetSearch() {}
+
     func findPassage(
         preferredCategories: Set<PassageCategory>, length: PassageLengthSelection,
         excluding excludedTexts: Set<String>

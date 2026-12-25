@@ -48,7 +48,11 @@ struct OnlinePassageSheet: View {
             }
             .keyboardShortcut(.cancelAction)
             Spacer()
-            if picker.previewState == .loadFailed {
+            if picker.searchState == .noMatchYet {
+                Button("继续查找", systemImage: "magnifyingglass") {
+                    picker.requestAnotherPassage()
+                }
+            } else if picker.searchState == .failed {
                 Button("重试", systemImage: "arrow.clockwise") {
                     picker.requestAnotherPassage()
                 }
@@ -56,10 +60,10 @@ struct OnlinePassageSheet: View {
                 Button("换一段", systemImage: "arrow.triangle.2.circlepath") {
                     picker.requestAnotherPassage()
                 }
-                .disabled(picker.previewState != .ready)
+                .disabled(picker.searchState != .foundMatch)
             }
             Button("载入") {
-                guard let passage = picker.previewPassage, picker.previewState != .loading else {
+                guard let passage = picker.previewPassage, picker.searchState != .searching else {
                     return
                 }
                 onLoad(passage)
@@ -67,7 +71,7 @@ struct OnlinePassageSheet: View {
             }
             .keyboardShortcut(.defaultAction)
             .buttonStyle(.borderedProminent)
-            .disabled(picker.previewPassage == nil || picker.previewState == .loading)
+            .disabled(picker.previewPassage == nil || picker.searchState == .searching)
         }
     }
 }
@@ -88,17 +92,19 @@ private struct OnlinePassagePreview: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .id(passage.text)
-                    if picker.previewState == .loading {
+                    if picker.searchState == .searching {
                         ProgressView().controlSize(.small)
-                    } else if picker.previewState == .noMorePassages {
+                    } else if picker.searchState == .noMatchYet {
+                        Text("本次未找到新段落，可继续查找或载入当前预览。")
+                    } else if picker.searchState == .exhausted {
                         Text("没有更多符合条件的段落，仍可载入当前预览。")
                             .foregroundStyle(.secondary)
-                    } else if picker.previewState == .loadFailed {
+                    } else if picker.searchState == .failed {
                         Text("获取新段落失败，已保留当前预览。")
                     } else if let category = passage.category,
                         !picker.selectedCategories.contains(category)
                     {
-                        Text("所选类别没有匹配的文章，已按相同字数从其他类别选文。")
+                        Text("所选类别本次未找到匹配的文章，已按相同字数从其他类别选文。")
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -122,9 +128,11 @@ private struct PassagePreviewPlaceholder: View {
         VStack(spacing: 8) {
             if picker.selectedCategories.isEmpty {
                 Text("请至少选择一个类别。")
-            } else if picker.previewState == .loading {
+            } else if picker.searchState == .searching {
                 ProgressView("正在获取原文…")
-            } else if picker.previewState == .loadFailed {
+            } else if picker.searchState == .noMatchYet {
+                Text("本次未找到符合条件的文章，可继续查找。")
+            } else if picker.searchState == .failed {
                 Image(systemName: "wifi.exclamationmark").font(.title2)
                 Text("暂时无法获取原文，请稍后重试。")
             } else {

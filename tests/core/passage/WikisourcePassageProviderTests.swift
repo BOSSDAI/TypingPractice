@@ -111,7 +111,137 @@ struct WikisourcePassageProviderTests {
         #expect(passage == nil)
     }
 
+    @Test("Removing footnotes before length matching keeps a full 50-character work")
+    func filterAfterCleanup() async throws {
+        let body = String(repeating: "山", count: 49) + "<ref>注釋</ref>。"
+        let provider = try makeProvider(body: body)
+        let length = try #require(PassageLengthSelection(upperBound: 50))
+        let passage = try await provider.fetchRandomPassage(length: length)
+
+        #expect(passage?.characterCount == 50)
+        #expect(passage?.isExcerpt == false)
+    }
+
+    @Test("An empty preference set still searches every available category")
+    func searchWithoutPreferences() async throws {
+        let provider = try makeLibrary([(.quotation, "山高。")])
+        let length = try #require(PassageLengthSelection(upperBound: 50))
+        let passage = try await provider.fetchRandomPassage(preferredCategories: [], length: length)
+
+        #expect(passage?.category == .quotation)
+        #expect(passage?.text == "山高。")
+    }
+
+    @Test("A cancelled search stops before the first network request")
+    func cancelSelection() async throws {
+        let client = MockWikisourceClient(result: .failure(URLError(.badURL)))
+        let provider = WikisourcePassageProvider(wikisourceClient: client)
+        let length = try #require(PassageLengthSelection(upperBound: 50))
+        let search = Task { @MainActor in
+            try await provider.fetchRandomPassage(length: length)
+        }
+        search.cancel()
+
+        await #expect(throws: CancellationError.self) {
+            try await search.value
+        }
+        #expect(client.requestedRevisionIDs.isEmpty)
+    }
+
+    @Test("An eligible preferred category takes precedence over other matches")
+    func preferSelectedCategory() async throws {
+        let provider = try makeLibrary([
+            (.classicalPoetry, "山高。"), (.chineseProse, "雨停了。"), (.foreignProse, "天亮了。"),
+        ])
+        let length = try #require(PassageLengthSelection(upperBound: 50))
+        let passage = try await provider.fetchRandomPassage(
+            preferredCategories: [.classicalPoetry, .chineseFiction], length: length)
+
+        #expect(passage?.category == .classicalPoetry)
+        #expect(passage?.text == "山高。")
+    }
+
+    @Test("An ineligible work does not hide another match in the same category")
+    func findAnotherWork() async throws {
+        let provider = try makeLibrary([
+            (.chineseProse, "太短。"), (.chineseProse, String(repeating: "山", count: 51)),
+            (.foreignProse, String(repeating: "水", count: 75)),
+        ])
+        let length = try #require(PassageLengthSelection(upperBound: 100))
+        let passage = try await provider.fetchRandomPassage(
+            preferredCategories: [.chineseProse], length: length)
+
+        #expect(passage?.category == .chineseProse)
+        #expect(passage?.characterCount == 51)
+    }
+
+    @Test("Fallback from poetry to fiction preserves the 2,951–3,000 character interval")
+    func preserveLengthAcrossCategories() async throws {
+        let paragraph = String(repeating: "雨", count: 2_950) + "。"
+        let provider = try makeLibrary([
+            (.classicalPoetry, "夜雨。"), (.classicalPoetry, "山静。"),
+            (.chineseFiction, paragraph + "\n" + String(repeating: "天", count: 75)),
+        ])
+        let length = try #require(PassageLengthSelection(upperBound: 3_000))
+        let passage = try await provider.fetchRandomPassage(
+            preferredCategories: [.classicalPoetry], length: length)
+
+        #expect(passage?.category == .chineseFiction)
+        #expect(passage?.text == paragraph)
+        #expect(passage?.isExcerpt == true)
+    }
+
+    @Test("No match leaves the length unchanged and never joins separate works")
+    func noMatchingWork() async throws {
+        let provider = try makeLibrary([
+            (.classicalPoetry, String(repeating: "春", count: 30)),
+            (.classicalPoetry, String(repeating: "秋", count: 30)),
+            (.chineseProse, String(repeating: "山", count: 101)),
+        ])
+        let length = try #require(PassageLengthSelection(upperBound: 100))
+        let passage = try await provider.fetchRandomPassage(length: length)
+        #expect(passage == nil)
+    }
+
+    @Test("A network failure during selection is distinct from a length mismatch")
+    func reportSelectionFailure() async throws {
+        let client = MockWikisourceClient(result: .failure(URLError(.notConnectedToInternet)))
+        let provider = WikisourcePassageProvider(wikisourceClient: client)
+        let length = try #require(PassageLengthSelection(upperBound: 50))
+
+        await #expect(throws: URLError(.notConnectedToInternet)) {
+            try await provider.fetchRandomPassage(
+                preferredCategories: [.classicalProse], length: length)
+        }
+        #expect(client.requestedRevisionIDs == [14221006])
+    }
+
     // MARK: - Test Revisions
+
+    /// Builds a small catalog with a separate revision for each work.
+    ///
+    /// - Parameter entries: Practice categories paired with their original bodies.
+    /// - Returns: An offline provider that exercises real work selection and verification.
+    /// - Throws: A test failure if a revision link cannot be built.
+    private func makeLibrary(
+        _ entries: [(PassageCategory, String)]
+    ) throws -> WikisourcePassageProvider {
+        var works: [WikisourceWork] = []
+        var revisions: [Int: WikisourcePageRevision] = [:]
+        for (id, entry) in entries.enumerated() {
+            let (category, body) = entry
+            let work = WikisourceWork(
+                revisionID: id, title: "作品\(id)", author: "作者", category: category,
+                copyrightTemplate: "{{公有领域}}", publicDomainBasis: "Public domain", attribution: "作者")
+            works.append(work)
+            let url = try #require(URL(string: "https://example.org/work/\(id)"))
+            revisions[id] = WikisourcePageRevision(
+                id: id, title: work.title, contentModel: "wikitext",
+                source: "<onlyinclude>\(body)</onlyinclude>\(work.copyrightTemplate)", permalink: url)
+        }
+        let client = MockWikisourceClient(revisions: revisions)
+        return WikisourcePassageProvider(wikisourceClient: client, reviewedWorks: works)
+    }
 
     /// Builds a revision using the reviewed layout so tests can vary one field at a time.
     ///
@@ -145,13 +275,21 @@ struct WikisourcePassageProviderTests {
 @MainActor
 private final class MockWikisourceClient: WikisourceClient {
     private(set) var requestedRevisionIDs: [Int] = []
-    private let result: Result<WikisourcePageRevision, URLError>
+    private let revisions: [Int: WikisourcePageRevision]
+    private let defaultResult: Result<WikisourcePageRevision, URLError>
 
     /// Configures the response shared by all requests to this mock.
     ///
     /// - Parameter result: The page revision to return or the URL error to throw.
     init(result: Result<WikisourcePageRevision, URLError>) {
-        self.result = result
+        revisions = [:]
+        defaultResult = result
+    }
+
+    /// - Parameter revisions: The page revisions available to the simulated catalog.
+    init(revisions: [Int: WikisourcePageRevision]) {
+        self.revisions = revisions
+        defaultResult = .failure(URLError(.resourceUnavailable))
     }
 
     /// Records every requested revision ID, including requests that fail.
@@ -161,6 +299,6 @@ private final class MockWikisourceClient: WikisourceClient {
     /// - Throws: The configured URL error on failure.
     func fetchPageRevision(id: Int) async throws -> WikisourcePageRevision {
         requestedRevisionIDs.append(id)
-        return try result.get()
+        return try revisions[id] ?? defaultResult.get()
     }
 }

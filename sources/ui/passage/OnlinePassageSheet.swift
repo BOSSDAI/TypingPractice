@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Fetches a preview without changing the current practice session.
-struct WikisourcePassageSheet: View {
+struct OnlinePassageSheet: View {
     let onLoad: (Passage) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -10,14 +10,14 @@ struct WikisourcePassageSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("中文维基文库")
+            Text("网络文章")
                 .font(.title2.bold())
             Group {
                 switch state {
                 case .loading:
                     ProgressView("正在获取原文…")
                 case .ready(let passage):
-                    WikisourcePassagePreview(passage: passage)
+                    OnlinePassagePreview(passage: passage)
                 case .unavailable:
                     Text("没有找到已确认可用的作品。")
                 case .failed:
@@ -79,7 +79,7 @@ struct WikisourcePassageSheet: View {
     }
 }
 
-private struct WikisourcePassagePreview: View {
+private struct OnlinePassagePreview: View {
     let passage: Passage
 
     var body: some View {

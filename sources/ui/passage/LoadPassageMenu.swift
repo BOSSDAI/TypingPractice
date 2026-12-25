@@ -6,7 +6,7 @@ struct LoadPassageMenu: View {
     let onStartSession: (PracticeSession) -> Void
 
     @State private var isPassageEditorPresented = false
-    @State private var isWikisourcePresented = false
+    @State private var isOnlinePassagePresented = false
     @State private var isPassageOptionsPresented = false
 
     var body: some View {
@@ -23,14 +23,14 @@ struct LoadPassageMenu: View {
                     isPassageOptionsPresented = false
                     isPassageEditorPresented = true
                 }
-                PassageOption(title: "随机载文", systemImage: "shuffle") {
+                PassageOption(title: "内置短文", systemImage: "shuffle") {
                     isPassageOptionsPresented = false
                     let text = PracticeConfiguration.randomPassageText(excluding: currentPassageText)
                     onStartSession(PracticeSession(passageText: text))
                 }
-                PassageOption(title: "维基文库", systemImage: "books.vertical") {
+                PassageOption(title: "网络文章", systemImage: "books.vertical") {
                     isPassageOptionsPresented = false
-                    isWikisourcePresented = true
+                    isOnlinePassagePresented = true
                 }
             }
             .fixedSize()
@@ -41,8 +41,8 @@ struct LoadPassageMenu: View {
                 onStartSession(PracticeSession(passageText: text))
             }
         }
-        .sheet(isPresented: $isWikisourcePresented) {
-            WikisourcePassageSheet { passage in
+        .sheet(isPresented: $isOnlinePassagePresented) {
+            OnlinePassageSheet { passage in
                 onStartSession(PracticeSession(passage: passage))
             }
         }

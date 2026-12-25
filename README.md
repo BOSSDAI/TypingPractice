@@ -45,6 +45,7 @@
 <details>
 <summary>展开静态对比，细看改错前后的颜色</summary>
 
+<!-- prettier-ignore -->
 | 打错了 | 改对了 |
 | --- | --- |
 | <img src="docs/screenshots/mistake.png" width="270" alt="原文的“呵”标红，输入区打成了“喝”"> | <img src="docs/screenshots/corrected.png" width="270" alt="改对后，“呵”变为蓝紫色"> |
@@ -83,6 +84,7 @@
 
 头一回看成绩，先把**击键**和**速度**分清楚。一个数手指头忙活了多少下，一个数这通忙活打对了多少字。
 
+<!-- prettier-ignore -->
 | 看哪项 | 怎么算 |
 | --- | --- |
 | 击键（次/秒） | 平均每秒敲了多少下，退格也算 |

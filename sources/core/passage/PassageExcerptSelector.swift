@@ -17,20 +17,20 @@ struct PassageExcerptSelector {
     /// - Parameter length: The range of character counts the user chose.
     /// - Returns: The longest excerpt that fits, or `nil` if none fits. Picks randomly among ties.
     func selectExcerpt(for length: PassageLengthSelection) -> String? {
-        let paragraphs = ranges(of: .paragraph)
-        if let range = bestRange(in: paragraphs, matching: length.range) {
+        let paragraphRanges = findSegmentRanges(for: .paragraph)
+        if let range = findBestRange(in: paragraphRanges, matching: length.range) {
             return String(characters[range])
         }
-        let sentences = ranges(of: .sentence)
-        guard let range = bestRange(in: sentences, matching: length.range) else {
+        let sentenceRanges = findSegmentRanges(for: .sentence)
+        guard let range = findBestRange(in: sentenceRanges, matching: length.range) else {
             return nil
         }
         return String(characters[range])
     }
 
-    // MARK: - Natural Boundaries
+    // MARK: - Paragraph and Sentence Boundaries
 
-    private enum Unit {
+    private enum TextUnit {
         case paragraph
         case sentence
     }
@@ -39,19 +39,19 @@ struct PassageExcerptSelector {
     ///
     /// - Parameter unit: Whether to split at paragraph breaks alone or also at sentence endings.
     /// - Returns: Ranges in text order, with closing marks included and outer line breaks removed.
-    private func ranges(of unit: Unit) -> [Range<Int>] {
-        var ranges: [Range<Int>] = []
-        var start = 0
+    private func findSegmentRanges(for unit: TextUnit) -> [Range<Int>] {
+        var completedSegmentRanges: [Range<Int>] = []
+        var currentSegmentStartIndex = 0
         var expectedClosers: [Character] = []
         var hasEnding = false
 
         for index in characters.indices {
             let character = characters[index]
             if character.isNewline && expectedClosers.isEmpty {
-                if !characters[start..<index].allSatisfy(\.isWhitespace) {
-                    ranges.append(start..<index)
+                if !characters[currentSegmentStartIndex..<index].allSatisfy(\.isWhitespace) {
+                    completedSegmentRanges.append(currentSegmentStartIndex..<index)
                 }
-                start = index + 1
+                currentSegmentStartIndex = index + 1
                 hasEnding = false
                 continue
             }
@@ -60,8 +60,8 @@ struct PassageExcerptSelector {
             let closesQuote = character == expectedClosers.last
             let isTrailingMark = closesQuote || Self.closingMarks.contains(character)
             if hasEnding && expectedClosers.isEmpty && !isTrailingMark {
-                ranges.append(start..<index)
-                start = index
+                completedSegmentRanges.append(currentSegmentStartIndex..<index)
+                currentSegmentStartIndex = index
             }
             if closesQuote {
                 expectedClosers.removeLast()
@@ -72,11 +72,11 @@ struct PassageExcerptSelector {
                 hasEnding = (hasEnding && isTrailingMark) || isSentenceEnding(at: index)
             }
         }
-        let remainder = start..<characters.count
+        let remainder = currentSegmentStartIndex..<characters.count
         if !characters[remainder].allSatisfy(\.isWhitespace) {
-            ranges.append(remainder)
+            completedSegmentRanges.append(remainder)
         }
-        return ranges
+        return completedSegmentRanges
     }
 
     /// - Parameter index: The position of the punctuation mark to check.
@@ -101,22 +101,26 @@ struct PassageExcerptSelector {
     /// Adds the next sentence or paragraph only if it fits. Line breaks count
     /// because the excerpt keeps them.
     ///
-    /// - Parameter units: Ordered, nonoverlapping paragraph or sentence ranges.
+    /// - Parameter segmentRanges: Ordered, nonoverlapping paragraph or sentence ranges.
     /// - Parameter lengths: Accepted character counts, including both bounds.
     /// - Returns: The longest range that fits, or `nil` if none fits.
-    private func bestRange(in units: [Range<Int>], matching lengths: ClosedRange<Int>) -> Range<Int>? {
+    private func findBestRange(in segmentRanges: [Range<Int>], matching lengths: ClosedRange<Int>)
+        -> Range<Int>?
+    {
         var candidates: [Range<Int>] = []
         var bestLength = lengths.lowerBound
         var end = 0
-        for start in units.indices {
+        for start in segmentRanges.indices {
             end = max(start, end)
-            let lowerBound = units[start].lowerBound
-            while end < units.count, units[end].upperBound - lowerBound <= lengths.upperBound {
+            let lowerBound = segmentRanges[start].lowerBound
+            while end < segmentRanges.count,
+                segmentRanges[end].upperBound - lowerBound <= lengths.upperBound
+            {
                 end += 1
             }
             // If the user has seen this excerpt, try a shorter one with the same start.
             for last in (start..<end).reversed() {
-                let range = lowerBound..<units[last].upperBound
+                let range = lowerBound..<segmentRanges[last].upperBound
                 guard range.count >= bestLength else { break }
                 if !excludedTexts.isEmpty && excludedTexts.contains(String(characters[range])) {
                     continue

@@ -5,6 +5,22 @@ import Testing
 
 @MainActor
 struct WikiPassageProviderTests {
+    // Keep pagination deterministic even when the production catalog adds starting queries.
+    private let singleCategoryRoots: [PassageCategory: [WikiQuery]] = [
+        .classicalProse: [.category("記")]
+    ]
+
+    #if DEBUG
+    @Test("Offline previews offer the same categories as the default online provider")
+    func matchPreviewCategoriesToCatalog() throws {
+        let provider = WikiPassageProvider()
+
+        let preview = try #require(OnlinePassagePreviewData())
+
+        #expect(preview.picker.availableCategories == provider.categories)
+    }
+    #endif
+
     @Test("The picker previews a newly discovered work with its original credits")
     func discoverUnlistedEdition() async throws {
         let client = CatalogStub()
@@ -16,7 +32,7 @@ struct WikiPassageProviderTests {
         let picker = OnlinePassagePicker(
             currentPassageText: "", userDefaults: UserDefaults(suiteName: title)!,
             provider: WikiPassageProvider(
-                client: client, roots: [.classicalProse: [.category("記")]]))
+                client: client, roots: singleCategoryRoots))
         defer { UserDefaults.standard.removePersistentDomain(forName: title) }
         picker.selectLength(50)
 
@@ -82,7 +98,7 @@ extension WikiPassageProviderTests {
         let picker = OnlinePassagePicker(
             currentPassageText: "", userDefaults: settings,
             provider: WikiPassageProvider(
-                client: client, roots: [.classicalProse: [.category("記")]], requestLimit: 1))
+                client: client, roots: singleCategoryRoots, requestLimit: 1))
         picker.selectLength(50)
 
         await picker.loadPreview()
@@ -113,7 +129,7 @@ extension WikiPassageProviderTests {
         let picker = OnlinePassagePicker(
             currentPassageText: "", userDefaults: settings,
             provider: WikiPassageProvider(
-                client: client, roots: [.classicalProse: [.category("記")]], requestLimit: 1))
+                client: client, roots: singleCategoryRoots, requestLimit: 1))
 
         picker.selectLength(50)
 
@@ -147,7 +163,7 @@ extension WikiPassageProviderTests {
         let picker = OnlinePassagePicker(
             currentPassageText: "旧文。", userDefaults: UserDefaults(suiteName: suite)!,
             provider: WikiPassageProvider(
-                client: client, roots: [.classicalProse: [.category("記")]], requestLimit: 1))
+                client: client, roots: singleCategoryRoots, requestLimit: 1))
         picker.selectLength(50)
 
         await picker.loadPreview()

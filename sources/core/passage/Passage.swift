@@ -125,6 +125,8 @@ struct PassageMetadata: Equatable {
     let license: String
     let licenseURL: URL?
     let attribution: String?
+    /// Parent directory carrying the credits and license for a chapter.
+    var editionURL: URL?
 }
 
 extension String {

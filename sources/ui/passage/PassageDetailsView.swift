@@ -24,8 +24,13 @@ struct PassageDetailsView: View {
                     Text("\(passage.characterCount) 字")
                         .monospacedDigit()
                 }
-                Link(metadata.attribution?.simplifiedChinese ?? String(localized: "查看原文"),
-                    destination: metadata.url)
+                HStack {
+                    Link(metadata.attribution?.simplifiedChinese ?? String(localized: "查看原文"),
+                        destination: metadata.url)
+                    if let edition = metadata.editionURL {
+                        Link("版本与署名", destination: edition)
+                    }
+                }
                 HStack(spacing: 10) {
                     if let licenseURL = metadata.licenseURL {
                         Link(metadata.license, destination: licenseURL)

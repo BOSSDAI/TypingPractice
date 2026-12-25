@@ -76,11 +76,13 @@ struct WikisourceEdition {
     ///
     /// - Parameter category: The practice category to check.
     /// - Returns: `true` if the edition is a candidate. Its text still needs to pass cleanup.
-    func matchesCategory(_ category: PassageCategory) -> Bool {
+    func isCandidate(for category: PassageCategory) -> Bool {
         let translated = translator != nil
         let fiction = genre.hasSuffix("小说") || collection.contains("小说集")
         let prose = ["散文", "杂文", "小品文", "随笔"].contains(genre) || collection.contains("小品文")
         switch category {
+        case .quotation:
+            return marked && !translated
         case .classicalProse:
             return marked && !translated && !fiction && !prose
         case .classicalPoetry:
@@ -111,13 +113,33 @@ struct WikisourceEdition {
                 }))
     }
 
+    /// Selects a passage that fits the requested length, keeping quotations intact.
+    ///
+    /// - Parameter category: The practice category to search.
+    /// - Parameter length: The allowed range of character counts.
+    /// - Parameter excluding: Texts already shown or in use.
+    /// - Returns: An eligible passage, or `nil` if no unexcluded text fits.
+    func selectPassage(
+        in category: PassageCategory, length: PassageLengthSelection, excluding: Set<String>
+    ) -> Passage? {
+        guard isCandidate(for: category) else { return nil }
+        if category == .quotation {
+            guard let text = body.cleanedText else { return nil }
+            return text.quotations.compactMap {
+                Passage(text: $0, category: category, metadata: metadata(), isExcerpt: true)?
+                    .selectPassage(for: length, excluding: excluding)
+            }.randomElement()
+        }
+        return makePassage(in: category)?.selectPassage(for: length, excluding: excluding)
+    }
+
     /// Builds a practice passage from the edition or one of its linked chapters.
     ///
     /// - Parameter category: The practice category that determines how to extract the text.
     /// - Parameter chapter: A linked chapter revision, or `nil` to use the edition's own body.
     /// - Returns: A credited passage, or `nil` if the category, chapter, or text is unsuitable.
     func makePassage(in category: PassageCategory, chapter: WikiRevision? = nil) -> Passage? {
-        guard matchesCategory(category) else { return nil }
+        guard category != .quotation, isCandidate(for: category) else { return nil }
         let raw: String
         if let chapter {
             guard let chapterText = novelBody(chapter) else { return nil }
@@ -259,6 +281,17 @@ nonisolated extension String {
             ranges(of: closingTag).count == 1
         else { return nil }
         return String(dropFirst(openingTag.count).dropLast(closingTag.count)).trimmedText
+    }
+
+    /// Keep the attribution and the entire quoted utterance together.
+    var quotations: [String] {
+        let pattern =
+            #"(?:^|[。！？\n])\s*((?:[\p{Han}]{1,10}|《[^《》\n]{1,15}》)(?:曰|云)[：:](?:「[^「」“”\n]+[。！？]」|“[^「」“”\n]+[。！？]”))"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
+        return regex.matches(in: self, range: NSRange(startIndex..., in: self)).compactMap {
+            guard let range = Range($0.range(at: 1), in: self) else { return nil }
+            return String(self[range])
+        }
     }
 
     /// Practice text with line breaks preserved, or `nil` for empty text or unsupported markup.

@@ -181,7 +181,7 @@ private struct Directory {
         var matches: [String: Passage] = [:]
         var chapterRequests: [CatalogRequest] = []
         for page in pages.shuffled() {
-            guard let edition = WikisourceEdition(page), edition.matchesCategory(category) else {
+            guard let edition = WikisourceEdition(page), edition.isCandidate(for: category) else {
                 continue
             }
             if let parentTitle = request.parentTitle {
@@ -201,8 +201,7 @@ private struct Directory {
                         break
                     }
                 }
-            } else if let match = edition.makePassage(in: category)?
-                .selectPassage(for: length, excluding: excluding)
+            } else if let match = edition.selectPassage(in: category, length: length, excluding: excluding)
             {
                 matches[page.title] = match
             } else if WikiPassageCatalog.chapterCategories.contains(category) {

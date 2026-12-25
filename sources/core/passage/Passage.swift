@@ -68,8 +68,9 @@ struct Passage: Equatable {
         }
         let count = characterCount
         let fits = length.range.contains(count) && !excludedTexts.contains(text)
-        if category == .classicalPoetry {
-            return !isExcerpt && fits ? self : nil
+        if category == .classicalPoetry && isExcerpt { return nil }
+        if !category.allowsShorterExcerpts {
+            return fits ? self : nil
         }
         if fits {
             return self

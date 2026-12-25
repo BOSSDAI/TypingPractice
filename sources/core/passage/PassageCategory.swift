@@ -9,4 +9,12 @@ nonisolated enum PassageCategory: String, CaseIterable {
     case dailyConversation
     case encyclopedia
     case quotation
+
+    /// Splitting a complete conversation or encyclopedia selection can change its meaning.
+    var allowsShorterExcerpts: Bool {
+        switch self {
+        case .classicalPoetry, .dailyConversation, .quotation, .encyclopedia: false
+        default: true
+        }
+    }
 }

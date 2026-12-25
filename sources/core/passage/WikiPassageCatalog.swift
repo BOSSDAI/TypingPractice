@@ -9,6 +9,10 @@ nonisolated enum WikiPassageCatalog {
 
     /// Keep the original wiki spelling in category names and search terms.
     static let queriesByCategory: [PassageCategory: [WikiQuery]] = [
+        .quotation: [
+            .search(#"insource:"曰" incategory:說"#), .search(#"insource:"曰" incategory:論"#),
+            .search(#"insource:"曰" incategory:記"#),
+        ],
         .classicalPoetry: [
             .category("五言絕句"), .category("七言絕句"), .category("五言律詩"), .category("宋詞"),
             .category("元曲"),

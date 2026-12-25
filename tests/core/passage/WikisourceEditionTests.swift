@@ -116,6 +116,33 @@ struct WikisourceEditionTests {
     }
 }
 
+extension WikisourceEditionTests {
+    @Test("A quotation keeps the speaker and the complete utterance together")
+    func quotationRequiresBoundariesAndRetainsCredit() throws {
+        let page = makeProseRevision("山水記", "風起。先生曰：「雨將至。歸乎？」天晴。")
+        let edition = try #require(WikisourceEdition(page))
+        let length = try #require(PassageLengthSelection(upperBound: 50))
+
+        let match = try #require(edition.selectPassage(in: .quotation, length: length, excluding: []))
+
+        #expect(match.text == "先生曰：「雨将至。归乎？」")
+        #expect(match.metadata?.url == page.permalink)
+        #expect(match.isExcerpt)
+        #expect(edition.selectPassage(in: .quotation, length: length, excluding: [match.text]) == nil)
+
+        let long = makeProseRevision("山水記", "先生曰：「雨將至。" + String(repeating: "風", count: 52) + "。」")
+
+        #expect(WikisourceEdition(long)?.selectPassage(in: .quotation, length: length, excluding: []) == nil)
+    }
+
+    @Test(
+        "Incomplete or unattributed quotations are skipped",
+        arguments: ["先生曰：「未完。", "先生曰：「未完」", "「不知出處。」", "甲曰：「乙。”“丙。”"])
+    func rejectUnclearQuotes(_ text: String) {
+        #expect(text.quotations.isEmpty)
+    }
+}
+
 private func translated(
     _ title: String,
     license: String = "{{translation license|original={{PD-old}}|translation={{Pd/1923|1926}}}}",

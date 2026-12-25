@@ -36,7 +36,7 @@ struct PassageTextView: View {
         }
         .scrollPosition($passageScrollPosition)
         .onChange(of: ObjectIdentifier(session)) {
-            // Loading replaces the session, even when the passage text is identical.
+            // Loading starts a new session even if the text is the same.
             passageScrollPosition.scrollTo(edge: .top)
         }
         .scrollDisabled(!isPassageScrollable)
@@ -58,7 +58,7 @@ struct PassageTextView: View {
         .padding(.horizontal, -4)
     }
 
-    /// The scored passage with a cursor target only while the attempt is active.
+    /// Shows which characters match and hides the cursor when practice ends.
     private var highlightedPassageText: Text {
         var attributedPassageText = AttributedString(session.passage.text)
         var characterStartIndex = attributedPassageText.startIndex
@@ -79,7 +79,7 @@ struct PassageTextView: View {
         }
         let cursorIndex = attributedPassageText.characters.index(
             attributedPassageText.startIndex, offsetBy: session.cursorPosition)
-        // Newlines have no visible run. Anchor the pointer to the preceding character.
+        // A line break is invisible. Put the pointer just after the previous character.
         let isLineBreak = attributedPassageText.characters[cursorIndex...].first?.isNewline == true
         let targetIndex =
             isLineBreak ? attributedPassageText.characters.index(before: cursorIndex) : cursorIndex
@@ -91,7 +91,7 @@ struct PassageTextView: View {
 
     // MARK: - Passage Scrolling
 
-    /// Track edits independently of scrolling so the reader can browse between keystrokes.
+    /// Track edits separately so the user can scroll between keystrokes.
     private struct PassageTarget: Equatable {
         let cursorLineFrame: CGRect
         let cursorPosition: Int
@@ -128,7 +128,7 @@ struct PassageTextView: View {
 }
 
 enum PassageScroll {
-    /// Returns nil when the line and its cursor already fit, preserving manual scrolling.
+    /// Returns `nil` if the line and cursor are visible so the view does not scroll.
     static func calculateOffset(
         for lineFrame: CGRect, visibleRect: CGRect, panelHeight: CGFloat
     ) -> CGFloat? {
@@ -146,18 +146,18 @@ enum PassageScroll {
     }
 }
 
-/// Marks the suffix starting at the caret without inserting a character into the passage.
+/// Marks the text from the cursor onward without adding characters to the passage.
 private struct CursorTarget: TextAttribute {
     let isLineBreak: Bool
 }
 
-/// Draws a pointer below the caret without changing character spacing.
+/// Draws a pointer below the cursor without changing character spacing.
 private struct PassageRenderer: TextRenderer {
     func draw(layout textLayout: Text.Layout, in context: inout GraphicsContext) {
         var isCursorDrawn = false
         for line in textLayout {
             context.draw(line)
-            // Use the first marked run so the pointer follows wrapping without taking up space.
+            // Use the first marked part so the pointer follows the cursor as lines wrap.
             guard !isCursorDrawn,
                 let cursorRun = line.first(where: {
                     $0[CursorTarget.self] != nil

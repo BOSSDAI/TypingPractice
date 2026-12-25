@@ -135,7 +135,7 @@ private struct MetricValue: View {
     }
 }
 
-/// Opens a completed attempt's results from the corresponding grid cell.
+/// Opens the graph when the user clicks the button after practice.
 private struct MetricGraphButton: View {
     let metric: PracticeMetric
     let formattedValue: String
@@ -150,7 +150,7 @@ private struct MetricGraphButton: View {
         } label: {
             MetricValue(metric: metric, formattedValue: formattedValue, showsGraphIcon: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                // Extend the highlight and hit area without changing the grid's spacing.
+                // Make the highlight and click area larger without moving the other cells.
                 .padding(highlightPadding)
                 .background(
                     Color.accentColor.opacity(isHovered ? 0.18 : 0.09),
@@ -184,7 +184,7 @@ private struct MetricGraphButton: View {
     }
 }
 
-/// Counts reached positions, including errors, independently of typing accuracy.
+/// Counts every character typed up to the end of the passage, including mistakes.
 private struct PassageProgress: View {
     let completed: Int
     let total: Int

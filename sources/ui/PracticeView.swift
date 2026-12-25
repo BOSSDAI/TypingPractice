@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// Owns one practice session and shows its progress alongside the editor.
+/// Shows the current exercise, progress, and text editor.
 struct PracticeView: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var session = PracticeSession(
         passageText: PracticeConfiguration.initialPassageText)
-    /// Changing the editor's identity on retry clears AppKit's text and undo history.
+    /// Give the editor a new ID on each retry to clear its text and undo history.
     @State private var attemptID = 0
 
     var body: some View {
@@ -30,9 +30,9 @@ struct PracticeView: View {
 
     // MARK: - Session Control
 
-    /// Ignores blank clipboard text so an empty paste preserves the current attempt.
+    /// Ignores blank clipboard text so the current exercise stays open.
     ///
-    /// - Parameter passageText: The clipboard contents before normalization.
+    /// - Parameter passageText: The clipboard text before cleaning up line breaks.
     private func loadPassage(_ passageText: String) {
         guard !passageText.allSatisfy(\.isWhitespace) else {
             return

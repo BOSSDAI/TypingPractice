@@ -8,7 +8,7 @@ enum AppTheme {
     static let maximumWidth: CGFloat = 960
     static let maximumHeight: CGFloat = 820
 
-    /// Centering this container leaves 40% of excess height above the workspace.
+    /// Leaves 40% of the extra window height above the practice area.
     static func calculateWorkspaceContainerHeight(for height: CGFloat) -> CGFloat {
         let topShare: CGFloat = 0.4
         let excess = max(0, height - maximumHeight)

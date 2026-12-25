@@ -10,10 +10,10 @@ struct WikisourceWork {
     let publicDomainBasis: String
     let attribution: String
 
-    /// “Reviewed” means we checked the specified page revision for authorship, attribution,
-    /// the work’s public-domain status, and which text belongs in the exercise.
-    /// The API reports the wiki’s site-wide license. Check each revision separately
-    /// because edits can change the text, its boundaries, or the copyright notice.
+    /// “Reviewed” means we checked the author, how to credit the source,
+    /// whether the work is in the public domain, and which text to use for practice.
+    /// The API lists one license for the whole site. We check each version because
+    /// edits can change the text, where it starts and ends, or the copyright notice.
     static let reviewedWorks = [
         WikisourceWork(
             revisionID: 14221006, title: "陋室銘", author: "劉禹錫", category: .classicalProse,
@@ -22,13 +22,13 @@ struct WikisourceWork {
             attribution: String(localized: "中文维基文库《全唐文》卷六〇八"))
     ]
 
-    /// Pairs the practice text with the reviewed work's attribution and permanent link.
+    /// Adds the source credits and a permanent link to the practice text.
     ///
-    /// - Parameter wikitext: The source of the verified page revision.
+    /// - Parameter wikitext: The source text of the page version we checked.
     /// - Parameter sourceURL: The permanent link to that same revision.
-    /// - Returns: A passage, or `nil` for unsupported markup, an empty body, a missing
-    ///   usage basis, or a copyright notice that differs from the reviewed template.
-    /// - Throws: A parsing error if the body boundaries are missing or ambiguous.
+    /// - Returns: A passage, or `nil` if the page uses unsupported markup, the text or license
+    ///   is blank, or the copyright notice does not match the one we checked.
+    /// - Throws: A parsing error if the tags do not mark exactly one block of text.
     func makePassage(from wikitext: String, sourceURL: URL) throws -> Passage? {
         guard let body = try extractReviewedBody(from: wikitext), let text = cleanBody(body) else {
             return nil
@@ -39,10 +39,10 @@ struct WikisourceWork {
         return Passage(text: text, category: category, metadata: metadata)
     }
 
-    /// Removes editorial markup only inside the verified body. Skip unfamiliar layouts
-    /// so template names, notes, and navigation never become typing exercises.
+    /// Removes markup from the practice text. Skips unknown layouts to keep
+    /// template names, notes, and navigation links out of the exercise.
     ///
-    /// - Parameter body: Wikitext enclosed by the reviewed body markers.
+    /// - Parameter body: The text between the opening and closing `onlyinclude` tags.
     /// - Returns: Plain text with explicit line breaks, or `nil` for unsupported markup.
     private func cleanBody(_ body: String) -> String? {
         let comments = #"(?s)<!--.*?-->"#
@@ -59,10 +59,10 @@ struct WikisourceWork {
         return text
     }
 
-    /// Separates the practice text from editorial notes using a single `<onlyinclude>` block.
+    /// Uses one `<onlyinclude>` block to keep notes out of the practice text.
     ///
     /// - Parameter wikitext: The full page source, including the header and copyright footer.
-    /// - Returns: The enclosed text, or `nil` if the footer differs from the reviewed notice.
+    /// - Returns: The text inside the tags, or `nil` if the copyright notice has changed.
     /// - Throws: A parsing error if the tags are missing, repeated, or out of order.
     private func extractReviewedBody(from wikitext: String) throws -> String? {
         let openingTags = wikitext.ranges(of: "<onlyinclude>")
@@ -74,7 +74,7 @@ struct WikisourceWork {
             throw URLError(.cannotParseResponse)
         }
 
-        // A template in a note or alongside a conflicting notice is insufficient.
+        // The copyright template must appear on its own after the closing tag.
         let footer = wikitext[closingTag.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
         guard footer == copyrightTemplate else {
             return nil

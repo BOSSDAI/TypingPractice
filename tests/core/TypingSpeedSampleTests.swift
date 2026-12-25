@@ -42,7 +42,7 @@ struct TypingSpeedSampleTests {
         let session = PracticeSession(passageText: "清晨")
         #expect(TypingSpeedSample.makeSamples(from: session.typingProgress).isEmpty)
 
-        // Without a captured key, a single commit can start and finish the attempt at once.
+        // If no key was recorded, one edit can start and finish the exercise.
         session.updateCommittedText("清晨")
 
         #expect(TypingSpeedSample.makeSamples(from: session.typingProgress).isEmpty)

@@ -85,7 +85,7 @@ struct PassageTests {
     /// Builds source details for passage validation tests.
     ///
     /// - Parameter title: The original work's title, or `nil` for an untitled work.
-    /// - Parameter license: The usage basis to validate, which may be blank in rejection tests.
+    /// - Parameter license: The license to check. Some tests use a blank license.
     /// - Returns: Metadata with the supplied title and license and a fixed source URL.
     private func makeMetadata(
         title: String? = "山间", license: String = "Public domain"

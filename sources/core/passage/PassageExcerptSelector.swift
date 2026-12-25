@@ -1,18 +1,18 @@
-/// Finds continuous excerpts using the same Swift character offsets as practice scoring.
+/// Counts Swift characters in each excerpt the same way the practice session does.
 struct PassageExcerptSelector {
     private let characters: [Character]
 
-    /// Prepares a source for slicing without losing spaces or internal line breaks.
+    /// Keeps spaces and line breaks when preparing the text for selection.
     ///
-    /// - Parameter text: The normalized, simplified body of one work.
+    /// - Parameter text: The cleaned text of one work in Simplified Chinese.
     init(text: String) {
         characters = Array(text)
     }
 
-    /// Tries whole paragraphs first, then continuous sentences across paragraph breaks.
+    /// Tries whole paragraphs first, then consecutive sentences, even across paragraphs.
     ///
-    /// - Parameter length: The inclusive range selected for practice.
-    /// - Returns: A longest fitting excerpt, choosing randomly among ties, or `nil` if none fits.
+    /// - Parameter length: The range of character counts the user chose.
+    /// - Returns: The longest excerpt that fits, or `nil` if none fits. Picks randomly among ties.
     func selectExcerpt(for length: PassageLengthSelection) -> String? {
         let paragraphs = ranges(of: .paragraph)
         if let range = bestRange(in: paragraphs, matching: length.range) {
@@ -32,10 +32,10 @@ struct PassageExcerptSelector {
         case sentence
     }
 
-    /// Tracks open quotations across line breaks so neither pass can split quoted speech.
+    /// Keeps a quote together even when it continues on the next line.
     ///
     /// - Parameter unit: Whether to split at paragraph breaks alone or also at sentence endings.
-    /// - Returns: Ordered ranges excluding surrounding newlines and retaining closing marks.
+    /// - Returns: Ranges in text order, with closing marks included and outer line breaks removed.
     private func ranges(of unit: Unit) -> [Range<Int>] {
         var ranges: [Range<Int>] = []
         var start = 0
@@ -76,7 +76,7 @@ struct PassageExcerptSelector {
         return ranges
     }
 
-    /// - Parameter index: Position of a candidate punctuation mark in the source.
+    /// - Parameter index: The position of the punctuation mark to check.
     /// - Returns: Whether the mark ends a sentence, excluding periods inside numbers and URLs.
     private func isSentenceEnding(at index: Int) -> Bool {
         let character = characters[index]
@@ -95,12 +95,12 @@ struct PassageExcerptSelector {
 
     // MARK: - Length Matching
 
-    /// Advances the end only while the entire next unit fits. Gaps between units count
-    /// toward the length because the final slice includes the original line breaks.
+    /// Adds the next sentence or paragraph only if it fits. Line breaks count
+    /// because the excerpt keeps them.
     ///
     /// - Parameter units: Ordered, nonoverlapping paragraph or sentence ranges.
     /// - Parameter lengths: Accepted character counts, including both bounds.
-    /// - Returns: A longest matching range, or `nil` when even the natural boundaries do not fit.
+    /// - Returns: The longest range that fits, or `nil` if none fits.
     private func bestRange(in units: [Range<Int>], matching lengths: ClosedRange<Int>) -> Range<Int>? {
         var candidates: [Range<Int>] = []
         var bestLength = lengths.lowerBound

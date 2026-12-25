@@ -13,7 +13,7 @@ extension PracticeSession {
         }
         session.updateCommittedText("清", at: startTime)
 
-        // Later commits use one sample key each. Each string is the entire editor contents.
+        // Use one key per edit from here on. Each string shows all the text in the editor.
         // Type 城 instead of 晨, then erase it so the session remembers the mistake.
         session.recordKeystroke(at: startTime)
         session.updateCommittedText("清城", at: startTime)
@@ -24,7 +24,7 @@ extension PracticeSession {
         session.recordKeystroke(at: startTime)
         session.updateCommittedText("清晨，阳光", at: startTime)
 
-        // Leave 川 in place of 穿 to show an unresolved error alongside the correction.
+        // Leave 川 in place of 穿 to show a mistake next to a corrected character.
         session.recordKeystroke(at: startTime)
         session.updateCommittedText("清晨，阳光川", at: startTime)
 
@@ -33,7 +33,7 @@ extension PracticeSession {
         return session
     }
 
-    /// Varies the time between phrase commits so the speed graph shows changes in pace.
+    /// Changes the time between phrases so the chart shows different typing speeds.
     static func makeCompletedPreviewSession() -> PracticeSession {
         let session = PracticeSession(passageText: "清晨，阳光穿过树叶，洒在窗台上。")
         let startTime = ContinuousClock.now

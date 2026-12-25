@@ -1,6 +1,6 @@
 import Observation
 
-/// The score after a committed edit, measured in active practice time.
+/// The time and score after each edit, with pauses left out.
 struct TypingProgress: Equatable {
     let elapsedTime: Duration
     let correctCharacterCount: Int
@@ -14,19 +14,19 @@ final class PracticeSession {
     /// The passage and its source stay the same across attempts.
     let passage: Passage
 
-    /// The latest committed editor contents, excluding active IME composition.
+    /// Text the user has confirmed. This leaves out any text still being edited in the IME.
     private(set) var committedText = ""
 
-    /// One result per position shared by the input and passage. A match is `true`.
+    /// Each entry is `true` if the typed character matches the passage at that position.
     private(set) var currentCorrectnessByPosition: [Bool] = []
 
-    /// Passage positions that were incorrect at least once, retained across deletions.
+    /// Positions where the user made a mistake, even if they later deleted the character.
     private(set) var positionsEverIncorrect: Set<Int> = []
 
-    /// The zero-based character offset of the insertion point in the passage.
+    /// The cursor position in the passage, starting at zero.
     private(set) var cursorPosition = 0
 
-    /// Retains scores for the current attempt without keeping copies of the typed text.
+    /// Stores each score without copying the typed text after every edit.
     private(set) var typingProgress: [TypingProgress] = []
 
     // MARK: - Private Properties
@@ -70,9 +70,9 @@ final class PracticeSession {
 
     // MARK: - Initialization
 
-    /// Keeps the prepared passage and its source across retries. Timing starts with input.
+    /// Keeps the same passage and source on retry. The timer starts when the user types.
     ///
-    /// - Parameter passage: The prepared text and any attribution shared by all attempts.
+    /// - Parameter passage: The text and source details to use for every attempt.
     init(passage: Passage) {
         self.passage = passage
     }
@@ -86,7 +86,7 @@ final class PracticeSession {
 
     // MARK: - Session Control
 
-    /// Shift the start by each pause so elapsed time excludes all breaks.
+    /// Move the start time forward by the length of the pause.
     func togglePause(at timestamp: ContinuousClock.Instant = .now) {
         guard let adjustedStartTime, completionTime == nil else {
             return
@@ -135,20 +135,20 @@ final class PracticeSession {
         }
     }
 
-    /// Discards uncommitted codes without changing the total number of observed keys.
+    /// Clears pending keystrokes without changing the total key count.
     func discardPendingKeystrokes() {
         pendingKeystrokeCount = 0
     }
 
     // MARK: - Text Editing
 
-    /// Rescores the attempt and moves the cursor to the end of the compared text.
+    /// Updates the score and moves the cursor to the end of the text just compared.
     ///
     /// A completed attempt ignores further edits until `restartAttempt()`.
     ///
-    /// - Parameter newText: The full editor contents after an edit, including
-    ///   any deletions or replacements and excluding unconfirmed IME text.
-    /// - Parameter timestamp: The edit timestamp, also used when no initial key was observed.
+    /// - Parameter newText: The full text after the edit, including any changes or deletions.
+    ///   Leave out text the user has not yet confirmed in the IME.
+    /// - Parameter timestamp: The edit time. It starts the timer if no key was recorded.
     func updateCommittedText(_ newText: String, at timestamp: ContinuousClock.Instant = .now) {
         guard !isCompleted, !isPaused else {
             return
@@ -178,8 +178,8 @@ final class PracticeSession {
 
     /// Moves the passage cursor without changing the score.
     ///
-    /// - Parameter characterPosition: A zero-based Swift character offset, clamped to the
-    ///   compared text. Convert AppKit UTF-16 offsets before calling this method.
+    /// - Parameter characterPosition: The cursor position in Swift characters, starting at zero.
+    ///   The cursor stops at the end of the compared text. Convert AppKit UTF-16 offsets first.
     func movePassageCursor(to characterPosition: Int) {
         guard !isCompleted, !isPaused else {
             return
@@ -189,7 +189,7 @@ final class PracticeSession {
 
     // MARK: - Edit Scoring
 
-    /// Recomputes current matches while retaining errors from earlier edits.
+    /// Checks each character again and keeps track of earlier mistakes.
     private func updateCharacterCorrectness() {
         currentCorrectnessByPosition = zip(passage.text, committedText).map(==)
         let incorrectPositions = currentCorrectnessByPosition.indices.filter {
@@ -198,8 +198,8 @@ final class PracticeSession {
         positionsEverIncorrect.formUnion(incorrectPositions)
     }
 
-    /// Credits the pending keys only when the entire inserted or replaced phrase is correct.
-    /// A deletion consumes the pending keys without earning credit.
+    /// Counts pending keys as effective only if all the new or replaced text is correct.
+    /// Deleting text clears the pending keys without adding to the effective count.
     ///
     /// - Parameter previousText: The committed text immediately before this edit.
     private func scorePendingKeystrokes(previousText: String) {
@@ -216,8 +216,8 @@ final class PracticeSession {
         pendingKeystrokeCount = 0
     }
 
-    /// Excludes the common prefix before comparing suffixes so repeated characters
-    /// cannot count toward both ends of the edit.
+    /// Skip the common prefix before checking the end so repeated characters
+    /// cannot count twice.
     ///
     /// - Parameter previousText: The committed text immediately before this edit.
     /// - Returns: Character offsets in the new text, or an empty range for a deletion.
@@ -232,7 +232,7 @@ final class PracticeSession {
 
     // MARK: - Statistics
 
-    /// Returns a snapshot using the same monotonic clock for live and final results.
+    /// Uses the same clock during practice and when calculating the final results.
     func makeStatisticsSnapshot(at timestamp: ContinuousClock.Instant = .now) -> PracticeStatistics
     {
         PracticeStatistics(

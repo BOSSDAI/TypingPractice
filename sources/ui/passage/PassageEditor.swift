@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Keeps draft edits separate from the active attempt until the user confirms.
+/// Changes the current passage only when the user loads the draft.
 struct PassageEditor: View {
     let onLoad: (String) -> Void
     @Environment(\.dismiss) private var dismiss

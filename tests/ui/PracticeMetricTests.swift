@@ -73,7 +73,7 @@ struct PracticeMetricTests {
                     otherMetric.isVisible(in: updatedMask) == otherMetric.isVisible(in: savedMask))
             }
 
-            // Reversing the toggle must restore the original persisted value.
+            // Changing the setting back must restore the original saved value.
             let restoredMask = metric.setVisibility(isSelected, in: updatedMask)
 
             #expect(restoredMask == savedMask)

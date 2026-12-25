@@ -13,10 +13,10 @@ struct WikisourceAPIClient: WikisourceClient {
 
     /// Fetches a specific page revision through the MediaWiki REST API.
     ///
-    /// - Parameter id: The MediaWiki revision ID identifying the exact version to retrieve.
+    /// - Parameter id: The ID of the page version to fetch.
     /// - Returns: The page title, content model, raw source, and permanent link for that revision.
-    /// - Throws: A URL error for a failed request or non-200 response, or a decoding
-    ///   error if the response lacks the required revision fields.
+    /// - Throws: A URL error if the request fails or the status code is not 200,
+    ///   or a decoding error if required fields are missing.
     func fetchPageRevision(id: Int) async throws -> WikisourcePageRevision {
         guard let siteURL = URL(string: "https://zh.wikisource.org/w/") else {
             throw URLError(.badURL)

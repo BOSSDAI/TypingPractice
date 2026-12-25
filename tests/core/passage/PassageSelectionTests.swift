@@ -165,7 +165,7 @@ struct PassageSelectionTests {
     /// - Parameter separator: An empty string for sentences or a newline for paragraphs.
     @Test("Every slider interval agrees with exhaustive selection", arguments: ["", "\n"])
     func compareAllIntervals(_ separator: String) throws {
-        // Distinct lengths and labels expose skipped starts, gaps, and incorrect tie handling.
+        // Give each part a different length and label to catch skipped text and incorrect ties.
         let units = (0..<48).map { index in
             "\(index)" + sentence(10 + (index * 37) % 139)
         }
@@ -176,7 +176,7 @@ struct PassageSelectionTests {
             let length = try #require(PassageLengthSelection(upperBound: upperBound))
             let selection = source.selectPassage(for: length)
 
-            // Compare against every possible contiguous span independently of the sliding window.
+            // Try all groups of consecutive parts to check the selection algorithm.
             var longest = 0
             var matches: [String] = []
             for start in units.indices {
@@ -206,18 +206,18 @@ struct PassageSelectionTests {
     // MARK: - Test Works
 
     /// - Parameter count: The desired character count including the full stop.
-    /// - Returns: One uninterrupted sentence of the given length.
+    /// - Returns: One sentence of the requested length.
     private func sentence(_ count: Int) -> String {
         String(repeating: "山", count: count - 1) + "。"
     }
 
-    /// Builds a licensed source without using the network.
+    /// Creates a test passage with a license. No network request is needed.
     ///
-    /// - Parameter text: The original body before normalization.
-    /// - Parameter category: The category that determines whether excerpts are allowed.
-    /// - Parameter isExcerpt: Whether the supplied body is already a fragment.
+    /// - Parameter text: The original text before cleanup.
+    /// - Parameter category: The category that controls whether the text can be shortened.
+    /// - Parameter isExcerpt: Whether the text is an excerpt.
     /// - Returns: A source passage with fixed publication details.
-    /// - Throws: A test failure if the source cannot be constructed.
+    /// - Throws: A test failure if the passage cannot be created.
     private func makePassage(
         _ text: String, category: PassageCategory = .chineseProse, isExcerpt: Bool = false
     ) throws -> Passage {

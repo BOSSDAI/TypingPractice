@@ -1,6 +1,6 @@
-/// Supplies eligible works or natural excerpts within a single practice category.
+/// Finds whole works or excerpts in one category.
 protocol PassageProvider {
-    /// A nil length requests a whole work. Return nil for no match and throw on retrieval failure.
+    /// Pass `nil` for a whole work. Return `nil` for no match. Throw if the request fails.
     func fetchPassage(in category: PassageCategory, length: PassageLengthSelection?) async throws
         -> Passage?
 }
@@ -8,10 +8,10 @@ protocol PassageProvider {
 extension PassageProvider {
     /// Tries categories in random order and stops at the first matching work.
     ///
-    /// - Parameter preferredCategories: Categories to try before falling back to the others.
-    /// - Parameter length: The same character interval applies to every category.
+    /// - Parameter preferredCategories: The categories to try first.
+    /// - Parameter length: The character range to use for every category.
     /// - Returns: A passage in its actual category, or `nil` if no category has a match.
-    /// - Throws: A cancellation or retrieval error if the search cannot finish.
+    /// - Throws: An error if the search is canceled or the page cannot be loaded.
     func fetchRandomPassage(
         preferredCategories: Set<PassageCategory> = Set(PassageCategory.allCases),
         length: PassageLengthSelection
@@ -25,10 +25,10 @@ extension PassageProvider {
         return nil
     }
 
-    /// With all categories selected, give modern writing extra chances to appear first.
+    /// When all categories are selected, try modern writing first more often.
     ///
-    /// - Parameter preferredCategories: The user's selection, with an empty set treated as all.
-    /// - Returns: Each category once, with fallback categories last.
+    /// - Parameter preferredCategories: The selected categories. An empty set means all categories.
+    /// - Returns: Each category once, with the user's choices first.
     private func categoryOrder(preferring preferredCategories: Set<PassageCategory>) -> [PassageCategory] {
         let categories = PassageCategory.allCases.shuffled()
         var preferred = preferredCategories

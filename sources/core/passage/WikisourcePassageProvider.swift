@@ -5,8 +5,8 @@ struct WikisourcePassageProvider: PassageProvider {
 
     /// Creates a provider for reviewed Wikisource works.
     ///
-    /// - Parameter wikisourceClient: The revision source. Defaults to the Chinese Wikisource API.
-    /// - Parameter reviewedWorks: The works whose editions and usage rights have been checked.
+    /// - Parameter wikisourceClient: The client that fetches page revisions from Wikisource.
+    /// - Parameter reviewedWorks: Works whose versions and usage rights we checked.
     init(
         wikisourceClient: any WikisourceClient = WikisourceAPIClient(),
         reviewedWorks: [WikisourceWork] = WikisourceWork.reviewedWorks
@@ -18,9 +18,9 @@ struct WikisourcePassageProvider: PassageProvider {
     /// Tries works in random order so a long work gets the same chance as a short one.
     ///
     /// - Parameter category: The practice category to search.
-    /// - Parameter length: The requested character interval, or `nil` to load a whole work.
-    /// - Returns: The first eligible selection, or `nil` if no work fits.
-    /// - Throws: A cancellation, retrieval, or parsing error.
+    /// - Parameter length: The selected character range, or `nil` for a whole work.
+    /// - Returns: The first matching passage, or `nil` if none fits.
+    /// - Throws: An error if the request is canceled or the page cannot be loaded or read.
     func fetchPassage(in category: PassageCategory, length: PassageLengthSelection? = nil) async throws
         -> Passage?
     {
@@ -40,10 +40,10 @@ struct WikisourcePassageProvider: PassageProvider {
         return nil
     }
 
-    /// Verifies the revision before attaching the reviewed attribution to its body.
+    /// Checks the page version before adding the source and author credits.
     ///
     /// - Parameter work: The reviewed work and the page revision to request.
-    /// - Returns: The complete work, or `nil` if the revision or copyright notice fails verification.
+    /// - Returns: The whole work, or `nil` if the page version or copyright notice does not match.
     /// - Throws: An error if the page cannot be retrieved, decoded, or parsed.
     private func fetchReviewedWork(_ work: WikisourceWork) async throws -> Passage? {
         let pageRevision = try await wikisourceClient.fetchPageRevision(id: work.revisionID)

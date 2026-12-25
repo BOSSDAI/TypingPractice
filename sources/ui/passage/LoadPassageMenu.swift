@@ -49,7 +49,7 @@ struct LoadPassageMenu: View {
     }
 }
 
-/// Gives each option a full-width hit area and independent hover feedback.
+/// The whole row is clickable. Only the row under the pointer is highlighted.
 private struct PassageOption: View {
     let title: LocalizedStringKey
     let systemImage: String

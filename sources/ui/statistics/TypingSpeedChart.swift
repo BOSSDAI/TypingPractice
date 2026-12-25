@@ -40,7 +40,7 @@ private struct TypingSpeedPlot: View {
                     let speed = PlottableValue.value("速度（字/分）", sample.correctCharactersPerMinute)
                     LineMark(x: time, y: speed)
                         .foregroundStyle(Color.accentColor)
-                    // A selection at the finish replaces the default endpoint.
+                    // Hide the default marker when the user hovers over or pins the last point.
                     if sample == finalSample && sample != pinnedSample && sample != hoveredSample {
                         PointMark(x: time, y: speed)
                             .foregroundStyle(Color.accentColor)

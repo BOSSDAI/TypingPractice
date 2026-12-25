@@ -4,7 +4,7 @@ import Foundation
 struct Passage: Equatable {
     let text: String
 
-    /// Classifies the selection for practice. A novel can supply both dialogue and quotations.
+    /// The category for this exercise. The same novel can provide both dialogue and quotes.
     let category: PassageCategory?
 
     /// Manual and built-in passages have no publication details.
@@ -13,27 +13,27 @@ struct Passage: Equatable {
     /// Whether the text contains only part of the original work.
     let isExcerpt: Bool
 
-    /// Records a script change separately from line-break cleanup.
+    /// Tracks whether any characters changed when converting to Simplified Chinese.
     let wasConvertedToSimplifiedChinese: Bool
 
     var characterCount: Int {
         text.count
     }
 
-    /// Creates a passage from plain text supplied by the user or the app.
+    /// Creates a passage from text the user entered or the app provides.
     ///
     /// - Parameter text: Raw practice text without publication details.
     init(text: String) {
         self.init(normalizedText: Self.normalizeText(text), category: nil, metadata: nil, isExcerpt: false)
     }
 
-    /// Creates a complete work or excerpt using the original edition's publication details.
+    /// Creates a whole work or an excerpt with details about the original work.
     ///
-    /// - Parameter text: The body to practice, excluding headings and attribution.
-    /// - Parameter category: The practice category assigned to this selection.
+    /// - Parameter text: The practice text without the title or source details.
+    /// - Parameter category: The category for this exercise.
     /// - Parameter metadata: Publication details and usage rights for the original edition.
     /// - Parameter isExcerpt: Whether the selection contains only part of the work.
-    /// - Returns: A passage, or `nil` if the normalized body is empty or the usage basis is blank.
+    /// - Returns: A passage, or `nil` if the cleaned text or license is blank.
     init?(
         text: String, category: PassageCategory, metadata: PassageMetadata, isExcerpt: Bool = false
     ) {
@@ -45,20 +45,20 @@ struct Passage: Equatable {
             normalizedText: normalizedText, category: category, metadata: metadata, isExcerpt: isExcerpt)
     }
 
-    /// Normalizes line breaks so each one counts as a single Return during practice.
+    /// Removes blank lines and leaves one line break between the remaining lines.
     ///
     /// - Parameter text: The draft or source text before line cleanup.
-    /// - Returns: Nonblank lines joined by single newlines, preserving spacing within each line.
+    /// - Returns: One newline between nonblank lines. Spaces within each line stay unchanged.
     static func normalizeText(_ text: String) -> String {
         text.split(whereSeparator: \.isNewline)
             .filter { !$0.allSatisfy(\.isWhitespace) }
             .joined(separator: "\n")
     }
 
-    /// Keeps a matching work intact and only shortens prose at natural boundaries.
+    /// Uses the whole work if it fits. Keeps poems whole and splits prose at natural breaks.
     ///
-    /// - Parameter length: The character interval selected for this exercise.
-    /// - Returns: A matching passage, or `nil` if no complete selection fits the interval.
+    /// - Parameter length: The range of character counts the user chose.
+    /// - Returns: A passage in the selected range, or `nil` if none fits.
     func selectPassage(for length: PassageLengthSelection) -> Passage? {
         guard let category, metadata != nil else {
             return nil
@@ -78,10 +78,10 @@ struct Passage: Equatable {
         return Passage(excerpt: excerpt, from: self)
     }
 
-    /// Keeps the original conversion history when slicing already simplified text.
+    /// Copies the conversion flag because the source text is already in Simplified Chinese.
     ///
-    /// - Parameter excerpt: A continuous part of the prepared practice text.
-    /// - Parameter source: The passage supplying the category and attribution.
+    /// - Parameter excerpt: The part of the source text chosen for practice.
+    /// - Parameter source: The passage that provides the category and source details.
     private init(excerpt: String, from source: Passage) {
         text = excerpt
         category = source.category
@@ -90,9 +90,9 @@ struct Passage: Equatable {
         wasConvertedToSimplifiedChinese = source.wasConvertedToSimplifiedChinese
     }
 
-    /// Compares the text after line cleanup so only script changes count as conversion.
+    /// Compares the text before and after conversion so line breaks do not affect the result.
     ///
-    /// - Parameter normalizedText: The body after line cleanup and before script conversion.
+    /// - Parameter normalizedText: The cleaned text before conversion to Simplified Chinese.
     /// - Parameter category: The practice category, or `nil` for plain text.
     /// - Parameter metadata: The original edition's details, or `nil` for plain text.
     /// - Parameter isExcerpt: Whether the selection is an excerpt of the original work.
@@ -108,7 +108,7 @@ struct Passage: Equatable {
 }
 
 /// Describes the original work and the edition used for practice.
-/// All excerpts from that edition share the same publication and attribution details.
+/// All excerpts from this edition share the same source and author credits.
 struct PassageMetadata: Equatable {
     let title: String?
     let author: String?
@@ -116,14 +116,14 @@ struct PassageMetadata: Equatable {
     let publicationDate: DateComponents?
     let url: URL
 
-    /// The applicable license or the basis for treating this edition as public domain.
+    /// The license or the reason this edition is in the public domain.
     let license: String
     let licenseURL: URL?
     let attribution: String?
 }
 
 extension String {
-    /// Returns a local Simplified Chinese conversion, falling back to the original on failure.
+    /// Converts the text to Simplified Chinese on this device. Returns the original if that fails.
     var simplifiedChinese: String {
         applyingTransform(StringTransform("Traditional-Simplified"), reverse: false) ?? self
     }

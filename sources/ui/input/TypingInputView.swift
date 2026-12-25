@@ -2,7 +2,7 @@
 import AppKit
 import SwiftUI
 
-/// Bridges AppKit editing events to the session while the editor owns IME composition.
+/// Sends edits to the practice session and lets AppKit handle the input method editor (IME).
 struct TypingInputView: NSViewRepresentable {
     let session: PracticeSession
     let onLoad: (String) -> Void
@@ -30,7 +30,7 @@ struct TypingInputView: NSViewRepresentable {
         guard let editor = scrollView.documentView as? NSTextView else {
             return
         }
-        // SwiftUI refreshes must leave the IME's composition and selection intact.
+        // Keep the current selection and any text the user is still entering with the IME.
         editor.isEditable = !session.isCompleted && !session.isPaused
     }
 
@@ -49,7 +49,7 @@ struct TypingInputView: NSViewRepresentable {
         }
 
         func textDidChange(_ notification: Notification) {
-            // Marked text can change as the typist selects candidates. Wait for confirmation.
+            // Wait for the user to confirm the IME text before scoring it.
             guard let editor = notification.object as? NSTextView,
                 !editor.hasMarkedText()
             else {
@@ -60,7 +60,7 @@ struct TypingInputView: NSViewRepresentable {
         }
 
         func textViewDidChangeSelection(_ notification: Notification) {
-            // A selection notification can arrive before the corresponding text change.
+            // AppKit may report a selection change before it reports the text change.
             guard let editor = notification.object as? NSTextView,
                 !editor.hasMarkedText(), editor.string == session.committedText
             else {
@@ -81,7 +81,7 @@ struct TypingInputView: NSViewRepresentable {
     }
 }
 
-/// Observes only this editor's key events before AppKit handles composition.
+/// Checks keys typed in this editor before AppKit sends them to the IME.
 final class PracticeEditor: NSTextView {
     weak var session: PracticeSession?
     var onLoad: ((String) -> Void)?
@@ -112,7 +112,7 @@ final class PracticeEditor: NSTextView {
         return super.validateUserInterfaceItem(item)
     }
 
-    /// Pasting replaces the exercise, never the scored input.
+    /// Pasting loads a new passage. It never adds text to the user's input.
     func loadPassage(from pasteboard: NSPasteboard) {
         guard let text = pasteboard.string(forType: .string),
             !text.allSatisfy(\.isWhitespace)

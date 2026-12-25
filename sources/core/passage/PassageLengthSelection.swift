@@ -8,7 +8,7 @@ struct PassageLengthSelection: Equatable {
 
     /// The first choice includes every nonempty passage up to 50 characters.
     ///
-    /// - Parameter upperBound: The inclusive character limit chosen from `upperBounds`.
+    /// - Parameter upperBound: The largest number of characters allowed for this slider value.
     /// - Returns: The selected range, or `nil` if the limit is not a supported slider value.
     init?(upperBound: Int) {
         guard Self.upperBounds.contains(upperBound) else {

@@ -2,7 +2,7 @@ import Testing
 
 @testable import TypingPractice
 
-/// Exercises scoring with committed text snapshots, independent of the installed IME.
+/// Tests scoring with confirmed text so the tests work with any input method.
 @MainActor
 struct PracticeSessionTests {
     @Test("Loading a passage keeps one newline between nonblank lines")
@@ -101,11 +101,11 @@ struct PracticeSessionTests {
         #expect(session.makeStatisticsSnapshot().elapsedTime == .zero)
     }
 
-    @Test("Corrected positions survive deletion and remain marked until restart")
+    @Test("The session remembers mistakes after deletion until the user restarts")
     func preserveMistakeHistory() {
         let session = PracticeSession(passageText: "清晨，阳光")
 
-        // Deleting the wrong character must preserve its position for highlighting.
+        // Keep the position of a deleted mistake so the corrected character can be highlighted.
         session.updateCommittedText("清城")
         session.updateCommittedText("清")
         session.updateCommittedText("清晨，")
@@ -136,7 +136,7 @@ struct PracticeSessionTests {
 
         #expect(session.makeStatisticsSnapshot().effectiveKeystrokeCount == 0)
 
-        // Only the replacement phrase earns credit, even though 中 was already correct.
+        // Count only the keys for the replacement phrase, even though 中 was already correct.
         session.recordKeystroke(isBackspace: true)
         session.updateCommittedText("中")
         for _ in 0..<3 {
@@ -379,7 +379,7 @@ struct PracticeSessionTests {
         #expect(session.currentCorrectnessByPosition == [true, false, true])
         #expect(session.cursorPosition == 3)
 
-        // Replacing the incorrect suffix updates both feedback and cursor position.
+        // Replacing the wrong text at the end updates both the highlights and the cursor.
         session.updateCommittedText("清晨")
 
         #expect(session.currentCorrectnessByPosition == [true, true])

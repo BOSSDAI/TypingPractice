@@ -58,9 +58,9 @@ struct WikisourcePassageProviderTests {
         }
     }
 
-    /// - Parameter body: Text with extra tags that make the practice boundaries ambiguous.
+    /// - Parameter body: Text with extra tags that make the start or end unclear.
     @Test(
-        "Ambiguous body boundaries are retrieval failures",
+        "Loading fails if the page has extra start or end tags",
         arguments: ["一。</onlyinclude><onlyinclude>二。", "一。</onlyinclude>二。"])
     func rejectAmbiguousBody(_ body: String) async throws {
         let provider = try makeProvider(body: body)
@@ -96,7 +96,7 @@ struct WikisourcePassageProviderTests {
         #expect(passage?.isExcerpt == false)
     }
 
-    /// - Parameter body: Unresolved markup that must never reach the practice window.
+    /// - Parameter body: Wiki markup that should never appear in the practice text.
     @Test("Unsupported markup is skipped", arguments: ["文<ref>注", "{{导航}}", "[[File:图.jpg]]"])
     func rejectUnresolvedMarkup(_ body: String) async throws {
         let provider = try makeProvider(body: body)
@@ -220,9 +220,9 @@ struct WikisourcePassageProviderTests {
 
     /// Builds a small catalog with a separate revision for each work.
     ///
-    /// - Parameter entries: Practice categories paired with their original bodies.
-    /// - Returns: An offline provider that exercises real work selection and verification.
-    /// - Throws: A test failure if a revision link cannot be built.
+    /// - Parameter entries: Each category paired with its original text.
+    /// - Returns: A provider that checks and selects works without using the network.
+    /// - Throws: A test failure if the revision link cannot be created.
     private func makeLibrary(
         _ entries: [(PassageCategory, String)]
     ) throws -> WikisourcePassageProvider {
@@ -243,14 +243,14 @@ struct WikisourcePassageProviderTests {
         return WikisourcePassageProvider(wikisourceClient: client, reviewedWorks: works)
     }
 
-    /// Builds a revision using the reviewed layout so tests can vary one field at a time.
+    /// Creates a page in the expected format so each test can change one field.
     ///
     /// - Parameter revisionID: The revision ID returned by the mock client.
-    /// - Parameter title: The page title used to verify the work's identity.
+    /// - Parameter title: The page title used to check that the work matches.
     /// - Parameter contentModel: The format MediaWiki reports for the page source.
     /// - Parameter body: The text placed between the `onlyinclude` tags.
     /// - Parameter copyrightTemplate: The footer checked against the reviewed copyright notice.
-    /// - Returns: A provider whose mock client supplies the specified page revision.
+    /// - Returns: A provider whose test client returns this page revision.
     private func makeProvider(
         revisionID: Int = 14221006, title: String = "陋室銘", contentModel: String = "wikitext",
         body: String = "山不在高，有仙則名。\n\n水不在深，有龍則靈。", copyrightTemplate: String = "{{唐朝作品}}"
@@ -278,7 +278,7 @@ private final class MockWikisourceClient: WikisourceClient {
     private let revisions: [Int: WikisourcePageRevision]
     private let defaultResult: Result<WikisourcePageRevision, URLError>
 
-    /// Configures the response shared by all requests to this mock.
+    /// Sets the reply for every request sent to this test client.
     ///
     /// - Parameter result: The page revision to return or the URL error to throw.
     init(result: Result<WikisourcePageRevision, URLError>) {
@@ -286,7 +286,7 @@ private final class MockWikisourceClient: WikisourceClient {
         defaultResult = result
     }
 
-    /// - Parameter revisions: The page revisions available to the simulated catalog.
+    /// - Parameter revisions: The page revisions available to the test client.
     init(revisions: [Int: WikisourcePageRevision]) {
         self.revisions = revisions
         defaultResult = .failure(URLError(.resourceUnavailable))

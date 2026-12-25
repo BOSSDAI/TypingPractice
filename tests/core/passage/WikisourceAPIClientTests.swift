@@ -27,7 +27,7 @@ struct WikisourceAPIClientTests {
         }
     }
 
-    /// - Parameter revisionID: Selects either malformed JSON or a response missing revision fields.
+    /// - Parameter revisionID: Chooses a response with invalid JSON or missing fields.
     @Test("Invalid JSON and incomplete revisions fail decoding", arguments: [1, 2])
     func rejectMalformedResponse(_ revisionID: Int) async {
         let client = makeClient()
@@ -36,7 +36,7 @@ struct WikisourceAPIClientTests {
         }
     }
 
-    /// - Returns: An API client whose requests are handled entirely by the test protocol.
+    /// - Returns: An API client that sends all requests to the test protocol.
     private func makeClient() -> WikisourceAPIClient {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [WikisourceURLProtocol.self]
@@ -44,17 +44,17 @@ struct WikisourceAPIClientTests {
     }
 }
 
-/// Select a response by revision ID so concurrent requests never share mutable test state.
+/// Choose the reply by revision ID so tests can run together without sharing state.
 private final class WikisourceURLProtocol: URLProtocol {
-    /// Intercepts all requests in the test session to prevent network access.
+    /// Handles every request in the test session so none reach the network.
     ///
-    /// - Parameter request: The outgoing request offered by the session.
+    /// - Parameter request: The request sent by the session.
     /// - Returns: Always `true`, including for requests with unexpected URLs.
     override class func canInit(with request: URLRequest) -> Bool {
         true
     }
 
-    /// Preserves the URL and headers for request validation.
+    /// Keeps the URL and headers so the test can check them.
     ///
     /// - Parameter request: The original request built by the API client.
     /// - Returns: The request unchanged.
@@ -62,7 +62,7 @@ private final class WikisourceURLProtocol: URLProtocol {
         request
     }
 
-    /// Validates the request URL and client identity before returning the test response.
+    /// Checks the URL and client name before returning the test response.
     override func startLoading() {
         guard let url = request.url, let revisionID = Int(url.lastPathComponent),
             let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
@@ -100,6 +100,6 @@ private final class WikisourceURLProtocol: URLProtocol {
         client?.urlProtocolDidFinishLoading(self)
     }
 
-    /// The response is delivered synchronously, leaving no pending work to cancel.
+    /// The reply is sent right away, so there is nothing left to cancel.
     override func stopLoading() {}
 }

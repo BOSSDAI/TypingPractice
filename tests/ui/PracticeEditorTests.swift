@@ -106,7 +106,7 @@ struct PracticeEditorTests {
 
         #expect(session.isPaused)
 
-        // Mirror the SwiftUI update before sending Shift-Return a second time.
+        // Make the editor read-only as SwiftUI would while the session is paused.
         editor.isEditable = false
         editor.keyDown(with: event)
 

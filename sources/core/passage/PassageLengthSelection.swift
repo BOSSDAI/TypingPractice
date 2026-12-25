@@ -2,7 +2,8 @@
 struct PassageLengthSelection: Equatable {
     static let step = 50
     static let defaultUpperBound = 500
-    static let upperBounds = Array(stride(from: step, through: 3_000, by: step))
+    static let maximumUpperBound = 3_000
+    static let upperBounds = Array(stride(from: step, through: maximumUpperBound, by: step))
 
     let range: ClosedRange<Int>
 

@@ -1,5 +1,5 @@
 /// Categories available for random practice, independent of the source website.
-nonisolated enum PassageCategory: CaseIterable {
+nonisolated enum PassageCategory: String, CaseIterable {
     case classicalPoetry
     case classicalProse
     case chineseFiction

@@ -3,6 +3,14 @@ import Foundation
 nonisolated enum WikiSite: String {
     case wikisource = "zh.wikisource.org"
     case wikipedia = "zh.wikipedia.org"
+
+    // Both sites must declare CC BY-SA 4.0. Display the Simplified Chinese deed.
+    private static let licenseBaseURL = "https://creativecommons.org/licenses/by-sa/4.0/"
+    private static let chineseDeed = licenseBaseURL + "deed.zh-hans"
+    static let ccBySA4LicenseURL = URL(string: chineseDeed)
+    static let acceptedLicenseURLs: Set<String> = [
+        licenseBaseURL, licenseBaseURL + "deed.zh", chineseDeed,
+    ]
 }
 
 nonisolated enum WikiQuery: Hashable {
@@ -11,171 +19,70 @@ nonisolated enum WikiQuery: Hashable {
     case titles([String])
 }
 
+/// One revision with the source and attribution needed to build a passage.
 nonisolated struct WikiRevision: Equatable {
     let site: WikiSite
     let title: String
     let id: Int
     let source: String
 
+    /// A permanent link to this revision, even after the page changes.
     var permalink: URL {
         URL(string: "https://\(site.rawValue)/w/index.php?oldid=\(id)")!
     }
 }
 
+/// The result of one request, independent of the API's JSON structure.
 nonisolated struct WikiBatch {
     var pages: [WikiRevision] = []
     var subcategories: [String] = []
     var continuationParameters: [String: String]?
 }
 
-protocol MediaWikiClient {
-    func fetchBatch(
-        _ query: WikiQuery, on site: WikiSite, after cursor: [String: String]
-    ) async throws -> WikiBatch
+/// A category can start partway through its sort order and wrap around once.
+/// Search offsets and other continuation values come directly from MediaWiki.
+nonisolated struct WikiCursor: Hashable {
+    private(set) var continuationParameters: [String: String] = [:]
+    private(set) var startSortKeyPrefix: String?
+    private(set) var endSortKeyPrefix: String?
+
+    /// Creates a position for the first page of a query.
+    ///
+    /// - Parameter startSortKeyPrefix: A category sort key to start at, or `nil` to start
+    ///   at the beginning. Only a search with a starting key wraps around.
+    init(startSortKeyPrefix: String? = nil) {
+        self.startSortKeyPrefix = startSortKeyPrefix
+    }
+
+    /// Advances within the current range, then checks the portion before a random start.
+    ///
+    /// - Parameter batch: The response for this position.
+    /// - Returns: The next position, or `nil` when the entire range has been searched.
+    func next(after batch: WikiBatch) -> WikiCursor? {
+        if let continuation = batch.continuationParameters {
+            var next = self
+            next.continuationParameters = continuation
+            return next
+        }
+        guard let startSortKeyPrefix else {
+            return nil
+        }
+        var wrapped = WikiCursor()
+        wrapped.endSortKeyPrefix = startSortKeyPrefix
+        return wrapped
+    }
 }
 
-/// Ask the generator for the latest revisions so the body and attribution share one version.
-struct MediaWikiAPIClient: MediaWikiClient {
-    var session: URLSession = .shared
-
-    nonisolated func fetchBatch(
-        _ query: WikiQuery, on site: WikiSite, after cursor: [String: String]
-    ) async throws -> WikiBatch {
-        var parameters = [
-            "action": "query", "format": "json", "formatversion": "2",
-            "prop": "revisions", "rvprop": "ids|content|contentmodel", "rvslots": "main",
-            "meta": "siteinfo", "siprop": "rightsinfo",
-        ]
-        switch query {
-        case .category(let categoryName):
-            parameters["generator"] = "categorymembers"
-            parameters["gcmtitle"] = "Category:" + categoryName
-            parameters["gcmtype"] = "page|subcat"
-            parameters["gcmlimit"] = "12"
-        case .search(let searchTerms):
-            parameters["generator"] = "search"
-            parameters["gsrsearch"] = searchTerms
-            parameters["gsrlimit"] = "12"
-        case .titles(let titles):
-            parameters["titles"] = titles.joined(separator: "|")
-        }
-        parameters.merge(cursor) { originalValue, _ in originalValue }
-        // The generator marker stays opaque. Ask for siteinfo again even when
-        // the server lists it as complete, so each batch carries its own license.
-        if let continuationToken = parameters["continue"], continuationToken.hasSuffix("||siteinfo")
-        {
-            parameters["continue"] = String(continuationToken.dropLast("siteinfo".count))
-        }
-        var urlComponents = URLComponents(string: "https://\(site.rawValue)/w/api.php")!
-        urlComponents.queryItems = parameters.map { URLQueryItem(name: $0.key, value: $0.value) }
-        urlComponents.percentEncodedQuery = urlComponents.percentEncodedQuery?.replacingOccurrences(
-            of: "+", with: "%2B")
-        guard let url = urlComponents.url else { throw URLError(.badURL) }
-        var request = URLRequest(
-            url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
-        let appVersion =
-            Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-        request.setValue(
-            "TypingPractice/\(appVersion ?? "1.0") (https://github.com/BOSSDAI/TypingPractice)",
-            forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await session.data(for: request)
-        guard (response as? HTTPURLResponse)?.statusCode == 200, response.url?.host == site.rawValue
-        else { throw URLError(.badServerResponse) }
-        return try JSONDecoder().decode(Response.self, from: data).makeBatch(on: site)
-    }
-
-    private nonisolated struct Response: Decodable {
-        let query: Query
-        let continuationParameters: [String: ContinuationToken]?
-
-        enum CodingKeys: String, CodingKey {
-            case query
-            case continuationParameters = "continue"
-        }
-
-        struct Query: Decodable {
-            let rightsInfo: Rights
-            let pages: [Page]?
-
-            enum CodingKeys: String, CodingKey {
-                case rightsInfo = "rightsinfo"
-                case pages
-            }
-        }
-
-        struct Rights: Decodable { let url: String }
-
-        struct Page: Decodable {
-            let namespaceID: Int
-            let title: String
-            let revisions: [Revision]?
-
-            enum CodingKeys: String, CodingKey {
-                case namespaceID = "ns"
-                case title, revisions
-            }
-        }
-
-        struct Revision: Decodable {
-            let revisionID: Int
-            let slots: [String: Slot]?
-
-            enum CodingKeys: String, CodingKey {
-                case revisionID = "revid"
-                case slots
-            }
-        }
-
-        struct Slot: Decodable {
-            let contentModel: String?
-            let content: String?
-
-            enum CodingKeys: String, CodingKey {
-                case contentModel = "contentmodel"
-                case content
-            }
-        }
-
-        // Search offsets are numbers. Category markers are opaque strings.
-        struct ContinuationToken: Decodable {
-            let value: String
-            init(from decoder: Decoder) throws {
-                let container = try decoder.singleValueContainer()
-                if let numericToken = try? container.decode(Int.self) {
-                    value = String(numericToken)
-                } else {
-                    value = try container.decode(String.self)
-                }
-            }
-        }
-
-        func makeBatch(on site: WikiSite) -> WikiBatch {
-            let licenseBaseURL = "https://creativecommons.org/licenses/by-sa/4.0/"
-            let acceptedLicenseURLs = [
-                licenseBaseURL, licenseBaseURL + "deed.zh", licenseBaseURL + "deed.zh-hans",
-            ]
-            guard acceptedLicenseURLs.contains(query.rightsInfo.url)
-            else { return WikiBatch() }
-
-            var batch = WikiBatch(
-                continuationParameters: continuationParameters?.mapValues(\.value))
-            for page in query.pages ?? [] {
-                if page.namespaceID == 14,
-                    let subcategoryName = page.title.split(separator: ":", maxSplits: 1).last
-                {
-                    batch.subcategories.append(String(subcategoryName))
-                }
-                guard page.namespaceID == 0, !page.title.contains("消歧義"),
-                    !page.title.contains("消歧义"),
-                    let revision = page.revisions?.first, revision.revisionID > 0,
-                    let mainSlot = revision.slots?["main"], mainSlot.contentModel == "wikitext",
-                    let source = mainSlot.content, source.utf8.count <= 300_000
-                else { continue }
-                batch.pages.append(
-                    WikiRevision(
-                        site: site, title: page.title, id: revision.revisionID, source: source))
-            }
-            return batch
-        }
-    }
+protocol MediaWikiClient {
+    /// Fetches one batch of revisions from a MediaWiki site.
+    ///
+    /// - Parameter query: A category, search expression, or list of page titles.
+    /// - Parameter site: The site that owns the requested pages.
+    /// - Parameter cursor: Starting or continuation parameters for this query.
+    ///   Use `WikiCursor()` to start at the default position.
+    /// - Returns: Eligible revisions, subcategory names, and any parameters for the next batch.
+    /// - Throws: An error if the request fails or the response cannot be decoded.
+    func fetchBatch(
+        _ query: WikiQuery, on site: WikiSite, after cursor: WikiCursor
+    ) async throws -> WikiBatch
 }

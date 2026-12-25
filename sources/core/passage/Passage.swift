@@ -1,7 +1,7 @@
 import Foundation
 
 /// The text selected for one typing exercise, either a complete work or an excerpt.
-struct Passage: Equatable {
+nonisolated struct Passage: Equatable {
     let text: String
 
     /// The category for this exercise. The same novel can provide both dialogue and quotes.
@@ -115,7 +115,7 @@ struct Passage: Equatable {
 
 /// Describes the original work and the edition used for practice.
 /// All excerpts from this edition share the same source and author credits.
-struct PassageMetadata: Equatable {
+nonisolated struct PassageMetadata: Equatable {
     let title: String?
     let author: String?
     let translator: String?
@@ -130,7 +130,7 @@ struct PassageMetadata: Equatable {
     var editionURL: URL?
 }
 
-extension String {
+nonisolated extension String {
     /// Converts the text to Simplified Chinese on this device. Returns the original if that fails.
     var simplifiedChinese: String {
         applyingTransform(StringTransform("Traditional-Simplified"), reverse: false) ?? self

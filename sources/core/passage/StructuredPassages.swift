@@ -1,6 +1,6 @@
 import Foundation
 
-extension WikisourceEdition {
+nonisolated extension WikisourceEdition {
     /// Selects a complete exchange at random from a linked dialogue chapter.
     ///
     /// Horizontal rules separate exchanges. Each turn stays on its own line.
@@ -41,7 +41,8 @@ extension WikisourceEdition {
                     $0.last.map("。？！".contains) == true
                 }),
                 let dialogueText = speakerTurns.joined(separator: "\n").cleanedText,
-                let matchingPassage = Passage(text: dialogueText, category: .dailyConversation, metadata: chapterMetadata, isExcerpt: true)?
+                let matchingPassage = Passage(
+                    text: dialogueText, category: .dailyConversation, metadata: chapterMetadata, isExcerpt: true)?
                     .selectPassage(for: length, excluding: excluding)
             else {
                 continue
@@ -52,7 +53,7 @@ extension WikisourceEdition {
     }
 }
 
-extension WikiRevision {
+nonisolated extension WikiRevision {
     /// Extracts a complete introductory paragraph from this Wikipedia revision.
     ///
     /// The paragraph must introduce the article's subject in bold before the first
@@ -96,9 +97,10 @@ extension WikiRevision {
             let articleMetadata = PassageMetadata(
                 title: title, author: nil, translator: nil, publicationDate: nil,
                 url: permalink, license: "CC BY-SA 4.0",
-                licenseURL: PassageMetadata.ccBySA4LicenseURL,
+                licenseURL: WikiSite.ccBySA4LicenseURL,
                 attribution: String(localized: "中文维基百科贡献者"))
-            return Passage(text: paragraphText, category: .encyclopedia, metadata: articleMetadata, isExcerpt: true)?
+            return Passage(
+                text: paragraphText, category: .encyclopedia, metadata: articleMetadata, isExcerpt: true)?
                 .selectPassage(for: length, excluding: excluding)
         }
         return nil

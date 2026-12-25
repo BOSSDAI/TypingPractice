@@ -23,6 +23,50 @@ struct MediaWikiClientTests {
         let batch = try await fetchCategoryBatch("unknown")
 
         #expect(batch.pages.isEmpty)
+        #expect(batch.subcategories.isEmpty)
+        #expect(batch.continuationParameters == nil)
+    }
+
+    @Test("Source size limits count UTF-8 bytes, including the exact 300,000-byte boundary")
+    func filterOversizedRevisions() throws {
+        let sourceAtLimit = String(repeating: "山", count: 100_000)
+        let json = """
+            {"query":{"rightsinfo":{"url":"https://creativecommons.org/licenses/by-sa/4.0/"},
+            "pages":[
+              {"ns":0,"title":"甲","revisions":[{"revid":1,"slots":{"main":{
+                "contentmodel":"wikitext","content":"\(sourceAtLimit)"}}}]},
+              {"ns":0,"title":"乙","revisions":[{"revid":2,"slots":{"main":{
+                "contentmodel":"wikitext","content":"\(sourceAtLimit)!"}}}]}
+            ]}}
+            """
+        let response = try JSONDecoder().decode(MediaWikiResponse.self, from: Data(json.utf8))
+
+        let batch = response.makeBatch(on: .wikipedia)
+
+        #expect(batch.pages.map(\.title) == ["甲"])
+        #expect(batch.pages.first?.permalink.host == "zh.wikipedia.org")
+    }
+
+    @Test("The start key applies once and the end key survives pagination after wrapping")
+    func encodeCategoryBounds() throws {
+        let query = WikiQuery.category("記")
+        let start = WikiCursor(startSortKeyPrefix: "山")
+        let nextPage = WikiBatch(continuationParameters: ["gcmcontinue": "opaque"])
+        let resumed = try #require(start.next(after: nextPage))
+        let wrapped = try #require(resumed.next(after: WikiBatch()))
+        let last = try #require(wrapped.next(after: nextPage))
+
+        let lowerBound = URLQueryItem(name: "gcmstartsortkeyprefix", value: "山")
+        let upperBound = URLQueryItem(name: "gcmendsortkeyprefix", value: "山")
+        let token = URLQueryItem(name: "gcmcontinue", value: "opaque")
+        #expect(query.queryItems(after: start).contains(lowerBound))
+        #expect(!query.queryItems(after: resumed).contains(lowerBound))
+        #expect(query.queryItems(after: resumed).contains(token))
+        #expect(query.queryItems(after: wrapped).contains(upperBound))
+        #expect(!query.queryItems(after: wrapped).contains(token))
+        #expect(query.queryItems(after: last).contains(upperBound))
+        #expect(query.queryItems(after: last).contains(token))
+        #expect(last.next(after: WikiBatch()) == nil)
     }
 
     @Test(
@@ -36,16 +80,24 @@ struct MediaWikiClientTests {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [MockMediaWikiURLProtocol.self]
         let client = MediaWikiAPIClient(session: URLSession(configuration: configuration))
-        return try await client.fetchBatch(
-            .category(categoryName), on: .wikisource,
-            after: ["gcmcontinue": "a+b|甲", "continue": "gcmcontinue||siteinfo"])
+        let previous = WikiBatch(
+            continuationParameters: ["gcmcontinue": "a+b|甲", "continue": "gcmcontinue||siteinfo"])
+        let cursor = try #require(WikiCursor().next(after: previous))
+        return try await client.fetchBatch(.category(categoryName), on: .wikisource, after: cursor)
     }
 }
 
 private final class MockMediaWikiURLProtocol: URLProtocol {
-    override class func canInit(with request: URLRequest) -> Bool { true }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-    override func stopLoading() {}
+    override class func canInit(with request: URLRequest) -> Bool {
+        true
+    }
+
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest {
+        request
+    }
+
+    override func stopLoading() {
+    }
 
     override func startLoading() {
         guard let url = request.url, url.host == "zh.wikisource.org", url.path == "/w/api.php",
@@ -74,8 +126,14 @@ private final class MockMediaWikiURLProtocol: URLProtocol {
             {"ns":0,"title":"Deleted"},{"ns":0,"title":"Data","revisions":[{"revid":1,
             "slots":{"main":{"contentmodel":"json","content":"data"}}}]}]}}
             """
-        if categoryName == "invalid" { responseBody = "invalid" }
-        if categoryName == "error" { responseBody = #"{"error":{"code":"ratelimited"}}"# }
+        switch categoryName {
+        case "invalid":
+            responseBody = "invalid"
+        case "error":
+            responseBody = #"{"error":{"code":"ratelimited"}}"#
+        default:
+            break
+        }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(responseBody.utf8))
         client?.urlProtocolDidFinishLoading(self)

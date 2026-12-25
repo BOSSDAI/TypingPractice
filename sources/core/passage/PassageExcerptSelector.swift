@@ -1,5 +1,5 @@
 /// Counts Swift characters in each excerpt the same way the practice session does.
-struct PassageExcerptSelector {
+nonisolated struct PassageExcerptSelector {
     private let characters: [Character]
     private let excludedTexts: Set<String>
 

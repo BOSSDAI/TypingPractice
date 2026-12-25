@@ -1,5 +1,5 @@
 /// The character range the user selects for a random passage.
-struct PassageLengthSelection: Equatable {
+nonisolated struct PassageLengthSelection: Equatable {
     static let step = 50
     static let defaultUpperBound = 500
     static let maximumUpperBound = 3_000

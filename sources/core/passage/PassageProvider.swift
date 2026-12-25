@@ -32,6 +32,7 @@ struct WikiPassageProvider: PassageProvider {
     let client: any MediaWikiClient
     let roots: [PassageCategory: [WikiQuery]]
     let requestLimit: Int
+    let randomStart: Bool
     var categories: Set<PassageCategory> { Set(roots.keys) }
 
     private var directories: [PassageCategory: Directory] = [:]
@@ -42,14 +43,17 @@ struct WikiPassageProvider: PassageProvider {
     /// - Parameter client: Fetches page revisions and continuation parameters from MediaWiki.
     /// - Parameter roots: The starting queries for each supported category.
     /// - Parameter requestLimit: The maximum number of requests per call to `findPassage`.
+    /// - Parameter randomStart: Starts category searches at a random position before wrapping.
     init(
         client: any MediaWikiClient = MediaWikiAPIClient(),
         roots: [PassageCategory: [WikiQuery]] = WikiPassageCatalog.queriesByCategory,
-        requestLimit: Int = 8
+        requestLimit: Int = 8,
+        randomStart: Bool = true
     ) {
         self.client = client
         self.roots = roots
         self.requestLimit = requestLimit
+        self.randomStart = randomStart
     }
 
     /// Clears saved cursors, visited titles, and the search timer while keeping the catalog.
@@ -79,7 +83,7 @@ struct WikiPassageProvider: PassageProvider {
         let now = ContinuousClock.now
         if searchStartTime == nil || now - (searchStartTime ?? now) > .seconds(600) {
             searchStartTime = now
-            directories = roots.mapValues { Directory(roots: $0) }
+            directories = roots.mapValues { Directory(roots: $0, randomStart: randomStart) }
         }
 
         let selected =
@@ -106,9 +110,9 @@ struct WikiPassageProvider: PassageProvider {
                     remaining -= 1
                     let site: WikiSite = category == .encyclopedia ? .wikipedia : .wikisource
                     let batch = try await client.fetchBatch(
-                        request.query, on: site, after: request.continuationParameters)
+                        request.query, on: site, after: request.cursor)
                     try Task.checkCancellation()
-                    let matches = directory.findMatches(
+                    let matches = try await directory.findMatches(
                         request, batch: batch, category: category, length: length,
                         excluding: excludedTexts)
                     directories[category] = directory
@@ -121,9 +125,9 @@ struct WikiPassageProvider: PassageProvider {
     }
 }
 
-private struct CatalogRequest: Hashable {
+private nonisolated struct CatalogRequest: Hashable {
     let query: WikiQuery
-    var continuationParameters: [String: String] = [:]
+    var cursor = WikiCursor()
     var parentTitle: String?
     var remainingChapterTitles: [String] = []
 
@@ -144,7 +148,7 @@ private struct CatalogRequest: Hashable {
     }
 }
 
-private struct Directory {
+private nonisolated struct Directory {
     private var queue: [CatalogRequest] = []
     private var visited: Set<CatalogRequest> = []
     private var seenTitles: Set<String> = []
@@ -155,8 +159,19 @@ private struct Directory {
     /// Queues each distinct starting query once in random order.
     ///
     /// - Parameter roots: The starting queries for one practice category.
-    init(roots: [WikiQuery]) {
-        for root in roots.shuffled() { enqueue(CatalogRequest(query: root)) }
+    /// - Parameter randomStart: Whether to start each root category at a random sort key
+    ///   and wrap around to check earlier entries.
+    init(roots: [WikiQuery], randomStart: Bool) {
+        for root in roots.shuffled() {
+            if randomStart, case .category = root {
+                guard visited.insert(CatalogRequest(query: root)).inserted else { continue }
+                let startSortKeyPrefix = UnicodeScalar(Int.random(in: 0x4E00...0x9FFF))!
+                let cursor = WikiCursor(startSortKeyPrefix: String(startSortKeyPrefix))
+                enqueue(CatalogRequest(query: root, cursor: cursor))
+            } else {
+                enqueue(CatalogRequest(query: root))
+            }
+        }
     }
 
     private mutating func enqueue(_ request: CatalogRequest) {
@@ -184,9 +199,8 @@ private struct Directory {
         for name in batch.subcategories.shuffled() {
             enqueue(CatalogRequest(query: .category(name)))
         }
-        if let nextPageParameters = batch.continuationParameters {
-            enqueue(
-                CatalogRequest(query: request.query, continuationParameters: nextPageParameters))
+        if let nextCursor = request.cursor.next(after: batch) {
+            enqueue(CatalogRequest(query: request.query, cursor: nextCursor))
         }
         return batch.pages.filter { seenTitles.insert($0.title).inserted }
     }
@@ -200,13 +214,15 @@ private struct Directory {
     /// - Parameter excluding: Practice and preview texts to skip.
     /// - Returns: At most one passage per work, keyed by the parent title for chapters.
     ///   An empty result can still leave requests queued.
+    /// - Throws: `CancellationError` if cancellation is detected while checking pages.
+    @concurrent
     mutating func findMatches(
         _ request: CatalogRequest, batch: WikiBatch, category: PassageCategory,
         length: PassageLengthSelection, excluding: Set<String>
-    ) -> [String: Passage] {
+    ) async throws -> [String: Passage] {
         let pages = advance(request, with: batch)
         if let parentTitle = request.parentTitle {
-            return findChapterMatch(
+            return try findChapterMatch(
                 for: parentTitle, request: request, pages: pages, category: category,
                 length: length, excluding: excluding)
         }
@@ -214,6 +230,7 @@ private struct Directory {
         var matches: [String: Passage] = [:]
         var chapterRequests: [CatalogRequest] = []
         for page in pages.shuffled() {
+            try Task.checkCancellation()
             if category == .encyclopedia {
                 matches[page.title] = page.encyclopediaEntry(length: length, excluding: excluding)
                 continue
@@ -247,7 +264,8 @@ private struct Directory {
     private mutating func findChapterMatch(
         for parentTitle: String, request: CatalogRequest, pages: [WikiRevision],
         category: PassageCategory, length: PassageLengthSelection, excluding: Set<String>
-    ) -> [String: Passage] {
+    ) throws -> [String: Passage] {
+        try Task.checkCancellation()
         guard let parent = pages.first(where: { $0.title == parentTitle }),
             let edition = WikisourceEdition(parent), edition.isCandidate(for: category)
         else { return [:] }
@@ -259,6 +277,7 @@ private struct Directory {
         }
 
         for chapter in pages.shuffled() where chapter.title != parentTitle {
+            try Task.checkCancellation()
             let match =
                 category == .dailyConversation
                 ? edition.conversation(in: chapter, length: length, excluding: excluding)

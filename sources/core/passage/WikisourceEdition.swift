@@ -1,7 +1,7 @@
 import Foundation
 
 /// Read the credits and the rights notice from the same revision as the body.
-struct WikisourceEdition {
+nonisolated struct WikisourceEdition {
     let page: WikiRevision
     let author: String
     let translator: String?
@@ -28,12 +28,16 @@ struct WikisourceEdition {
         }
 
         let fields = String(source[headerRange])
-        guard let author = fields.credit("author"),
+            .replaceMarkup(WikisourceMarkupPattern.headerPrefix, with: "|")
+            .replaceMarkup(WikisourceMarkupPattern.nestedTemplate, with: "<template>")
+            .replaceMarkup(WikisourceMarkupPattern.wikiLink, with: "<link>")
+        guard let author = fields.extractCredits(for: "author"),
+            !fields.containsMarkup(WikisourceMarkupPattern.unsupportedTranslatorField),
             !fields.containsMarkup(WikisourceMarkupPattern.extraCredit)
         else {
             return nil
         }
-        let translator = fields.credit("translator")
+        let translator = fields.extractCredits(for: "translator")
         let hasTranslator = fields.containsMarkup(WikisourceMarkupPattern.translatorField)
         guard hasTranslator == (translator != nil) else {
             return nil
@@ -72,7 +76,7 @@ struct WikisourceEdition {
             WikisourceMarkupPattern.templateBrace, with: ""
         )
         .replaceMarkup(WikisourceMarkupPattern.originalLabel, with: "原作 ")
-        .replaceMarkup(WikisourceMarkupPattern.translationLabel, with: "，译本 ")
+            .replaceMarkup(WikisourceMarkupPattern.translationLabel, with: "，译本 ")
         copyrightNotice = evidence.replacingOccurrences(of: "|", with: " · ")
         body = includedText ?? bodyMarkup
         marked = includedText != nil
@@ -233,10 +237,7 @@ struct WikisourceEdition {
     }
 }
 
-extension PassageMetadata {
-    static let ccBySA4LicenseURL = URL(
-        string: "https://creativecommons.org/licenses/by-sa/4.0/deed.zh-hans")
-
+nonisolated extension PassageMetadata {
     /// Builds the source credits shared by Wikisource passages and offline previews.
     ///
     /// - Parameter title: The title of the work or chapter.
@@ -256,7 +257,7 @@ extension PassageMetadata {
                 DateComponents(year: $0)
             }, url: url,
             license: String(localized: "公有领域（\(copyrightNotice)） · 整理 CC BY-SA 4.0"),
-            licenseURL: ccBySA4LicenseURL,
+            licenseURL: WikiSite.ccBySA4LicenseURL,
             attribution: String(localized: "中文维基文库贡献者"))
     }
 }
@@ -288,14 +289,31 @@ nonisolated extension String {
     ///
     /// - Parameter key: The base field name, such as `author` or `translator`.
     /// - Returns: Names joined by `、`, or `nil` if the credit cannot be read.
-    func credit(_ key: String) -> String? {
-        guard let name = extractHeaderField(key) else {
+    func extractCredits(for key: String) -> String? {
+        let names = [key, key + "2"]
+        var credits: [String] = []
+        for fieldName in names {
+            let marker = WikisourceMarkupPattern.headerFieldPrefix + fieldName + WikisourceMarkupPattern.fieldAssignment
+            guard let first = range(of: marker, options: .regularExpression) else {
+                continue
+            }
+            guard self[first.upperBound...].range(of: marker, options: .regularExpression) == nil
+            else {
+                return nil
+            }
+            if containsMarkup(marker + WikisourceMarkupPattern.nonemptyFieldValue) {
+                guard let name = extractHeaderField(fieldName),
+                    !["不詳", "不详", "未知", "？", "?"].contains(name)
+                else {
+                    return nil
+                }
+                credits.append(name)
+            }
+        }
+        guard !credits.isEmpty, extractHeaderField(key) != nil else {
             return nil
         }
-        if let second = extractHeaderField(key + "2") {
-            return name + "、" + second
-        }
-        return name
+        return credits.joined(separator: "、")
     }
 
     /// Reads a plain-text header field by name, ignoring case.
@@ -370,6 +388,10 @@ nonisolated enum WikisourceMarkupPattern {
     static let pipedArticleLink = #"\[\[[^|\[\]:]+\|([^|\[\]]+)\]\]"#
     static let plainArticleLink = #"\[\[([^|\[\]:]+)\]\]"#
 
+    // Header field assignment and the start of a nonempty value.
+    static let fieldAssignment = #"\s*="#
+    static let nonemptyFieldValue = #"\s*[^|}\s]"#
+
     // HTML comments can span multiple lines.
     static let htmlComment = "(?s)<!--.*?-->"
 
@@ -378,6 +400,13 @@ nonisolated enum WikisourceMarkupPattern {
         #"(?is)^(?:\{\{(?:textquality|edition)[^{}]*\}\}\s*)*\{\{header\s*\|(?:[^{}]|\{\{[^{}]*\}\})*\}\}"#
     static let excludedPageTemplate =
         #"(?i)\{\{\s*(?:not-pd|copyvio|delete|侵權|侵权|版權|版权|disambig)"#
+
+    // Mask nested templates and links so notes cannot supply edition credits.
+    static let headerPrefix = #"(?is)^.*?\{\{header\s*\|"#
+    static let nestedTemplate = #"\{\{[^{}]*\}\}"#
+    static let wikiLink = #"\[\[[^\[\]]*\]\]"#
+    static let unsupportedTranslatorField =
+        #"(?i)\|\s*(?:译者|譯者|translated|translator1)\s*=\s*[^|}\s]"#
 
     // Only the first two authors and translators are supported.
     static let extraCredit = #"(?i)\|\s*(?:author|translator)[3-9]\s*=\s*[^|}\s]"#

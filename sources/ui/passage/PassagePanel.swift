@@ -11,13 +11,7 @@ struct PassagePanel: View {
             HStack(alignment: .firstTextBaseline) {
                 Label("原文", systemImage: "book")
                     .foregroundStyle(.secondary)
-                if let metadata = session.passage.metadata {
-                    Link(destination: metadata.url) {
-                        Label(
-                            metadata.title?.simplifiedChinese ?? String(localized: "出处"),
-                            systemImage: "link")
-                    }
-                }
+                PassageSourceButton(passage: session.passage)
                 Spacer()
                 #if os(macOS)
                 Text("⌘V 从剪贴板载文")

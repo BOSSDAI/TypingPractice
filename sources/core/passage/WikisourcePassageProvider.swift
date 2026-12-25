@@ -25,12 +25,16 @@ struct WikisourcePassageProvider: PassageProvider {
     /// - Parameter length: The selected character range, or `nil` for a whole work.
     /// - Returns: The first matching passage, or `nil` if none fits.
     /// - Throws: An error if the request is canceled or the page cannot be loaded or read.
-    func fetchPassage(in category: PassageCategory, length: PassageLengthSelection? = nil) async throws
+    func fetchPassage(in category: PassageCategory, length: PassageLengthSelection? = nil)
+        async throws
         -> Passage?
     {
         let works = reviewedWorks.filter { $0.category == category }
         for work in works.shuffled() {
             try Task.checkCancellation()
+            if let length, !work.canMatch(length) {
+                continue
+            }
             guard let passage = try await fetchReviewedWork(work) else {
                 continue
             }

@@ -232,12 +232,13 @@ struct WikisourcePassageProviderTests {
             let (category, body) = entry
             let work = WikisourceWork(
                 revisionID: id, title: "作品\(id)", author: "作者", category: category,
-                copyrightTemplate: "{{公有领域}}", publicDomainBasis: "Public domain", attribution: "作者")
+                body: .onlyInclude(footer: "{{公有领域}}"),
+                publicDomainBasis: "Public domain", attribution: "作者")
             works.append(work)
             let url = try #require(URL(string: "https://example.org/work/\(id)"))
             revisions[id] = WikisourcePageRevision(
                 id: id, title: work.title, contentModel: "wikitext",
-                source: "<onlyinclude>\(body)</onlyinclude>\(work.copyrightTemplate)", permalink: url)
+                source: "<onlyinclude>\(body)</onlyinclude>{{公有领域}}", permalink: url)
         }
         let client = MockWikisourceClient(revisions: revisions)
         return WikisourcePassageProvider(wikisourceClient: client, reviewedWorks: works)

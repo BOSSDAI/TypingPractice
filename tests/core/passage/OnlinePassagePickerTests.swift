@@ -137,7 +137,8 @@ final class OnlinePassagePickerTests {
         let reviewedWorks = categories.enumerated().map { id, category in
             WikisourceWork(
                 revisionID: id, title: "作品\(id)", author: "作者", category: category,
-                copyrightTemplate: "{{公有领域}}", publicDomainBasis: "公有领域", attribution: "作者")
+                body: .onlyInclude(footer: "{{公有领域}}"),
+                publicDomainBasis: "公有领域", attribution: "作者")
         }
         return OnlinePassagePicker(
             currentPassageText: currentPassageText, userDefaults: userDefaults,

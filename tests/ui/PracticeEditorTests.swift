@@ -87,10 +87,38 @@ struct PracticeEditorTests {
         #expect(session.makeStatisticsSnapshot().effectiveKeystrokeCount == 1)
     }
 
-    @Test("Shift-Space toggles pause without inserting text or counting keystrokes")
-    func togglePauseWithShiftSpace() throws {
+    /// - Parameter keyCode: The main Return key or the numeric keypad's Enter key.
+    @Test("Shift-Return toggles pause without inserting text or counting keystrokes",
+        arguments: [UInt16(36), UInt16(76)])
+    func togglePauseWithShiftReturn(_ keyCode: UInt16) throws {
         let editor = PracticeEditor()
         let session = PracticeSession(passageText: "你好")
+        editor.session = session
+        session.recordKeystroke()
+        let key = keyCode == 36 ? "\r" : "\u{3}"
+        let event = try #require(
+            NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [.shift], timestamp: 0,
+                windowNumber: 0, context: nil, characters: key, charactersIgnoringModifiers: key,
+                isARepeat: false, keyCode: keyCode))
+
+        editor.keyDown(with: event)
+
+        #expect(session.isPaused)
+
+        // Mirror the SwiftUI update before sending Shift-Return a second time.
+        editor.isEditable = false
+        editor.keyDown(with: event)
+
+        #expect(session.isRunning)
+        #expect(editor.string.isEmpty)
+        #expect(session.makeStatisticsSnapshot().totalKeystrokeCount == 1)
+    }
+
+    @Test("Shift-Space leaves the practice session running")
+    func keepTypingWithShiftSpace() throws {
+        let editor = PracticeEditor()
+        let session = PracticeSession(passageText: "你 好")
         editor.session = session
         session.recordKeystroke()
         let event = try #require(
@@ -101,15 +129,8 @@ struct PracticeEditorTests {
 
         editor.keyDown(with: event)
 
-        #expect(session.isPaused)
-
-        // Mirror the SwiftUI update before sending Shift-Space a second time.
-        editor.isEditable = false
-        editor.keyDown(with: event)
-
         #expect(session.isRunning)
-        #expect(editor.string.isEmpty)
-        #expect(session.makeStatisticsSnapshot().totalKeystrokeCount == 1)
+        #expect(!session.isPaused)
     }
 
     private func preparePausedEditor(for key: String) throws -> (

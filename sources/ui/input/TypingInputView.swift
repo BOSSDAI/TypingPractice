@@ -126,8 +126,9 @@ final class PracticeEditor: NSTextView {
     // MARK: - Keyboard Handling
 
     override func keyDown(with event: NSEvent) {
-        // Leave Shift-Space to the IME while the user is composing text.
-        if event.keyCode == 49, event.modifierFlags.contains(.shift),
+        // Let the IME handle Return and keypad Enter while composing text.
+        if event.keyCode == 36 || event.keyCode == 76,
+            event.modifierFlags.contains(.shift),
             event.modifierFlags.isDisjoint(with: [.command, .control, .option]),
             !hasMarkedText()
         {

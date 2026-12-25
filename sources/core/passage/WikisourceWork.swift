@@ -26,17 +26,37 @@ struct WikisourceWork {
     ///
     /// - Parameter wikitext: The source of the verified page revision.
     /// - Parameter sourceURL: The permanent link to that same revision.
-    /// - Returns: A passage, or `nil` if the copyright notice differs from the reviewed
-    ///   template, the usage basis is blank, or no practice text remains.
+    /// - Returns: A passage, or `nil` for unsupported markup, an empty body, a missing
+    ///   usage basis, or a copyright notice that differs from the reviewed template.
     /// - Throws: A parsing error if the body boundaries are missing or ambiguous.
     func makePassage(from wikitext: String, sourceURL: URL) throws -> Passage? {
-        guard let body = try extractReviewedBody(from: wikitext) else {
+        guard let body = try extractReviewedBody(from: wikitext), let text = cleanBody(body) else {
             return nil
         }
         let metadata = PassageMetadata(
             title: title, author: author, translator: nil, publicationDate: nil,
             url: sourceURL, license: publicDomainBasis, licenseURL: nil, attribution: attribution)
-        return Passage(text: body, category: category, metadata: metadata)
+        return Passage(text: text, category: category, metadata: metadata)
+    }
+
+    /// Removes editorial markup only inside the verified body. Skip unfamiliar layouts
+    /// so template names, notes, and navigation never become typing exercises.
+    ///
+    /// - Parameter body: Wikitext enclosed by the reviewed body markers.
+    /// - Returns: Plain text with explicit line breaks, or `nil` for unsupported markup.
+    private func cleanBody(_ body: String) -> String? {
+        let comments = #"(?s)<!--.*?-->"#
+        let footnotes = #"(?is)<ref\b[^>]*?/\s*>|<ref\b[^>]*>.*?</ref\s*>|<references\s*/>"#
+        let text = body
+            .replacingOccurrences(of: comments, with: "", options: .regularExpression)
+            .replacingOccurrences(of: footnotes, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"(?i)<br\s*/?>"#, with: "\n", options: .regularExpression)
+
+        let unsupportedMarkup = #"(?i)</?[a-z!]|[{}]{2}|\[\[|\]\]|\[https?://|'{2,}|\{\|"#
+        guard text.range(of: unsupportedMarkup, options: .regularExpression) == nil else {
+            return nil
+        }
+        return text
     }
 
     /// Separates the practice text from editorial notes using a single `<onlyinclude>` block.

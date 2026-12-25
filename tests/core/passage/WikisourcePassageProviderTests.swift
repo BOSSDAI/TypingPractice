@@ -81,6 +81,36 @@ struct WikisourcePassageProviderTests {
         #expect(client.requestedRevisionIDs == [14221006])
     }
 
+    @Test("Editorial notes are removed before measuring the simplified text")
+    func cleanPracticeBody() async throws {
+        let body = """
+            風起。<ref name="note">編者說明
+            第二行。</ref><!-- 頁碼 --><br/>雲散了。<ref name="note" />
+            <references />
+            """
+        let provider = try makeProvider(body: body)
+        let passage = try await provider.fetchPassage(in: .classicalProse)
+
+        #expect(passage?.text == "风起。\n云散了。")
+        #expect(passage?.characterCount == 8)
+        #expect(passage?.isExcerpt == false)
+    }
+
+    /// - Parameter body: Unresolved markup that must never reach the practice window.
+    @Test("Unsupported markup is skipped", arguments: ["文<ref>注", "{{导航}}", "[[File:图.jpg]]"])
+    func rejectUnresolvedMarkup(_ body: String) async throws {
+        let provider = try makeProvider(body: body)
+        let passage = try await provider.fetchPassage(in: .classicalProse)
+        #expect(passage == nil)
+    }
+
+    @Test("A source containing only editorial notes has no practice body")
+    func rejectNotesOnly() async throws {
+        let provider = try makeProvider(body: "<!-- 頁碼 -->\n<ref>注釋</ref><br>　")
+        let passage = try await provider.fetchPassage(in: .classicalProse)
+        #expect(passage == nil)
+    }
+
     // MARK: - Test Revisions
 
     /// Builds a revision using the reviewed layout so tests can vary one field at a time.

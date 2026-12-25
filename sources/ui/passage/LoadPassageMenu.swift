@@ -28,7 +28,7 @@ struct LoadPassageMenu: View {
                     let text = PracticeConfiguration.randomPassageText(excluding: currentPassageText)
                     onStartSession(PracticeSession(passageText: text))
                 }
-                PassageOption(title: "网络文章", systemImage: "books.vertical") {
+                PassageOption(title: "网络文章", systemImage: "globe") {
                     isPassageOptionsPresented = false
                     isOnlinePassagePresented = true
                 }

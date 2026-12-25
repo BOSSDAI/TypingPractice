@@ -10,8 +10,9 @@ struct OnlinePassageSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("网络文章")
+            Label("网络文章", systemImage: "globe")
                 .font(.title2.bold())
+                .foregroundStyle(.primary, Color.accentColor)
             Group {
                 switch state {
                 case .loading:

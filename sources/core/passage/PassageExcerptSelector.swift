@@ -1,12 +1,15 @@
 /// Counts Swift characters in each excerpt the same way the practice session does.
 struct PassageExcerptSelector {
     private let characters: [Character]
+    private let excludedTexts: Set<String>
 
     /// Keeps spaces and line breaks when preparing the text for selection.
     ///
     /// - Parameter text: The cleaned text of one work in Simplified Chinese.
-    init(text: String) {
+    /// - Parameter excludedTexts: Text already in use or shown in this preview window.
+    init(text: String, excluding excludedTexts: Set<String> = []) {
         characters = Array(text)
+        self.excludedTexts = excludedTexts
     }
 
     /// Tries whole paragraphs first, then consecutive sentences, even across paragraphs.
@@ -111,18 +114,20 @@ struct PassageExcerptSelector {
             while end < units.count, units[end].upperBound - lowerBound <= lengths.upperBound {
                 end += 1
             }
-            guard end > start else {
-                continue
+            // If the user has seen this excerpt, try a shorter one with the same start.
+            for last in (start..<end).reversed() {
+                let range = lowerBound..<units[last].upperBound
+                guard range.count >= bestLength else { break }
+                if !excludedTexts.isEmpty && excludedTexts.contains(String(characters[range])) {
+                    continue
+                }
+                if range.count > bestLength {
+                    candidates.removeAll(keepingCapacity: true)
+                    bestLength = range.count
+                }
+                candidates.append(range)
+                break
             }
-            let range = lowerBound..<units[end - 1].upperBound
-            guard range.count >= bestLength else {
-                continue
-            }
-            if range.count > bestLength {
-                candidates.removeAll(keepingCapacity: true)
-                bestLength = range.count
-            }
-            candidates.append(range)
         }
         return candidates.randomElement()
     }

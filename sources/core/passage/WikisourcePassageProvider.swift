@@ -2,17 +2,21 @@
 struct WikisourcePassageProvider: PassageProvider {
     private let wikisourceClient: any WikisourceClient
     private let reviewedWorks: [WikisourceWork]
+    private let excludedTexts: Set<String>
 
     /// Creates a provider for reviewed Wikisource works.
     ///
     /// - Parameter wikisourceClient: The client that fetches page revisions from Wikisource.
     /// - Parameter reviewedWorks: Works whose versions and usage rights we checked.
+    /// - Parameter excludedTexts: The current practice text and any previews already shown.
     init(
         wikisourceClient: any WikisourceClient = WikisourceAPIClient(),
-        reviewedWorks: [WikisourceWork] = WikisourceWork.reviewedWorks
+        reviewedWorks: [WikisourceWork] = WikisourceWork.reviewedWorks,
+        excludedTexts: Set<String> = []
     ) {
         self.wikisourceClient = wikisourceClient
         self.reviewedWorks = reviewedWorks
+        self.excludedTexts = excludedTexts
     }
 
     /// Tries works in random order so a long work gets the same chance as a short one.
@@ -33,7 +37,7 @@ struct WikisourcePassageProvider: PassageProvider {
             guard let length else {
                 return passage
             }
-            if let selection = passage.selectPassage(for: length) {
+            if let selection = passage.selectPassage(for: length, excluding: excludedTexts) {
                 return selection
             }
         }

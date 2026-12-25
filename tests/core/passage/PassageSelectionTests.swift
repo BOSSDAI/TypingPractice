@@ -27,10 +27,24 @@ struct PassageSelectionTests {
         let fragment = try makePassage("水清。", category: .classicalPoetry, isExcerpt: true)
 
         #expect(short.selectPassage(for: first) == short)
+        #expect(short.selectPassage(for: first, excluding: [short.text]) == nil)
         #expect(short.selectPassage(for: second) == nil)
         #expect(long.selectPassage(for: first) == nil)
         #expect(long.selectPassage(for: second) == long)
         #expect(fragment.selectPassage(for: first) == nil)
+    }
+
+    @Test("Excluding a full work still allows a shorter span with the same opening")
+    func selectEarlierEnding() throws {
+        let length = try #require(PassageLengthSelection(upperBound: 50))
+        let first = sentence(30)
+        let last = sentence(17)
+        let source = try makePassage(first + last)
+        let excerpt = try #require(source.selectPassage(for: length, excluding: [source.text]))
+
+        #expect(excerpt.text == first)
+        #expect(excerpt.isExcerpt)
+        #expect(source.selectPassage(for: length, excluding: [source.text, first, last]) == nil)
     }
 
     @Test("A complete paragraph outranks a longer sentence from another paragraph")

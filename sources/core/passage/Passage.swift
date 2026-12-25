@@ -58,20 +58,25 @@ struct Passage: Equatable {
     /// Uses the whole work if it fits. Keeps poems whole and splits prose at natural breaks.
     ///
     /// - Parameter length: The range of character counts the user chose.
+    /// - Parameter excludedTexts: The current practice text and any previews already shown.
     /// - Returns: A passage in the selected range, or `nil` if none fits.
-    func selectPassage(for length: PassageLengthSelection) -> Passage? {
+    func selectPassage(
+        for length: PassageLengthSelection, excluding excludedTexts: Set<String> = []
+    ) -> Passage? {
         guard let category, metadata != nil else {
             return nil
         }
         let count = characterCount
+        let fits = length.range.contains(count) && !excludedTexts.contains(text)
         if category == .classicalPoetry {
-            return !isExcerpt && length.range.contains(count) ? self : nil
+            return !isExcerpt && fits ? self : nil
         }
-        if length.range.contains(count) {
+        if fits {
             return self
         }
-        guard count > length.range.upperBound,
-            let excerpt = PassageExcerptSelector(text: text).selectExcerpt(for: length)
+        guard count >= length.range.lowerBound,
+            let excerpt = PassageExcerptSelector(text: text, excluding: excludedTexts)
+                .selectExcerpt(for: length)
         else {
             return nil
         }

@@ -7,6 +7,7 @@ enum PassageSearchResult {
 }
 
 protocol PassageProvider {
+    /// The categories this provider can search.
     var categories: Set<PassageCategory> { get }
 
     /// Restarts the search so earlier pages can be checked against the new filters.
@@ -103,8 +104,9 @@ struct WikiPassageProvider: PassageProvider {
                     else { continue }
                     try Task.checkCancellation()
                     remaining -= 1
+                    let site: WikiSite = category == .encyclopedia ? .wikipedia : .wikisource
                     let batch = try await client.fetchBatch(
-                        request.query, on: .wikisource, after: request.continuationParameters)
+                        request.query, on: site, after: request.continuationParameters)
                     try Task.checkCancellation()
                     let matches = directory.findMatches(
                         request, batch: batch, category: category, length: length,
@@ -125,6 +127,12 @@ private struct CatalogRequest: Hashable {
     var parentTitle: String?
     var remainingChapterTitles: [String] = []
 
+    /// Builds a request for a work and its next batch of chapters.
+    ///
+    /// - Parameter parentTitle: The page that supplies the edition's credits and chapter links.
+    /// - Parameter chapterTitles: Linked chapter titles in the order to check them.
+    /// - Returns: A request for the parent and up to three chapters, with the remaining
+    ///   titles saved for later requests.
     static func makeChapterRequest(for parentTitle: String, chapterTitles: [String])
         -> CatalogRequest
     {
@@ -144,6 +152,9 @@ private struct Directory {
 
     var hasMore: Bool { !queue.isEmpty || !revisits.isEmpty }
 
+    /// Queues each distinct starting query once in random order.
+    ///
+    /// - Parameter roots: The starting queries for one practice category.
     init(roots: [WikiQuery]) {
         for root in roots.shuffled() { enqueue(CatalogRequest(query: root)) }
     }
@@ -152,11 +163,20 @@ private struct Directory {
         if visited.insert(request).inserted { queue.append(request) }
     }
 
+    /// Removes the next request, prioritizing new searches over revisits.
+    ///
+    /// - Returns: The next queued request, or `nil` when both queues are empty.
     mutating func dequeueRequest() -> CatalogRequest? {
         if !queue.isEmpty { return queue.removeFirst() }
         return revisits.isEmpty ? nil : revisits.removeFirst()
     }
 
+    /// Records newly discovered titles and queues subcategories and subsequent pages.
+    ///
+    /// - Parameter request: The query and search position that produced the batch.
+    /// - Parameter batch: The pages and continuation information returned by MediaWiki.
+    /// - Returns: Previously unseen pages for a directory search. For an explicit title
+    ///   request, returns the requested pages even if they were seen before.
     mutating func advance(_ request: CatalogRequest, with batch: WikiBatch) -> [WikiRevision] {
         if case .titles(let titles) = request.query {
             return batch.pages.filter { titles.contains($0.title) }
@@ -171,51 +191,83 @@ private struct Directory {
         return batch.pages.filter { seenTitles.insert($0.title).inserted }
     }
 
-    /// A chapter draw re-reads the parent page and its linked chapters in one request.
-    /// Each work has at most one slot, even if several chapters or excerpts fit.
+    /// Selects eligible passages from one batch and schedules follow-up requests.
+    ///
+    /// - Parameter request: The directory, chapter, or revisit request that produced the batch.
+    /// - Parameter batch: The revisions and pagination information returned for the request.
+    /// - Parameter category: The practice category that determines how to extract text.
+    /// - Parameter length: The allowed character count after cleanup and conversion.
+    /// - Parameter excluding: Practice and preview texts to skip.
+    /// - Returns: At most one passage per work, keyed by the parent title for chapters.
+    ///   An empty result can still leave requests queued.
     mutating func findMatches(
         _ request: CatalogRequest, batch: WikiBatch, category: PassageCategory,
         length: PassageLengthSelection, excluding: Set<String>
     ) -> [String: Passage] {
         let pages = advance(request, with: batch)
+        if let parentTitle = request.parentTitle {
+            return findChapterMatch(
+                for: parentTitle, request: request, pages: pages, category: category,
+                length: length, excluding: excluding)
+        }
+
         var matches: [String: Passage] = [:]
         var chapterRequests: [CatalogRequest] = []
         for page in pages.shuffled() {
+            if category == .encyclopedia {
+                matches[page.title] = page.encyclopediaEntry(length: length, excluding: excluding)
+                continue
+            }
             guard let edition = WikisourceEdition(page), edition.isCandidate(for: category) else {
                 continue
             }
-            if let parentTitle = request.parentTitle {
-                guard page.title == parentTitle else { continue }
-                if !request.remainingChapterTitles.isEmpty {
-                    queue.append(
-                        .makeChapterRequest(
-                            for: parentTitle, chapterTitles: request.remainingChapterTitles))
-                }
-                for chapter in pages.shuffled() where chapter.title != parentTitle {
-                    if let match = edition.makePassage(in: category, chapter: chapter)?
-                        .selectPassage(for: length, excluding: excluding)
-                    {
-                        matches[parentTitle] = match
-                        revisits.append(
-                            CatalogRequest(query: request.query, parentTitle: parentTitle))
-                        break
-                    }
-                }
-            } else if let match = edition.selectPassage(in: category, length: length, excluding: excluding)
+            if let match = edition.selectPassage(
+                in: category, length: length, excluding: excluding)
             {
                 matches[page.title] = match
-            } else if WikiPassageCatalog.chapterCategories.contains(category) {
-                let chapterTitles = edition.chapters.shuffled()
-                if !chapterTitles.isEmpty {
-                    chapterRequests.append(
-                        .makeChapterRequest(for: page.title, chapterTitles: chapterTitles))
-                }
+                continue
             }
+
+            guard WikiPassageCatalog.chapterCategories.contains(category) else { continue }
+            let chapterTitles = edition.chapters.shuffled()
+            guard !chapterTitles.isEmpty else { continue }
+            chapterRequests.append(
+                .makeChapterRequest(for: page.title, chapterTitles: chapterTitles))
         }
+
+        // Try newly discovered books before paging further or revisiting earlier matches.
         queue.insert(contentsOf: chapterRequests, at: 0)
-        if request.parentTitle == nil && !matches.isEmpty {
+        if !matches.isEmpty {
             revisits.append(CatalogRequest(query: .titles(Array(matches.keys))))
         }
         return matches
+    }
+
+    /// Recheck the parent edition before using its credits for a linked chapter.
+    private mutating func findChapterMatch(
+        for parentTitle: String, request: CatalogRequest, pages: [WikiRevision],
+        category: PassageCategory, length: PassageLengthSelection, excluding: Set<String>
+    ) -> [String: Passage] {
+        guard let parent = pages.first(where: { $0.title == parentTitle }),
+            let edition = WikisourceEdition(parent), edition.isCandidate(for: category)
+        else { return [:] }
+
+        // Keep unsearched chapters queued even when this batch yields a match.
+        if !request.remainingChapterTitles.isEmpty {
+            queue.append(
+                .makeChapterRequest(for: parentTitle, chapterTitles: request.remainingChapterTitles))
+        }
+
+        for chapter in pages.shuffled() where chapter.title != parentTitle {
+            let match =
+                category == .dailyConversation
+                ? edition.conversation(in: chapter, length: length, excluding: excluding)
+                : edition.makePassage(in: category, chapter: chapter)?
+                    .selectPassage(for: length, excluding: excluding)
+            guard let match else { continue }
+            revisits.append(CatalogRequest(query: request.query, parentTitle: parentTitle))
+            return [parentTitle: match]
+        }
+        return [:]
     }
 }

@@ -23,15 +23,21 @@ struct WikisourceEdition {
             !source.containsMarkup(WikisourceMarkupPattern.excludedPageTemplate),
             let headerRange = source.range(
                 of: WikisourceMarkupPattern.header, options: .regularExpression)
-        else { return nil }
+        else {
+            return nil
+        }
 
         let fields = String(source[headerRange])
         guard let author = fields.credit("author"),
             !fields.containsMarkup(WikisourceMarkupPattern.extraCredit)
-        else { return nil }
+        else {
+            return nil
+        }
         let translator = fields.credit("translator")
         let hasTranslator = fields.containsMarkup(WikisourceMarkupPattern.translatorField)
-        guard hasTranslator == (translator != nil) else { return nil }
+        guard hasTranslator == (translator != nil) else {
+            return nil
+        }
 
         let content = String(source[headerRange.upperBound...])
             .replaceMarkup(WikisourceMarkupPattern.categoryLink, with: "")
@@ -40,7 +46,9 @@ struct WikisourceEdition {
             hasTranslator
             ? WikisourceMarkupPattern.translationFooter : WikisourceMarkupPattern.originalFooter
         guard let footerRange = content.range(of: footerPattern, options: .regularExpression)
-        else { return nil }
+        else {
+            return nil
+        }
 
         let bodyMarkup = String(content[..<footerRange.lowerBound]).trimmedText
         guard !bodyMarkup.containsMarkup(WikisourceMarkupPattern.unexpectedBodyTemplate) else {
@@ -81,6 +89,8 @@ struct WikisourceEdition {
         let fiction = genre.hasSuffix("小说") || collection.contains("小说集")
         let prose = ["散文", "杂文", "小品文", "随笔"].contains(genre) || collection.contains("小品文")
         switch category {
+        case .dailyConversation:
+            return !translated && body.containsMarkup(WikisourceMarkupPattern.conversationTopic)
         case .quotation:
             return marked && !translated
         case .classicalProse:
@@ -103,12 +113,16 @@ struct WikisourceEdition {
     /// Accept only explicit links to numbered subpages of this edition.
     var chapters: [String] {
         let pattern = makeChapterLinkPattern()
-        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
+        guard let regex = try? NSRegularExpression(pattern: pattern) else {
+            return []
+        }
         let links = regex.matches(in: body, range: NSRange(body.startIndex..., in: body))
         return Array(
             Set(
                 links.compactMap { match -> String? in
-                    guard let range = Range(match.range(at: 1), in: body) else { return nil }
+                    guard let range = Range(match.range(at: 1), in: body) else {
+                        return nil
+                    }
                     return page.title + "/" + body[range]
                 }))
     }
@@ -122,9 +136,13 @@ struct WikisourceEdition {
     func selectPassage(
         in category: PassageCategory, length: PassageLengthSelection, excluding: Set<String>
     ) -> Passage? {
-        guard isCandidate(for: category) else { return nil }
+        guard isCandidate(for: category) else {
+            return nil
+        }
         if category == .quotation {
-            guard let text = body.cleanedText else { return nil }
+            guard let text = body.cleanedText else {
+                return nil
+            }
             return text.quotations.compactMap {
                 Passage(text: $0, category: category, metadata: metadata(), isExcerpt: true)?
                     .selectPassage(for: length, excluding: excluding)
@@ -139,22 +157,32 @@ struct WikisourceEdition {
     /// - Parameter chapter: A linked chapter revision, or `nil` to use the edition's own body.
     /// - Returns: A credited passage, or `nil` if the category, chapter, or text is unsuitable.
     func makePassage(in category: PassageCategory, chapter: WikiRevision? = nil) -> Passage? {
-        guard category != .quotation, isCandidate(for: category) else { return nil }
+        guard category != .quotation, category != .dailyConversation, isCandidate(for: category) else {
+            return nil
+        }
         let raw: String
         if let chapter {
-            guard let chapterText = novelBody(chapter) else { return nil }
+            guard let chapterText = novelBody(chapter) else {
+                return nil
+            }
             raw = chapterText
         } else if category == .classicalPoetry {
             guard let poem = body.extractText(between: "<poem>", and: "</poem>"),
                 !page.title.containsMarkup(WikisourceMarkupPattern.poemCountInTitle),
                 !poem.containsMarkup(WikisourceMarkupPattern.blankLine)
-            else { return nil }
+            else {
+                return nil
+            }
             raw = poem.replaceMarkup(WikisourceMarkupPattern.variantReading, with: "$1")
         } else {
-            guard marked || !genre.isEmpty || !collection.isEmpty else { return nil }
+            guard marked || !genre.isEmpty || !collection.isEmpty else {
+                return nil
+            }
             raw = body.replaceMarkup(WikisourceMarkupPattern.trailingReferenceList, with: "")
         }
-        guard let text = raw.cleanedText else { return nil }
+        guard let text = raw.cleanedText else {
+            return nil
+        }
         return Passage(
             text: text, category: category, metadata: metadata(for: chapter),
             isExcerpt: chapter != nil)
@@ -169,19 +197,25 @@ struct WikisourceEdition {
         var metadata = PassageMetadata.makeWikisourceMetadata(
             title: revision.title, author: author, translator: translator, year: year,
             url: revision.permalink, copyrightNotice: copyrightNotice)
-        if chapter != nil { metadata.editionURL = page.permalink }
+        if chapter != nil {
+            metadata.editionURL = page.permalink
+        }
         return metadata
     }
 
     private func novelBody(_ chapter: WikiRevision) -> String? {
-        guard chapter.site == page.site, chapters.contains(chapter.title) else { return nil }
+        guard chapter.site == page.site, chapters.contains(chapter.title) else {
+            return nil
+        }
         let opening = makeChapterOpeningPattern()
         let closing = WikisourceMarkupPattern.chapterClosing
         var text = chapter.source.trimmedText
         if text.hasSuffix("{{\(copyrightNotice)}}") {
             text = String(text.dropLast(copyrightNotice.count + 4)).trimmedText
         }
-        guard text.containsMarkup(opening), text.containsMarkup(closing) else { return nil }
+        guard text.containsMarkup(opening), text.containsMarkup(closing) else {
+            return nil
+        }
         text = text.replaceMarkup(opening, with: "").replaceMarkup(closing, with: "").trimmedText
         return text.extractText(between: "<onlyinclude>", and: "</onlyinclude>") ?? text
     }
@@ -218,7 +252,9 @@ extension PassageMetadata {
     ) -> PassageMetadata {
         PassageMetadata(
             title: title, author: author, translator: translator,
-            publicationDate: year.map { DateComponents(year: $0) }, url: url,
+            publicationDate: year.map {
+                DateComponents(year: $0)
+            }, url: url,
             license: String(localized: "公有领域（\(copyrightNotice)） · 整理 CC BY-SA 4.0"),
             licenseURL: ccBySA4LicenseURL,
             attribution: String(localized: "中文维基文库贡献者"))
@@ -227,7 +263,9 @@ extension PassageMetadata {
 
 nonisolated extension String {
     /// The text without leading or trailing whitespace and newlines.
-    var trimmedText: String { trimmingCharacters(in: .whitespacesAndNewlines) }
+    var trimmedText: String {
+        trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 
     /// Replaces every match of a wiki markup pattern.
     ///
@@ -251,8 +289,12 @@ nonisolated extension String {
     /// - Parameter key: The base field name, such as `author` or `translator`.
     /// - Returns: Names joined by `、`, or `nil` if the credit cannot be read.
     func credit(_ key: String) -> String? {
-        guard let name = extractHeaderField(key) else { return nil }
-        if let second = extractHeaderField(key + "2") { return name + "、" + second }
+        guard let name = extractHeaderField(key) else {
+            return nil
+        }
+        if let second = extractHeaderField(key + "2") {
+            return name + "、" + second
+        }
         return name
     }
 
@@ -266,7 +308,9 @@ nonisolated extension String {
         guard let fieldRange = range(of: pattern, options: .regularExpression),
             let rawValue = self[fieldRange].split(separator: "=", omittingEmptySubsequences: false)
                 .last
-        else { return nil }
+        else {
+            return nil
+        }
         let fieldValue = String(rawValue).trimmedText
         return fieldValue.isEmpty ? nil : fieldValue
     }
@@ -279,17 +323,22 @@ nonisolated extension String {
     func extractText(between openingTag: String, and closingTag: String) -> String? {
         guard hasPrefix(openingTag), hasSuffix(closingTag), ranges(of: openingTag).count == 1,
             ranges(of: closingTag).count == 1
-        else { return nil }
+        else {
+            return nil
+        }
         return String(dropFirst(openingTag.count).dropLast(closingTag.count)).trimmedText
     }
 
     /// Keep the attribution and the entire quoted utterance together.
     var quotations: [String] {
-        let pattern =
-            #"(?:^|[。！？\n])\s*((?:[\p{Han}]{1,10}|《[^《》\n]{1,15}》)(?:曰|云)[：:](?:「[^「」“”\n]+[。！？]」|“[^「」“”\n]+[。！？]”))"#
-        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
+        let pattern = WikisourceMarkupPattern.attributedQuotation
+        guard let regex = try? NSRegularExpression(pattern: pattern) else {
+            return []
+        }
         return regex.matches(in: self, range: NSRange(startIndex..., in: self)).compactMap {
-            guard let range = Range($0.range(at: 1), in: self) else { return nil }
+            guard let range = Range($0.range(at: 1), in: self) else {
+                return nil
+            }
             return String(self[range])
         }
     }
@@ -301,12 +350,26 @@ nonisolated extension String {
             .replaceMarkup(WikisourceMarkupPattern.underline, with: "$1")
             .replaceMarkup(WikisourceMarkupPattern.doubleColonIndent, with: "")
         guard !text.isEmpty, !text.containsMarkup(WikisourceMarkupPattern.unsupportedMarkup)
-        else { return nil }
+        else {
+            return nil
+        }
         return text
     }
 }
 
-private nonisolated enum WikisourceMarkupPattern {
+nonisolated enum WikisourceMarkupPattern {
+    // Dialogue lessons and attributed quotations.
+    static let conversationTopic = "問答|應對|對話|會話|通話|问答|应对|对话|会话|通话"
+    static let unsupportedConversationMarkup = #"(?i)\{\{|\}\}|<pages"#
+    static let attributedQuotation =
+        #"(?:^|[。！？\n])\s*((?:[\p{Han}]{1,10}|《[^《》\n]{1,15}》)(?:曰|云)[：:](?:「[^「」“”\n]+[。！？]」|“[^「」“”\n]+[。！？]”))"#
+
+    // Wikipedia lead paragraphs and internal links.
+    static let excludedArticleTitle = "列表|消歧|年表|一覽|一览"
+    static let excludedArticleTemplate = #"(?i)\{\{\s*(?:disambig|dab\b|消歧|copyvio|侵權|侵权)"#
+    static let pipedArticleLink = #"\[\[[^|\[\]:]+\|([^|\[\]]+)\]\]"#
+    static let plainArticleLink = #"\[\[([^|\[\]:]+)\]\]"#
+
     // HTML comments can span multiple lines.
     static let htmlComment = "(?s)<!--.*?-->"
 

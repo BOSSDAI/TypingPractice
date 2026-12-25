@@ -4,11 +4,13 @@ nonisolated enum WikiPassageCatalog {
 
     /// Categories that can supply practice text through linked chapters.
     static let chapterCategories: Set<PassageCategory> = [
-        .chineseFiction, .foreignFiction,
+        .chineseFiction, .foreignFiction, .dailyConversation,
     ]
 
     /// Keep the original wiki spelling in category names and search terms.
     static let queriesByCategory: [PassageCategory: [WikiQuery]] = [
+        .dailyConversation: [.search("incategory:官話")],
+        .encyclopedia: [.category("地形"), .category("大气科学"), .category("光學")],
         .quotation: [
             .search(#"insource:"曰" incategory:說"#), .search(#"insource:"曰" incategory:論"#),
             .search(#"insource:"曰" incategory:記"#),

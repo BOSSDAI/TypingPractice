@@ -2,6 +2,7 @@ import Foundation
 
 nonisolated enum WikiSite: String {
     case wikisource = "zh.wikisource.org"
+    case wikipedia = "zh.wikipedia.org"
 }
 
 nonisolated enum WikiQuery: Hashable {

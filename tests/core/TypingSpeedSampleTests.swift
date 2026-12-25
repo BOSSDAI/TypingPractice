@@ -40,6 +40,7 @@ struct TypingSpeedSampleTests {
     @Test("Without positive elapsed time there is no speed to plot")
     func omitUndefinedSpeed() {
         let session = PracticeSession(passageText: "清晨")
+
         #expect(TypingSpeedSample.makeSamples(from: session.typingProgress).isEmpty)
 
         // If no key was recorded, one edit can start and finish the exercise.

@@ -19,6 +19,7 @@ struct PassageTests {
     @Test("Only the normalized body counts toward practice progress")
     func countPracticeCharacters() throws {
         let metadata = try makeMetadata()
+
         let passage = try #require(
             Passage(text: "\n山间，\r\n \t\n  风起。\n", category: .foreignProse, metadata: metadata))
 
@@ -32,6 +33,7 @@ struct PassageTests {
     @Test("All categories use simplified Chinese without modifying the original edition")
     func simplifyPassageText() throws {
         let metadata = try makeMetadata(title: "風與雲")
+
         for category in PassageCategory.allCases {
             let passage = try #require(
                 Passage(text: "風起了。\n\n  雲散了。", category: category, metadata: metadata))
@@ -46,6 +48,7 @@ struct PassageTests {
     @Test("An untitled work and its excerpt share the same metadata")
     func distinguishExcerptFromFullWork() throws {
         let metadata = try makeMetadata(title: nil)
+
         let fullWork = try #require(
             Passage(text: "风起了。雨停了。", category: .chineseProse, metadata: metadata))
         let excerpt = try #require(
@@ -76,6 +79,7 @@ struct PassageTests {
     func preserveFullText() throws {
         let text = String(repeating: "山", count: 3_001)
         let metadata = try makeMetadata()
+
         let passage = try #require(
             Passage(text: text, category: .foreignFiction, metadata: metadata))
 

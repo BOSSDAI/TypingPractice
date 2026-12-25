@@ -62,6 +62,7 @@ struct PracticeMetricTests {
     @Test("Toggling a metric preserves every other selection and can be reversed")
     func toggleMetricVisibility() {
         let savedMask = 257
+
         for metric in PracticeMetric.allCases {
             let isSelected = metric.isVisible(in: savedMask)
 

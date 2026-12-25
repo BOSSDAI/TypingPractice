@@ -19,7 +19,9 @@ struct PracticeSessionTests {
         let session = PracticeSession(passageText: "繁體，简体。\n\n  Swift 123！")
 
         #expect(session.passage.text == "繁体，简体。\n  Swift 123！")
+
         session.updateCommittedText("繁體")
+
         #expect(session.committedText == "繁體")
         #expect(session.correctCharacterCount == 1)
     }
@@ -27,6 +29,7 @@ struct PracticeSessionTests {
     @Test("A newline counts as one character when scoring a passage")
     func scoreMultilinePassage() {
         let session = PracticeSession(passageText: "你\r\n\n好")
+
         session.updateCommittedText("你\n")
 
         #expect(session.cursorPosition == 2)
@@ -158,6 +161,7 @@ struct PracticeSessionTests {
         session.updateCommittedText("清城羊")
         session.recordKeystroke()
         session.recordKeystroke()
+
         session.updateCommittedText("清城羊")
 
         #expect(session.typingProgress.count == 1)
@@ -175,6 +179,7 @@ struct PracticeSessionTests {
         let session = PracticeSession(passageText: "清晨阳光")
         session.updateCommittedText("清晨晨")
         session.recordKeystroke()
+
         session.updateCommittedText("清晨")
         session.recordKeystroke()
         session.updateCommittedText("清晨阳")
@@ -217,6 +222,7 @@ struct PracticeSessionTests {
     func recordTypingProgress() {
         let session = PracticeSession(passageText: "清晨阳光")
         let start = ContinuousClock.now
+
         session.recordKeystroke(at: start)
         session.recordKeystroke(at: start + .milliseconds(500))
 

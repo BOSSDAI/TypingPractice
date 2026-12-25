@@ -108,6 +108,7 @@ struct PracticeEditorTests {
 
         // Make the editor read-only as SwiftUI would while the session is paused.
         editor.isEditable = false
+
         editor.keyDown(with: event)
 
         #expect(session.isRunning)

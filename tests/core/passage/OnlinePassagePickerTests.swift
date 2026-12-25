@@ -5,16 +5,17 @@ import Testing
 
 @MainActor
 final class OnlinePassagePickerTests {
-    private let suite = "OnlinePassagePickerTests.\(UUID().uuidString)"
-    private let wikisourceClient = PreviewClient()
+    private let suiteName = "OnlinePassagePickerTests.\(UUID().uuidString)"
+    private let provider = PreviewProvider()
 
     deinit {
-        UserDefaults(suiteName: suite)?.removePersistentDomain(forName: suite)
+        UserDefaults(suiteName: suiteName)?.removePersistentDomain(forName: suiteName)
     }
 
     @Test("Reopening the picker restores the last valid length and categories")
     func restorePreferences() throws {
         let picker = try makePicker()
+
         #expect(picker.selectedCharacterLimit == 500)
         #expect(picker.availableCategories == [.classicalProse, .classicalPoetry])
         #expect(picker.selectedCategories == picker.availableCategories)
@@ -22,38 +23,49 @@ final class OnlinePassagePickerTests {
         picker.selectLength(3_000)
         picker.selectLength(3_050)
         picker.selectCategories([.classicalPoetry, .quotation])
-        let reopened = try makePicker()
-        #expect(reopened.selectedCharacterLimit == 3_000)
-        #expect(reopened.selectedCategories == [.classicalPoetry])
-        #expect(reopened.previewPassage == nil)
 
-        reopened.selectCategories(reopened.availableCategories)
-        let reset = try makePicker()
-        #expect(reset.selectedCategories == reset.availableCategories)
+        let reopenedPicker = try makePicker()
+
+        #expect(reopenedPicker.selectedCharacterLimit == 3_000)
+        #expect(reopenedPicker.selectedCategories == [.classicalPoetry])
+        #expect(reopenedPicker.previewPassage == nil)
+
+        reopenedPicker.selectCategories(reopenedPicker.availableCategories)
+
+        let resetPicker = try makePicker()
+
+        #expect(resetPicker.selectedCategories == resetPicker.availableCategories)
     }
 
     @Test("Clearing all categories blocks requests without erasing the last valid preference")
     func clearCategories() async throws {
         let picker = try makePicker()
         picker.selectCategories([.classicalProse])
+
         picker.selectCategories([])
         await picker.loadPreview()
-        #expect(wikisourceClient.requests.isEmpty)
+
+        #expect(provider.requestedCategories.isEmpty)
         #expect(picker.previewPassage == nil)
-        let reopened = try makePicker()
-        #expect(reopened.selectedCategories == [.classicalProse])
+
+        let reopenedPicker = try makePicker()
+
+        #expect(reopenedPicker.selectedCategories == [.classicalProse])
     }
 
     @Test("An empty result does not widen the interval and fallback keeps the preferred category")
     func fallBackWithinInterval() async throws {
         let picker = try makePicker()
         picker.selectCategories([.classicalPoetry])
+
         await picker.loadPreview()
+
         #expect(picker.previewState == .noMatchingPassage)
         #expect(picker.previewPassage == nil)
 
         picker.selectLength(100)
         await picker.loadPreview()
+
         let previewPassage = try #require(picker.previewPassage)
         #expect(previewPassage.category == .classicalProse)
         #expect(previewPassage.characterCount == 70)
@@ -64,28 +76,36 @@ final class OnlinePassagePickerTests {
 
     @Test("Another draw skips the current exercise and every preview until the filter changes")
     func drawDistinctExcerpts() async throws {
-        let picker = try makePicker(currentPassageText: wikisourceClient.poem)
+        let picker = try makePicker(currentPassageText: provider.poemText)
         picker.selectLength(50)
+
         await picker.loadPreview()
-        let first = try #require(picker.previewPassage)
-        #expect(first.characterCount == 40)
-        #expect(first.isExcerpt)
+
+        let firstPreview = try #require(picker.previewPassage)
+        #expect(firstPreview.characterCount == 40)
+        #expect(firstPreview.isExcerpt)
 
         picker.requestAnotherPassage()
         await picker.loadPreview()
-        let second = try #require(picker.previewPassage)
-        #expect(second.characterCount == 30)
-        #expect(second.metadata == first.metadata)
+
+        let secondPreview = try #require(picker.previewPassage)
+        #expect(secondPreview.characterCount == 30)
+        #expect(secondPreview.metadata == firstPreview.metadata)
+
         picker.requestAnotherPassage()
         await picker.loadPreview()
+
         #expect(picker.previewState == .noMorePassages)
-        #expect(picker.previewPassage == second)
+        #expect(picker.previewPassage == secondPreview)
 
         picker.selectLength(100)
+
         #expect(picker.previewPassage == nil)
+
         picker.selectLength(50)
         await picker.loadPreview()
-        #expect(picker.previewPassage == first)
+
+        #expect(picker.previewPassage == firstPreview)
     }
 
     @Test("A failed draw keeps the last preview and retry can still find a different one")
@@ -93,19 +113,25 @@ final class OnlinePassagePickerTests {
         let picker = try makePicker()
         picker.selectLength(50)
         picker.selectCategories([.classicalPoetry])
-        await picker.loadPreview()
-        let first = try #require(picker.previewPassage)
-        #expect(first.text == wikisourceClient.poem)
 
-        wikisourceClient.isOffline = true
+        await picker.loadPreview()
+
+        let firstPreview = try #require(picker.previewPassage)
+        #expect(firstPreview.text == provider.poemText)
+
+        provider.isOffline = true
+
         picker.requestAnotherPassage()
         await picker.loadPreview()
+
         #expect(picker.previewState == .loadFailed)
-        #expect(picker.previewPassage == first)
+        #expect(picker.previewPassage == firstPreview)
 
-        wikisourceClient.isOffline = false
+        provider.isOffline = false
+
         picker.requestAnotherPassage()
         await picker.loadPreview()
+
         #expect(picker.previewState == .ready)
         #expect(picker.previewPassage?.category == .classicalProse)
     }
@@ -114,15 +140,21 @@ final class OnlinePassagePickerTests {
     func ignoreStaleResponse() async throws {
         let picker = try makePicker()
         picker.selectLength(50)
-        wikisourceClient.onFetch = { [weak picker] in picker?.selectLength(100) }
+        provider.searchHandler = { [weak picker] in picker?.selectLength(100) }
+
         await picker.loadPreview()
+
         #expect(picker.previewState == .loading)
         #expect(picker.previewPassage == nil)
 
-        wikisourceClient.onFetch = nil
+        provider.searchHandler = nil
+
         await picker.loadPreview()
+
         #expect(picker.previewPassage?.characterCount == 70)
+
         picker.selectCategories([.classicalPoetry])
+
         #expect(picker.previewPassage == nil)
     }
 
@@ -132,41 +164,41 @@ final class OnlinePassagePickerTests {
     /// - Returns: A picker with a short poem and a two-sentence work of prose.
     /// - Throws: A test failure if the test settings cannot be opened.
     private func makePicker(currentPassageText: String = "") throws -> OnlinePassagePicker {
-        let userDefaults = try #require(UserDefaults(suiteName: suite))
-        let categories: [PassageCategory] = [.classicalPoetry, .classicalProse]
-        let reviewedWorks = categories.enumerated().map { id, category in
-            WikisourceWork(
-                revisionID: id, title: "作品\(id)", author: "作者", category: category,
-                body: .onlyInclude(footer: "{{公有领域}}"),
-                publicDomainBasis: "公有领域", attribution: "作者")
-        }
+        let userDefaults = try #require(UserDefaults(suiteName: suiteName))
         return OnlinePassagePicker(
-            currentPassageText: currentPassageText, userDefaults: userDefaults,
-            wikisourceClient: wikisourceClient, reviewedWorks: reviewedWorks)
+            currentPassageText: currentPassageText, userDefaults: userDefaults, provider: provider)
     }
 }
 
 @MainActor
-private final class PreviewClient: WikisourceClient {
-    let poem = "山静。\n水清。"
-    var requests: [Int] = []
+private final class PreviewProvider: PassageProvider {
+    let categories: Set<PassageCategory> = [.classicalPoetry, .classicalProse]
+    let poemText = "山静。\n水清。"
+    var requestedCategories: [Set<PassageCategory>] = []
     var isOffline = false
-    var onFetch: (() -> Void)?
+    var searchHandler: (() -> Void)?
 
-    /// Lets the test change the filters before the mock client returns the page.
-    ///
-    /// - Parameter id: The requested test revision.
-    /// - Returns: A revision with a known body and copyright notice.
-    /// - Throws: A network error when offline or a test failure if the URL is invalid.
-    func fetchPageRevision(id: Int) async throws -> WikisourcePageRevision {
-        requests.append(id)
-        onFetch?()
+    func findPassage(
+        preferredCategories: Set<PassageCategory>, length: PassageLengthSelection,
+        excluding excludedTexts: Set<String>
+    ) async throws -> PassageSearchResult {
+        requestedCategories.append(preferredCategories)
+        searchHandler?()
         if isOffline { throw URLError(.notConnectedToInternet) }
-        let prose = String(repeating: "山", count: 39) + "。" + String(repeating: "水", count: 29) + "。"
-        let text = id == 0 ? poem : prose
-        let url = try #require(URL(string: "https://example.org/work/\(id)"))
-        return WikisourcePageRevision(
-            id: id, title: "作品\(id)", contentModel: "wikitext",
-            source: "<onlyinclude>\(text)</onlyinclude>{{公有领域}}", permalink: url)
+        let proseText =
+            String(repeating: "山", count: 39) + "。" + String(repeating: "水", count: 29) + "。"
+        let metadata = PassageMetadata(
+            title: "作品", author: "作者", translator: nil, publicationDate: nil,
+            url: try #require(URL(string: "https://example.org")), license: "公有领域",
+            licenseURL: nil, attribution: nil)
+        for category in Array(preferredCategories) + categories.subtracting(preferredCategories) {
+            let text = category == .classicalPoetry ? poemText : proseText
+            if let match = Passage(text: text, category: category, metadata: metadata)?
+                .selectPassage(for: length, excluding: excludedTexts)
+            {
+                return .found(match)
+            }
+        }
+        return .exhausted
     }
 }

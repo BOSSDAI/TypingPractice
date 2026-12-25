@@ -21,39 +21,25 @@ final class OnlinePassagePicker {
     private(set) var previewRequestID = 0
 
     private let userDefaults: UserDefaults
-    private let wikisourceClient: any WikisourceClient
-    private let reviewedWorks: [WikisourceWork]
+    private let provider: any PassageProvider
     private let currentPassageText: String
     private var previewedPassageTexts: Set<String> = []
 
     private static let selectedCharacterLimitKey = "randomPassage.upperBound"
     private static let selectedCategoriesKey = "randomPassage.categories"
 
-    /// Opens the picker with saved filters and the Wikisource works we have checked.
-    ///
-    /// - Parameter currentPassageText: The current practice text to skip when choosing a preview.
     convenience init(currentPassageText: String) {
-        self.init(
-            currentPassageText: currentPassageText, userDefaults: .standard,
-            wikisourceClient: WikisourceAPIClient(), reviewedWorks: WikisourceWork.reviewedWorks)
+        self.init(currentPassageText: currentPassageText, userDefaults: .standard, provider: WikiPassageProvider())
     }
 
-    /// Restores saved filters and enables categories that have at least one reviewed work.
-    ///
-    /// - Parameter currentPassageText: The current practice text to skip when choosing a preview.
-    /// - Parameter userDefaults: Where the app saves the selected length and categories.
-    /// - Parameter wikisourceClient: The client that fetches pages from Wikisource.
-    /// - Parameter reviewedWorks: The works the picker can choose from.
     init(
         currentPassageText: String, userDefaults: UserDefaults,
-        wikisourceClient: any WikisourceClient, reviewedWorks: [WikisourceWork]
+        provider: any PassageProvider
     ) {
         self.currentPassageText = currentPassageText
         self.userDefaults = userDefaults
-        self.wikisourceClient = wikisourceClient
-        self.reviewedWorks = reviewedWorks
-
-        let availableCategories = Set(reviewedWorks.map(\.category))
+        self.provider = provider
+        let availableCategories = provider.categories
         self.availableCategories = availableCategories
         let savedCategoryNames = userDefaults.stringArray(forKey: Self.selectedCategoriesKey) ?? []
         let restoredCategories = availableCategories.intersection(
@@ -110,14 +96,12 @@ final class OnlinePassagePicker {
             return
         }
         let requestID = previewRequestID
-        let passageProvider = WikisourcePassageProvider(
-            wikisourceClient: wikisourceClient, reviewedWorks: reviewedWorks,
-            excludedTexts: previewedPassageTexts.union([currentPassageText]))
         do {
-            let matchingPassage = try await passageProvider.fetchRandomPassage(
-                preferredCategories: selectedCategories, length: lengthSelection)
+            let searchResult = try await provider.findPassage(
+                preferredCategories: selectedCategories, length: lengthSelection,
+                excluding: previewedPassageTexts.union([currentPassageText]))
             guard !Task.isCancelled, requestID == previewRequestID else { return }
-            guard let matchingPassage else {
+            guard case .found(let matchingPassage) = searchResult else {
                 previewState = previewPassage == nil ? .noMatchingPassage : .noMorePassages
                 return
             }

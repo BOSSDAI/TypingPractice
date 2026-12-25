@@ -40,6 +40,7 @@ struct PassageSelectionTests {
         let first = sentence(30)
         let last = sentence(17)
         let source = try makePassage(first + last)
+
         let excerpt = try #require(source.selectPassage(for: length, excluding: [source.text]))
 
         #expect(excerpt.text == first)
@@ -52,6 +53,7 @@ struct PassageSelectionTests {
         let length = try #require(PassageLengthSelection(upperBound: 50))
         let paragraph = "  風停了，雨也停了。"
         let source = try makePassage(sentence(48) + sentence(18) + "\r\n \t\n" + paragraph)
+
         let selection = try #require(source.selectPassage(for: length))
 
         #expect(selection.text == "  风停了，雨也停了。")
@@ -67,12 +69,16 @@ struct PassageSelectionTests {
         let first = sentence(24)
         let second = sentence(25)
         let source = try makePassage(first + "\r\n　\n\n" + second + "\n" + sentence(51))
+
         let selection = try #require(source.selectPassage(for: length))
 
         #expect(selection.text == first + "\n" + second)
         #expect(selection.characterCount == 50)
+
         let session = PracticeSession(passage: selection)
+
         session.updateCommittedText(selection.text)
+
         #expect(session.isCompleted)
         #expect(session.correctCharacterCount == 50)
     }
@@ -81,6 +87,7 @@ struct PassageSelectionTests {
     func crossParagraphBoundary() throws {
         let length = try #require(PassageLengthSelection(upperBound: 100))
         let source = try makePassage(sentence(110) + sentence(45) + "\n" + sentence(54) + sentence(130))
+
         let selection = try #require(source.selectPassage(for: length))
 
         #expect(selection.text == sentence(45) + "\n" + sentence(54))
@@ -91,11 +98,14 @@ struct PassageSelectionTests {
     func skipOversizedSentence() throws {
         let length = try #require(PassageLengthSelection(upperBound: 500))
         let source = try makePassage(sentence(650) + sentence(225) + sentence(274) + sentence(30))
+
         let selection = try #require(source.selectPassage(for: length))
 
         #expect(selection.text == sentence(225) + sentence(274))
         #expect(selection.characterCount == 499)
+
         let oversized = try makePassage(sentence(501))
+
         #expect(oversized.selectPassage(for: length) == nil)
     }
 
@@ -123,6 +133,7 @@ struct PassageSelectionTests {
     func preserveDecimalNumbers() throws {
         let length = try #require(PassageLengthSelection(upperBound: 50))
         let source = try makePassage(String(repeating: "甲", count: 42) + "3.14" + sentence(9))
+
         #expect(source.selectPassage(for: length) == nil)
     }
 
@@ -131,6 +142,7 @@ struct PassageSelectionTests {
         let length = try #require(PassageLengthSelection(upperBound: 3_000))
         let expected = String(repeating: "👩‍💻", count: 2_999) + "。"
         let source = try makePassage(expected + "再见。")
+
         let selection = try #require(source.selectPassage(for: length))
 
         #expect(selection.text == expected)
@@ -162,6 +174,7 @@ struct PassageSelectionTests {
         let first = "甲" + sentence(48)
         let second = "乙" + sentence(48)
         let source = try makePassage(first + sentence(51) + second + "短。")
+
         let selection = try #require(source.selectPassage(for: length))
 
         #expect([first, second].contains(selection.text))
@@ -188,6 +201,7 @@ struct PassageSelectionTests {
 
         for upperBound in PassageLengthSelection.upperBounds {
             let length = try #require(PassageLengthSelection(upperBound: upperBound))
+
             let selection = source.selectPassage(for: length)
 
             // Try all groups of consecutive parts to check the selection algorithm.
@@ -207,6 +221,7 @@ struct PassageSelectionTests {
                     matches.append(units[start...end].joined(separator: separator))
                 }
             }
+
             if matches.isEmpty {
                 #expect(selection == nil, "Expected no match for \(length.range)")
             } else {

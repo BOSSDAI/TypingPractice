@@ -11,45 +11,44 @@ struct OnlinePassagePreviewData {
     /// - Parameter characterLimit: The starting value of the length slider.
     /// - Returns: The sample data, or `nil` if the work or its settings are unavailable.
     init?(characterLimit: Int = 100) {
-        guard let work = WikisourceWork.reviewedWorks.first(where: { $0.revisionID == 14221006 }),
-            let url = URL(string: "https://zh.wikisource.org/w/index.php?oldid=\(work.revisionID)"),
-            let settings = UserDefaults(suiteName: "OnlinePassagePreview.\(characterLimit)")
+        guard
+            let url = URL(string: "https://zh.wikisource.org/w/index.php?oldid=14221006"),
+            let previewSettings = UserDefaults(suiteName: "OnlinePassagePreview.\(characterLimit)")
         else {
             return nil
         }
 
-        let source = """
-            <onlyinclude>山不在高，有仙則名。水不在深，有龍則靈。斯是陋室，惟吾德馨。\
+        // Keep the preview consistent across reloads even as the live Wikisource catalog changes.
+        let sampleText = """
+            山不在高，有仙則名。水不在深，有龍則靈。斯是陋室，惟吾德馨。\
             苔痕上階綠，草色入簾青。談笑有鴻儒，往來無白丁。可以調素琴，閱金經。\
-            無絲竹之亂耳，無案牘之勞形。南陽諸葛廬，西蜀子雲亭。孔子云：何陋之有？</onlyinclude>
-            {{唐朝作品}}
+            無絲竹之亂耳，無案牘之勞形。南陽諸葛廬，西蜀子雲亭。孔子云：何陋之有？
             """
-        guard let passage = try? work.makePassage(from: source, sourceURL: url) else {
-            return nil
-        }
+        let metadata = PassageMetadata.makeWikisourceMetadata(
+            title: "陋室銘", author: "劉禹錫", url: url, copyrightNotice: "唐朝作品")
+        guard let passage = Passage(text: sampleText, category: .classicalProse, metadata: metadata)
+        else { return nil }
         self.passage = passage
-        let revision = WikisourcePageRevision(
-            id: work.revisionID, title: work.title, contentModel: "wikitext",
-            source: source, permalink: url)
         picker = OnlinePassagePicker(
-            currentPassageText: "", userDefaults: settings,
-            wikisourceClient: PreviewWikisourceClient(revision: revision), reviewedWorks: [work])
+            currentPassageText: "", userDefaults: previewSettings,
+            provider: PreviewProvider(passage: passage))
         picker.selectLength(characterLimit)
         picker.prepareForPreview(with: passage)
     }
 }
 
-private struct PreviewWikisourceClient: WikisourceClient {
-    let revision: WikisourcePageRevision
+private struct PreviewProvider: PassageProvider {
+    let passage: Passage
+    let categories = Set(PassageCategory.allCases)
 
-    /// Returns the local page without sending a network request.
-    ///
-    /// - Parameter id: The requested Wikisource revision ID.
-    /// - Returns: The sample page used in the preview.
-    /// - Throws: A URL error if the picker requests a different revision.
-    func fetchPageRevision(id: Int) async throws -> WikisourcePageRevision {
-        guard id == revision.id else { throw URLError(.resourceUnavailable) }
-        return revision
+    func findPassage(
+        preferredCategories: Set<PassageCategory>, length: PassageLengthSelection,
+        excluding excludedTexts: Set<String>
+    ) async throws -> PassageSearchResult {
+        guard let match = passage.selectPassage(for: length, excluding: excludedTexts) else {
+            return .exhausted
+        }
+        return .found(match)
     }
 }
 #endif

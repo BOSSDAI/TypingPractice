@@ -23,14 +23,14 @@ struct LoadPassageMenu: View {
                     isPassageOptionsPresented = false
                     isPassageEditorPresented = true
                 }
-                PassageOption(title: "内置短文", systemImage: "shuffle") {
-                    isPassageOptionsPresented = false
-                    let text = PracticeConfiguration.randomPassageText(excluding: currentPassageText)
-                    onStartSession(PracticeSession(passageText: text))
-                }
                 PassageOption(title: "网络文章", systemImage: "globe") {
                     isPassageOptionsPresented = false
                     isOnlinePassagePresented = true
+                }
+                PassageOption(title: "内置短文", systemImage: "books.vertical") {
+                    isPassageOptionsPresented = false
+                    let text = PracticeConfiguration.randomPassageText(excluding: currentPassageText)
+                    onStartSession(PracticeSession(passageText: text))
                 }
             }
             .fixedSize()
@@ -42,7 +42,7 @@ struct LoadPassageMenu: View {
             }
         }
         .sheet(isPresented: $isOnlinePassagePresented) {
-            OnlinePassageSheet { passage in
+            OnlinePassageSheet(currentPassageText: currentPassageText) { passage in
                 onStartSession(PracticeSession(passage: passage))
             }
         }

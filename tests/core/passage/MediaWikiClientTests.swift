@@ -76,6 +76,26 @@ struct MediaWikiClientTests {
         await #expect(throws: (any Error).self) { try await fetchCategoryBatch(categoryName) }
     }
 
+    @Test("A rate limit blocks subsequent requests to that host only", arguments: [429, 503])
+    func respectRetryAfter(_ status: Int) async throws {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [MockMediaWikiURLProtocol.self]
+        let client = MediaWikiAPIClient(session: URLSession(configuration: configuration))
+        let previous = WikiBatch(
+            continuationParameters: ["gcmcontinue": "a+b", "continue": "gcmcontinue||siteinfo"])
+        let cursor = try #require(WikiCursor().next(after: previous))
+
+        await #expect(throws: URLError(.badServerResponse)) {
+            try await client.fetchBatch(.category(String(status)), on: .wikisource, after: cursor)
+        }
+
+        await #expect(throws: URLError(.resourceUnavailable)) {
+            try await client.fetchBatch(.category("next"), on: .wikisource, after: cursor)
+        }
+        let other = try await client.fetchBatch(.category("next"), on: .wikipedia, after: cursor)
+        #expect(!other.pages.isEmpty)
+    }
+
     private func fetchCategoryBatch(_ categoryName: String) async throws -> WikiBatch {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [MockMediaWikiURLProtocol.self]
@@ -100,7 +120,7 @@ private final class MockMediaWikiURLProtocol: URLProtocol {
     }
 
     override func startLoading() {
-        guard let url = request.url, url.host == "zh.wikisource.org", url.path == "/w/api.php",
+        guard let url = request.url, WikiSite(rawValue: url.host ?? "") != nil, url.path == "/w/api.php",
             url.absoluteString.contains("a%2Bb"), request.httpMethod == "GET",
             request.value(forHTTPHeaderField: "User-Agent")?.contains(
                 "github.com/BOSSDAI/TypingPractice") == true,
@@ -115,7 +135,8 @@ private final class MockMediaWikiURLProtocol: URLProtocol {
         let categoryName = String(categoryTitle.dropFirst("Category:".count))
         let statusCode = Int(categoryName) ?? 200
         let response = HTTPURLResponse(
-            url: url, statusCode: statusCode, httpVersion: nil, headerFields: nil)!
+            url: url, statusCode: statusCode, httpVersion: nil,
+            headerFields: statusCode == 503 ? ["Retry-After": "30"] : nil)!
         let licenseURL =
             categoryName == "unknown"
             ? "" : "https://creativecommons.org/licenses/by-sa/4.0/deed.zh"

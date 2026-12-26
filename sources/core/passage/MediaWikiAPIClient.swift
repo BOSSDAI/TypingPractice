@@ -80,18 +80,14 @@ nonisolated extension WikiQuery {
 }
 
 struct MediaWikiAPIClient: MediaWikiClient {
-    private nonisolated static let timeout: TimeInterval = 8
-    private nonisolated static let userAgent: String = {
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-        return "TypingPractice/\(version ?? "1.0") (https://github.com/BOSSDAI/TypingPractice)"
-    }()
+    private let http: PassageHTTPClient
 
-    var session: URLSession = {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.urlCache = nil
-        configuration.timeoutIntervalForResource = timeout
-        return URLSession(configuration: configuration)
-    }()
+    /// Creates an uncached client or uses a supplied session for transport tests.
+    ///
+    /// - Parameter session: Optional session for MediaWiki requests.
+    init(session: URLSession? = nil) {
+        http = PassageHTTPClient(timeout: 4, session: session)
+    }
 
     /// Fetches the latest revisions and checks the site's license for this batch.
     ///
@@ -106,26 +102,22 @@ struct MediaWikiAPIClient: MediaWikiClient {
     nonisolated func fetchBatch(
         _ query: WikiQuery, on site: WikiSite, after cursor: WikiCursor
     ) async throws -> WikiBatch {
-        let request = try makeRequest(for: query, on: site, after: cursor)
-        let (data, response) = try await session.data(for: request)
-        guard (response as? HTTPURLResponse)?.statusCode == 200, response.url?.host == site.rawValue
-        else {
-            throw URLError(.badServerResponse)
-        }
+        let url = try makeURL(for: query, on: site, after: cursor)
+        let data = try await http.fetch(url)
         let responseBody = try JSONDecoder().decode(MediaWikiResponse.self, from: data)
         return responseBody.makeBatch(on: site)
     }
 
-    /// Builds an uncached MediaWiki request that preserves literal plus signs in query values.
+    /// Builds a MediaWiki URL that preserves literal plus signs in query values.
     ///
     /// - Parameter query: The pages to retrieve.
     /// - Parameter site: The wiki hosting the API endpoint.
     /// - Parameter cursor: Starting bounds or continuation parameters for the query.
-    /// - Returns: A request with the client identifier and timeout applied.
+    /// - Returns: The API URL with page selection and continuation parameters.
     /// - Throws: `URLError.badURL` if the endpoint and query cannot form a URL.
-    private nonisolated func makeRequest(
+    private nonisolated func makeURL(
         for query: WikiQuery, on site: WikiSite, after cursor: WikiCursor
-    ) throws -> URLRequest {
+    ) throws -> URL {
         var components = URLComponents()
         components.scheme = "https"
         components.host = site.rawValue
@@ -137,9 +129,6 @@ struct MediaWikiAPIClient: MediaWikiClient {
         guard let url = components.url else {
             throw URLError(.badURL)
         }
-        var request = URLRequest(
-            url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: Self.timeout)
-        request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
-        return request
+        return url
     }
 }

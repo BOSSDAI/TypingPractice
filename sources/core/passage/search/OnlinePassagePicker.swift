@@ -24,8 +24,8 @@ final class OnlinePassagePicker {
 
     private let userDefaults: UserDefaults
     private var activeProvider: any PassageProvider
-    private let currentPassageText: String
-    private var exclusions: PassageExclusions = []
+    private let initialExclusions: PassageExclusions
+    private var exclusions: PassageExclusions
 
     private static let selectedCharacterLimitKey = "randomPassage.upperBound"
     private static let selectedCategoriesKey = "randomPassage.categories"
@@ -40,8 +40,10 @@ final class OnlinePassagePicker {
         currentPassageText: String, userDefaults: UserDefaults,
         provider: any PassageProvider
     ) {
-        self.currentPassageText = currentPassageText
-        exclusions = [currentPassageText]
+        let initial = PassageExclusions(
+            currentText: currentPassageText, recent: RecentPassages(defaults: userDefaults).fingerprints)
+        initialExclusions = initial
+        exclusions = initial
         self.userDefaults = userDefaults
         activeProvider = provider
         let availableCategories = provider.categories
@@ -140,7 +142,7 @@ final class OnlinePassagePicker {
     private func resetPreview() {
         previewPassage = nil
         activeProvider.resetSearch()
-        exclusions = [currentPassageText]
+        exclusions = initialExclusions
         requestAnotherPassage()
     }
 }

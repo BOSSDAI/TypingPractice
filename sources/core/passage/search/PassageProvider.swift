@@ -95,7 +95,7 @@ struct WikiPassageProvider: PassageProvider {
             preferredCategories.isEmpty ? categories : preferredCategories.intersection(categories)
         let fallback = categories.subtracting(selected)
         let reserve = fallback.isEmpty ? 0 : min(3, requestLimit / 2)
-        var context = PassageSearchContext(remaining: requestLimit)
+        var context = PassageSearchContext(remaining: requestLimit, exclusions: excludedTexts)
         if let retryWikisourceAfter, retryWikisourceAfter > now,
             alternative?.hasMore(in: selected) == true
         {
@@ -104,20 +104,21 @@ struct WikiPassageProvider: PassageProvider {
         }
         for (group, floor) in [(selected, reserve), (fallback, 0), (selected, 0)] {
             if let passage = try await searchWikis(
-                in: group, length: length, excluding: excludedTexts,
-                context: &context, reserve: floor)
+                in: group, length: length, context: &context, reserve: floor)
             {
                 return .found(passage)
             }
             if context.failedSites.contains(.wikisource), !context.alternativeFailed,
                 let passage = try await searchAlternative(
-                    in: group, length: length, excluding: excludedTexts,
-                    context: &context, reserve: floor)
+                    in: group, length: length, context: &context, reserve: floor)
             {
                 return .found(passage)
             }
         }
 
+        if let previous = context.oldestMatch {
+            return .found(previous)
+        }
         if directories.contains(where: { category, directory in
             directory.hasMore && !context.failedSites.contains(Self.site(for: category))
         }) {
@@ -137,10 +138,31 @@ struct WikiPassageProvider: PassageProvider {
     /// Shares request limits and source failures across all passes of one `findPassage` call.
     private struct PassageSearchContext {
         var remaining: Int
+        var exclusions: PassageExclusions
+        private(set) var oldestMatch: Passage?
+        private(set) var oldestIndex = -1
         let deadline = ContinuousClock.now + .seconds(12)
         var failedSites: Set<WikiSite> = []
         var failure: Error?
         var alternativeFailed = false
+
+        // Keep the least recent match in reserve while searching the remaining pages.
+        // Rechecking a volume can then select another passage without repeating this one.
+        mutating func isNew(_ passage: Passage) -> Bool {
+            guard !exclusions.recent.isEmpty else {
+                return true
+            }
+            let fingerprint = passage.fingerprint
+            guard let index = exclusions.recentIndex(of: fingerprint) else {
+                return true
+            }
+            exclusions.insert(fingerprint)
+            if index > oldestIndex {
+                oldestIndex = index
+                oldestMatch = passage
+            }
+            return false
+        }
 
         func canRequest(reserving reserve: Int) -> Bool {
             remaining > reserve && ContinuousClock.now < deadline
@@ -161,7 +183,7 @@ struct WikiPassageProvider: PassageProvider {
     }
 
     private mutating func searchWikis(
-        in group: Set<PassageCategory>, length: PassageLengthSelection, excluding: PassageExclusions,
+        in group: Set<PassageCategory>, length: PassageLengthSelection,
         context: inout PassageSearchContext, reserve: Int
     ) async throws -> Passage? {
         while context.canRequest(reserving: reserve) {
@@ -193,9 +215,10 @@ struct WikiPassageProvider: PassageProvider {
                 }
                 try Task.checkCancellation()
                 let matches = try await directory.findMatches(
-                    request, batch: batch, category: category, length: length, excluding: excluding)
+                    request, batch: batch, category: category, length: length,
+                    excluding: context.exclusions)
                 directories[category] = directory
-                if let match = matches.values.randomElement() {
+                for match in matches.values.shuffled() where context.isNew(match) {
                     return match
                 }
             }
@@ -207,7 +230,7 @@ struct WikiPassageProvider: PassageProvider {
     }
 
     private mutating func searchAlternative(
-        in group: Set<PassageCategory>, length: PassageLengthSelection, excluding: PassageExclusions,
+        in group: Set<PassageCategory>, length: PassageLengthSelection,
         context: inout PassageSearchContext, reserve: Int
     ) async throws -> Passage? {
         let order: [PassageCategory] = length.range.upperBound <= 100
@@ -222,7 +245,9 @@ struct WikiPassageProvider: PassageProvider {
                         continue
                     }
                     if let passage = try await alternative?.findNextPassage(
-                        in: category, length: length, excluding: excluding, remaining: &budget)
+                        in: category, length: length, excluding: context.exclusions,
+                        remaining: &budget),
+                        context.isNew(passage)
                     {
                         try Task.checkCancellation()
                         return passage

@@ -36,12 +36,38 @@ nonisolated struct PassageFingerprint: Equatable, Codable {
 
 /// Exact repeats across sources and overlapping selections from the same chapter.
 nonisolated struct PassageExclusions: ExpressibleByArrayLiteral {
+    private(set) var recent: [PassageFingerprint] = []
     private var digests: Set<Data> = []
     private var positions: [ExcerptPosition] = []
+
+    /// Keeps the current exercise strictly excluded even when recent matches are needed.
+    ///
+    /// - Parameter currentText: The passage open in the practice window.
+    /// - Parameter recent: Previously loaded selections, newest first.
+    init(currentText: String, recent: [PassageFingerprint]) {
+        self.recent = recent
+        let current = PassageFingerprint(currentText)
+        insert(recent.first { $0.digest == current.digest } ?? current)
+    }
 
     init(arrayLiteral elements: String...) {
         for text in elements {
             insert(PassageFingerprint(text))
+        }
+    }
+
+    /// Finds the last time the candidate or a substantially overlapping excerpt was loaded.
+    ///
+    /// - Parameter candidate: A match that already passed the mandatory exclusions.
+    /// - Returns: Zero for the most recent exercise, or nil for a new selection.
+    func recentIndex(of candidate: PassageFingerprint) -> Int? {
+        recent.firstIndex { previous in
+            if let position = candidate.position, let other = previous.position,
+                position.overlapsMost(of: other)
+            {
+                return true
+            }
+            return candidate.digest == previous.digest
         }
     }
 

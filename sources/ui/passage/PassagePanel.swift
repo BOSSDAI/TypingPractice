@@ -18,13 +18,36 @@ struct PassagePanel: View {
                     .foregroundStyle(Color.secondary)
                 #endif
                 LoadPassageMenu(
-                    currentPassageText: session.passage.text, onStartSession: onStartSession)
+                    currentPassageText: session.passage.originalText, onStartSession: onStartSession
+                )
             }
             .font(.subheadline.weight(.medium))
             PassageTextView(session: session, attemptID: attemptID)
+            orderControls
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .applyPracticePanelStyle()
+    }
+
+    private var orderControls: some View {
+        HStack(spacing: 12) {
+            if session.passage.isShuffled {
+                Button("恢复原序") {
+                    onStartSession(
+                        PracticeSession(passage: session.passage.restoringOriginalOrder()))
+                }
+                .buttonStyle(.borderless)
+                .help("恢复最初的字序并重新开始练习")
+            }
+            Button("乱序", systemImage: "shuffle") {
+                onStartSession(PracticeSession(passage: session.passage.shufflingCharacters()))
+            }
+            .buttonStyle(.bordered)
+            .disabled(!session.passage.canShuffle)
+            .help("打乱字和标点并重新开始练习")
+        }
+        .controlSize(.small)
+        .frame(maxWidth: .infinity, alignment: .trailing)
     }
 }
 
@@ -32,7 +55,7 @@ struct PassagePanel: View {
 #Preview("Passage Panel") {
     @Previewable @State var session = PracticeSession.makePreviewSession()
     PassagePanel(session: session, attemptID: 0) { session = $0 }
-    .padding()
-    .frame(width: 720)
+        .padding()
+        .frame(width: 720)
 }
 #endif

@@ -31,7 +31,9 @@ final class OnlinePassagePicker {
     private static let selectedCategoriesKey = "randomPassage.categories"
 
     convenience init(currentPassageText: String) {
-        self.init(currentPassageText: currentPassageText, userDefaults: .standard, provider: WikiPassageProvider())
+        self.init(
+            currentPassageText: currentPassageText, userDefaults: .standard,
+            provider: WikiPassageProvider(alternative: ChinesePoetrySearch()))
     }
 
     init(

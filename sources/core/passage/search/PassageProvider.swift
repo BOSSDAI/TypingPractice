@@ -35,6 +35,8 @@ struct WikiPassageProvider: PassageProvider {
     let randomStart: Bool
     var categories: Set<PassageCategory> { Set(roots.keys) }
 
+    private var alternative: ChinesePoetrySearch?
+    private var retryWikisourceAfter: ContinuousClock.Instant?
     private var directories: [PassageCategory: Directory] = [:]
     private var searchStartTime: ContinuousClock.Instant?
 
@@ -44,16 +46,19 @@ struct WikiPassageProvider: PassageProvider {
     /// - Parameter roots: The starting queries for each supported category.
     /// - Parameter requestLimit: The maximum number of requests per call to `findPassage`.
     /// - Parameter randomStart: Starts category searches at a random position before wrapping.
+    /// - Parameter alternative: Independent search for classical texts during Wikisource outages.
     init(
         client: any MediaWikiClient = MediaWikiAPIClient(),
         roots: [PassageCategory: [WikiQuery]] = WikiPassageCatalog.queriesByCategory,
         requestLimit: Int = 8,
-        randomStart: Bool = true
+        randomStart: Bool = true,
+        alternative: ChinesePoetrySearch? = nil
     ) {
         self.client = client
         self.roots = roots
         self.requestLimit = requestLimit
         self.randomStart = randomStart
+        self.alternative = alternative
     }
 
     /// Clears saved cursors, visited titles, and the search timer while keeping the catalog.
@@ -81,6 +86,7 @@ struct WikiPassageProvider: PassageProvider {
         try Task.checkCancellation()
         let now = ContinuousClock.now
         if searchStartTime == nil || now - (searchStartTime ?? now) > .seconds(600) {
+            alternative?.reset()
             searchStartTime = now
             directories = roots.mapValues { Directory(roots: $0, randomStart: randomStart) }
         }
@@ -90,10 +96,23 @@ struct WikiPassageProvider: PassageProvider {
         let fallback = categories.subtracting(selected)
         let reserve = fallback.isEmpty ? 0 : min(3, requestLimit / 2)
         var context = PassageSearchContext(remaining: requestLimit)
+        if let retryWikisourceAfter, retryWikisourceAfter > now,
+            alternative?.hasMore(in: selected) == true
+        {
+            context.failedSites.insert(.wikisource)
+            context.failure = URLError(.resourceUnavailable)
+        }
         for (group, floor) in [(selected, reserve), (fallback, 0), (selected, 0)] {
             if let passage = try await searchWikis(
                 in: group, length: length, excluding: excludedTexts,
                 context: &context, reserve: floor)
+            {
+                return .found(passage)
+            }
+            if context.failedSites.contains(.wikisource), !context.alternativeFailed,
+                let passage = try await searchAlternative(
+                    in: group, length: length, excluding: excludedTexts,
+                    context: &context, reserve: floor)
             {
                 return .found(passage)
             }
@@ -102,6 +121,11 @@ struct WikiPassageProvider: PassageProvider {
         if directories.contains(where: { category, directory in
             directory.hasMore && !context.failedSites.contains(Self.site(for: category))
         }) {
+            return .noMatchYet
+        }
+        if context.failedSites.contains(.wikisource), !context.alternativeFailed,
+            alternative?.hasMore(in: categories) == true
+        {
             return .noMatchYet
         }
         if let error = context.failure {
@@ -116,6 +140,7 @@ struct WikiPassageProvider: PassageProvider {
         let deadline = ContinuousClock.now + .seconds(12)
         var failedSites: Set<WikiSite> = []
         var failure: Error?
+        var alternativeFailed = false
 
         func canRequest(reserving reserve: Int) -> Bool {
             remaining > reserve && ContinuousClock.now < deadline
@@ -159,6 +184,9 @@ struct WikiPassageProvider: PassageProvider {
                         throw error
                     }
                     // Only this copy dequeued the page. Retry the same cursor on the next draw.
+                    if site == .wikisource {
+                        retryWikisourceAfter = ContinuousClock.now + .seconds(30)
+                    }
                     context.failedSites.insert(site)
                     context.failure = error
                     continue
@@ -174,6 +202,43 @@ struct WikiPassageProvider: PassageProvider {
             if before == context.remaining {
                 break
             }
+        }
+        return nil
+    }
+
+    private mutating func searchAlternative(
+        in group: Set<PassageCategory>, length: PassageLengthSelection, excluding: Set<String>,
+        context: inout PassageSearchContext, reserve: Int
+    ) async throws -> Passage? {
+        let order: [PassageCategory] = length.range.upperBound <= 100
+            ? [.classicalPoetry, .classicalProse] : [.classicalProse, .classicalPoetry]
+        var budget = context.remaining - reserve
+        defer { context.remaining = budget + reserve }
+        do {
+            while budget > 0 && ContinuousClock.now < context.deadline {
+                let before = budget
+                for category in order where group.contains(category) && budget > 0 {
+                    guard alternative?.hasMore(in: [category]) == true else {
+                        continue
+                    }
+                    if let passage = try await alternative?.findNextPassage(
+                        in: category, length: length, excluding: excluding, remaining: &budget)
+                    {
+                        try Task.checkCancellation()
+                        return passage
+                    }
+                }
+                if budget == before {
+                    break
+                }
+            }
+        } catch {
+            try Task.checkCancellation()
+            if error is CancellationError || (error as? URLError)?.code == .cancelled {
+                throw error
+            }
+            context.alternativeFailed = true
+            context.failure = error
         }
         return nil
     }

@@ -33,7 +33,7 @@ final class OnlinePassagePicker {
     convenience init(currentPassageText: String) {
         self.init(
             currentPassageText: currentPassageText, userDefaults: .standard,
-            provider: WikiPassageProvider(alternative: ChinesePoetrySearch()))
+            provider: WikiPassageProvider(alternative: IndependentPassageSearch()))
     }
 
     init(

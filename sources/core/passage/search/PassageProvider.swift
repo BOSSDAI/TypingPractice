@@ -35,7 +35,7 @@ struct WikiPassageProvider: PassageProvider {
     let randomStart: Bool
     var categories: Set<PassageCategory> { Set(roots.keys) }
 
-    private var alternative: ChinesePoetrySearch?
+    private var alternative: IndependentPassageSearch?
     private var preferAlternativeUntil: ContinuousClock.Instant?
     private var directories: [PassageCategory: Directory] = [:]
     private var searchStartTime: ContinuousClock.Instant?
@@ -46,13 +46,13 @@ struct WikiPassageProvider: PassageProvider {
     /// - Parameter roots: The starting queries for each supported category.
     /// - Parameter requestLimit: The maximum number of requests per call to `findPassage`.
     /// - Parameter randomStart: Starts category searches at a random position before wrapping.
-    /// - Parameter alternative: Independent search for classical texts during Wikisource outages.
+    /// - Parameter alternative: Category-specific catalogs for unavailable wiki sites.
     init(
         client: any MediaWikiClient = MediaWikiAPIClient(),
         roots: [PassageCategory: [WikiQuery]] = WikiPassageCatalog.queriesByCategory,
         requestLimit: Int = 8,
         randomStart: Bool = true,
-        alternative: ChinesePoetrySearch? = nil
+        alternative: IndependentPassageSearch? = nil
     ) {
         self.client = client
         self.roots = roots
@@ -99,11 +99,11 @@ struct WikiPassageProvider: PassageProvider {
         let fallbackBudget = alternative?.hasMore(in: selected) == true ? 2 : 3
         let reserve = fallback.isEmpty ? 0 : min(fallbackBudget, requestLimit / 2)
         var context = PassageSearchContext(remaining: requestLimit, exclusions: excludedTexts)
-        // After a successful switch, try one more volume before waiting on either wiki.
+        // After a successful switch, try another selection before waiting on either wiki.
         // A miss or a network change still allows the normal search in this same draw.
         if let preferAlternativeUntil, preferAlternativeUntil > now,
             let passage = try await searchAlternative(
-                in: selected, length: length, context: &context, reserve: max(0, requestLimit - 1))
+                in: selected, length: length, context: &context, reserve: max(0, requestLimit - 2))
         {
             return .found(passage)
         }
@@ -176,8 +176,8 @@ struct WikiPassageProvider: PassageProvider {
     private func canSwitchSource(
         in group: Set<PassageCategory>, context: PassageSearchContext
     ) -> Bool {
-        context.failedSites.contains(.wikisource) && !context.alternativeFailed
-            && alternative?.hasMore(in: group) == true
+        let affected = group.filter { context.failedSites.contains(Self.site(for: $0)) }
+        return !context.alternativeFailed && alternative?.hasMore(in: affected) == true
     }
 
     private static func site(for category: PassageCategory) -> WikiSite {
@@ -242,15 +242,16 @@ struct WikiPassageProvider: PassageProvider {
         in group: Set<PassageCategory>, length: PassageLengthSelection,
         context: inout PassageSearchContext, reserve: Int
     ) async throws -> Passage? {
-        // Short exercises can use a whole poem. Longer ranges favor continuous prose.
-        let order: [PassageCategory] = length.range.upperBound <= 2 * PassageLengthSelection.step
-            ? [.classicalPoetry, .classicalProse] : [.classicalProse, .classicalPoetry]
+        let affected = group.filter {
+            context.failedSites.isEmpty || context.failedSites.contains(Self.site(for: $0))
+        }
+        let order = alternative?.searchOrder(searchOrder(in: affected), length: length) ?? []
         var budget = context.remaining - reserve
         defer { context.remaining = budget + reserve }
         do {
             while budget > 0 && ContinuousClock.now < context.deadline {
                 let before = budget
-                for category in order where group.contains(category) && budget > 0 {
+                for category in order where budget > 0 {
                     guard ContinuousClock.now < context.deadline else {
                         break
                     }

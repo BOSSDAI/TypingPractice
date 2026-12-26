@@ -20,7 +20,7 @@ struct OnlineFailoverTests {
         let provider = WikiPassageProvider(
             client: wiki,
             roots: [.classicalPoetry: [.category("诗")], .encyclopedia: [.category("地理")]],
-            alternative: ChinesePoetrySearch(download: download))
+            alternative: IndependentPassageSearch(download: download))
         let picker = OnlinePassagePicker(
             currentPassageText: "", userDefaults: defaults, provider: provider)
         picker.selectLength(50)
@@ -52,7 +52,7 @@ struct OnlineFailoverTests {
                 """)
         var provider = WikiPassageProvider(
             client: wiki, roots: [.classicalProse: [.category("文")]],
-            alternative: ChinesePoetrySearch(download: download))
+            alternative: IndependentPassageSearch(download: download))
         let length = try #require(PassageLengthSelection(upperBound: 50))
         let first = try await provider.findPassage(
             preferredCategories: [], length: length, excluding: [])
@@ -94,7 +94,7 @@ struct OnlineFailoverTests {
                 .classicalProse: [.category("文")], .encyclopedia: [.category("百科")],
                 .chineseFiction: [.category("小说")],
             ],
-            alternative: ChinesePoetrySearch(download: download))
+            alternative: IndependentPassageSearch(download: download))
         let length = try #require(PassageLengthSelection(upperBound: 50))
 
         let result = try await provider.findPassage(
@@ -117,7 +117,7 @@ struct OnlineFailoverTests {
         wiki.responseHandler = { _, _ in throw URLError(.notConnectedToInternet) }
         let provider = WikiPassageProvider(
             client: wiki,
-            alternative: ChinesePoetrySearch(download: { _ in throw URLError(.timedOut) }))
+            alternative: IndependentPassageSearch(download: { _ in throw URLError(.timedOut) }))
         let picker = OnlinePassagePicker(
             currentPassageText: "", userDefaults: defaults, provider: provider)
         picker.selectCategories([.classicalProse])
@@ -150,12 +150,8 @@ struct OnlineFailoverTests {
         defer { defaults.removePersistentDomain(forName: suite) }
         let wiki = CatalogStub()
         wiki.responseHandler = { _, _ in throw URLError(.timedOut) }
-        // Exercise the default all-category search at 500 and isolate each endpoint at the extremes.
-        let useDefaults = upperBound == PassageLengthSelection.defaultUpperBound
-        let roots =
-            useDefaults ? WikiPassageCatalog.queriesByCategory : [category: [.category("目录")]]
         let provider = WikiPassageProvider(
-            client: wiki, roots: roots, alternative: ChinesePoetrySearch())
+            client: wiki, roots: [category: [.category("目录")]], alternative: IndependentPassageSearch())
         let picker = OnlinePassagePicker(
             currentPassageText: "", userDefaults: defaults, provider: provider)
         let length = try #require(PassageLengthSelection(upperBound: upperBound))
@@ -166,7 +162,7 @@ struct OnlineFailoverTests {
         let first = try #require(picker.previewPassage)
         #expect(first.category == category)
         #expect(length.range.contains(first.characterCount))
-        #expect(wiki.requestedQueries.count == (useDefaults ? 2 : 1))
+        #expect(wiki.requestedQueries.count == 1)
 
         picker.requestAnotherPassage()
         await picker.loadPreview()

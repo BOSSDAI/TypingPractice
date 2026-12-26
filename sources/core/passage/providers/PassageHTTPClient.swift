@@ -43,6 +43,9 @@ actor PassageHTTPClient {
             throw URLError(.badServerResponse)
         }
         guard response.statusCode == 200 else {
+            if response.statusCode == 404 {
+                throw URLError(.fileDoesNotExist)
+            }
             if let date = retryDate(for: response) {
                 retryDates[host] = date
             }

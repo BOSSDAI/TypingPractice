@@ -3,11 +3,8 @@ import Foundation
 /// One snapshot of Chinese Poetry. The Git tree identifies the edition even if the
 /// default branch changes between discovering a volume and reading its contents.
 nonisolated struct ChinesePoetrySource {
-    private static let repositoryPath = "chinese-poetry/chinese-poetry"
-    private static let apiBaseURL = URL(string: "https://api.github.com/repos/\(repositoryPath)")!
-    private static let fileBaseURL = URL(string: "https://github.com/\(repositoryPath)/blob")!
-
-    typealias DownloadData = @Sendable (URL) async throws -> Data
+    private static let repository = GitHubCollection(name: "chinese-poetry/chinese-poetry")
+    typealias DownloadData = GitHubCollection.Download
 
     struct VolumeReference: Equatable {
         let category: PassageCategory
@@ -23,27 +20,8 @@ nonisolated struct ChinesePoetrySource {
         /// - Returns: The original JSON bytes of the volume.
         /// - Throws: A transport or decoding error if the requested blob is unavailable or invalid.
         func fetchVolumeData(using download: DownloadData) async throws -> Data {
-            try await fetchBlobData(blobID, using: download)
+            try await repository.blob(blobID, using: download)
         }
-    }
-
-    private static func fetchBlobData(_ blobID: String, using download: DownloadData) async throws
-        -> Data
-    {
-        struct GitHubBlobResponse: Decodable {
-            let sha: String
-            let encoding: String
-            let content: String
-        }
-        let blobData = try await download(apiBaseURL.appending(path: "git/blobs/\(blobID)"))
-        let blobResponse = try JSONDecoder().decode(GitHubBlobResponse.self, from: blobData)
-        guard blobResponse.sha == blobID, blobResponse.encoding == "base64",
-            let decodedData = Data(
-                base64Encoded: blobResponse.content, options: .ignoreUnknownCharacters)
-        else {
-            throw URLError(.cannotDecodeContentData)
-        }
-        return decodedData
     }
 
     // The collection lists the original classics in Chinese but names each JSON file
@@ -66,33 +44,22 @@ nonisolated struct ChinesePoetrySource {
         return titlesByFileName
     }
 
-    private struct GitHubTreeResponse: Decodable {
-        struct TreeEntry: Decodable {
-            let path: String
-            let sha: String
-            let type: String
-            let size: Int?
-
-            var passageCategory: PassageCategory? {
-                guard type == "blob", path.hasSuffix(".json") else {
-                    return nil
-                }
-                let pathComponents = path.split(separator: "/")
-                switch pathComponents.dropLast() {
-                case ["御定全唐詩", "json"]:
-                    let volumeNumber = pathComponents[2].dropLast(".json".count)
-                    return !volumeNumber.isEmpty && volumeNumber.allSatisfy(\.isNumber)
-                        ? .classicalPoetry : nil
-                case ["四书五经"]:
-                    return .classicalProse
-                default:
-                    return nil
-                }
-            }
+    private static func passageCategory(for entry: GitHubCollection.Entry) -> PassageCategory? {
+        let path = entry.path
+        guard entry.type == "blob", path.hasSuffix(".json") else {
+            return nil
         }
-        let sha: String
-        let truncated: Bool
-        let tree: [TreeEntry]
+        let pathComponents = path.split(separator: "/")
+        switch pathComponents.dropLast() {
+        case ["御定全唐詩", "json"]:
+            let volumeNumber = pathComponents[2].dropLast(".json".count)
+            return !volumeNumber.isEmpty && volumeNumber.allSatisfy(\.isNumber)
+                ? .classicalPoetry : nil
+        case ["四书五经"]:
+            return .classicalProse
+        default:
+            return nil
+        }
     }
 
     private struct GitHubLicenseResponse: Decodable {
@@ -112,13 +79,7 @@ nonisolated struct ChinesePoetrySource {
     /// - Throws: A transport or decoding error, including an incomplete directory.
     @concurrent
     static func discoverVolumes(using download: DownloadData) async throws -> [VolumeReference] {
-        let treeURL = apiBaseURL.appending(path: "git/trees/master")
-            .appending(queryItems: [URLQueryItem(name: "recursive", value: "1")])
-        let treeData = try await download(treeURL)
-        let repositoryTree = try JSONDecoder().decode(GitHubTreeResponse.self, from: treeData)
-        guard !repositoryTree.truncated else {
-            throw URLError(.cannotParseResponse)
-        }
+        let repositoryTree = try await repository.tree("master", recursive: true, using: download)
         guard
             let licenseFile = repositoryTree.tree.first(where: {
                 $0.path == "LICENSE" && $0.type == "blob"
@@ -126,7 +87,7 @@ nonisolated struct ChinesePoetrySource {
         else {
             return []
         }
-        let licenseAPIURL = apiBaseURL.appending(path: "license")
+        let licenseAPIURL = repository.api.appending(path: "license")
             .appending(queryItems: [URLQueryItem(name: "ref", value: repositoryTree.sha)])
         let licenseResponse = try JSONDecoder().decode(
             GitHubLicenseResponse.self, from: await download(licenseAPIURL))
@@ -142,11 +103,11 @@ nonisolated struct ChinesePoetrySource {
             $0.path == "四书五经/README.md" && $0.type == "blob"
         }) {
             bookTitlesByFileName = try await parseBookTitles(
-                in: fetchBlobData(readmeFile.sha, using: download))
+                in: repository.blob(readmeFile.sha, using: download))
         }
-        let editionURL = fileBaseURL.appending(path: repositoryTree.sha)
+        let editionURL = repository.edition(repositoryTree.sha)
         return repositoryTree.tree.compactMap { entry in
-            guard let category = entry.passageCategory else {
+            guard let category = passageCategory(for: entry) else {
                 return nil
             }
             let sourceURL = editionURL.appending(path: entry.path)

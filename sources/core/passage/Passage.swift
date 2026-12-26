@@ -2,7 +2,26 @@ import Foundation
 
 /// The text selected for one typing exercise, either a complete work or an excerpt.
 nonisolated struct Passage: Equatable {
-    let text: String
+    /// The loaded text before shuffling, used for source matching and restoring the order.
+    let originalText: String
+    private var shuffledText: String?
+
+    /// The exact character order displayed and scored for this attempt.
+    var text: String {
+        shuffledText ?? originalText
+    }
+
+    var isShuffled: Bool {
+        shuffledText != nil
+    }
+
+    /// A different order requires at least two distinct non-whitespace characters.
+    var canShuffle: Bool {
+        guard let first = text.first(where: { !$0.isWhitespace }) else {
+            return false
+        }
+        return text.contains { !$0.isWhitespace && $0 != first }
+    }
 
     /// The category for this exercise. The same novel can provide both dialogue and quotes.
     let category: PassageCategory?
@@ -19,7 +38,7 @@ nonisolated struct Passage: Equatable {
     private(set) var excerptPosition: ExcerptPosition?
 
     var fingerprint: PassageFingerprint {
-        PassageFingerprint(text, position: excerptPosition)
+        PassageFingerprint(originalText, position: excerptPosition)
     }
 
     var characterCount: Int {
@@ -30,7 +49,7 @@ nonisolated struct Passage: Equatable {
     ///
     /// - Parameter builtInText: The practice text without headings or separators.
     init(builtInText: String) {
-        text = builtInText
+        originalText = builtInText
         category = nil
         metadata = nil
         isExcerpt = false
@@ -72,6 +91,42 @@ nonisolated struct Passage: Equatable {
             .joined(separator: "\n")
     }
 
+    /// Shuffles Swift characters, including punctuation, while keeping whitespace in place.
+    ///
+    /// - Returns: A copy with a new practice order, or the same passage if no other order exists.
+    func shufflingCharacters() -> Passage {
+        let characters = Array(text)
+        let positions = characters.indices.filter { !characters[$0].isWhitespace }
+        guard let first = positions.first,
+            let different = positions.first(where: { characters[$0] != characters[first] })
+        else {
+            return self
+        }
+
+        var reordered = characters
+        for (destination, source) in zip(positions, positions.shuffled()) {
+            reordered[destination] = characters[source]
+        }
+        // A random permutation can leave the text unchanged, especially in short exercises.
+        if reordered == characters {
+            reordered.swapAt(first, different)
+        }
+
+        var passage = self
+        let result = String(reordered)
+        passage.shuffledText = result == originalText ? nil : result
+        return passage
+    }
+
+    /// Restores the order from the source without reloading or converting the passage.
+    ///
+    /// - Returns: The same passage with its original character order and source details.
+    func restoringOriginalOrder() -> Passage {
+        var passage = self
+        passage.shuffledText = nil
+        return passage
+    }
+
     /// Uses the whole work if it fits. Keeps poems whole and splits prose at natural breaks.
     ///
     /// - Parameter length: The range of character counts the user chose.
@@ -108,7 +163,7 @@ nonisolated struct Passage: Equatable {
     /// - Parameter source: The passage that provides the category and source details.
     private init(excerpt: String, position: ExcerptPosition, from source: Passage) {
         excerptPosition = position
-        text = excerpt
+        originalText = excerpt
         category = source.category
         metadata = source.metadata
         isExcerpt = true
@@ -124,8 +179,8 @@ nonisolated struct Passage: Equatable {
     private init(
         normalizedText: String, category: PassageCategory?, metadata: PassageMetadata?, isExcerpt: Bool
     ) {
-        self.text = normalizedText.simplifiedChinese
-        wasConvertedToSimplifiedChinese = self.text != normalizedText
+        originalText = normalizedText.simplifiedChinese
+        wasConvertedToSimplifiedChinese = originalText != normalizedText
         self.category = category
         self.metadata = metadata
         self.isExcerpt = isExcerpt

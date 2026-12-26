@@ -7,6 +7,7 @@ struct LoadPassageMenu: View {
 
     @State private var isPassageEditorPresented = false
     @State private var isOnlinePassagePresented = false
+    @State private var isBuiltInPassagePresented = false
     @State private var isPassageOptionsPresented = false
 
     var body: some View {
@@ -27,10 +28,9 @@ struct LoadPassageMenu: View {
                     isPassageOptionsPresented = false
                     isOnlinePassagePresented = true
                 }
-                PassageOption(title: "内置短文", systemImage: "books.vertical") {
+                PassageOption(title: "内置文章", systemImage: "books.vertical") {
                     isPassageOptionsPresented = false
-                    let text = PracticeConfiguration.randomPassageText(excluding: currentPassageText)
-                    onStartSession(PracticeSession(passageText: text))
+                    isBuiltInPassagePresented = true
                 }
             }
             .fixedSize()
@@ -43,6 +43,11 @@ struct LoadPassageMenu: View {
         }
         .sheet(isPresented: $isOnlinePassagePresented) {
             OnlinePassageSheet(currentPassageText: currentPassageText) { passage in
+                onStartSession(PracticeSession(passage: passage))
+            }
+        }
+        .sheet(isPresented: $isBuiltInPassagePresented) {
+            BuiltInPassageSheet { passage in
                 onStartSession(PracticeSession(passage: passage))
             }
         }

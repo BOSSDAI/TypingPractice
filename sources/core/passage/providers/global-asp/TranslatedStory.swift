@@ -3,7 +3,7 @@ import Foundation
 /// Chinese translations in Global ASP. The Chinese directory supplies the per-story
 /// license URL, and the story itself supplies the original and translation credits.
 nonisolated struct TranslatedStory {
-    private static let repository = GitHubCollection(name: "global-asp/global-asp")
+    static let repository = GitHubCollection(name: "global-asp/global-asp")
     private static let approvedLicenses = [
         "https://creativecommons.org/licenses/by/3.0/",
         "https://creativecommons.org/licenses/by/4.0/",
@@ -12,6 +12,11 @@ nonisolated struct TranslatedStory {
     let file: GitHubCollection.Entry
     let revision: String
     let license: String
+
+    // Prioritize memoir and biography cues without excluding new or unfamiliar titles.
+    var proseHint: Int {
+        file.path.containsMarkup("我|家|亲|父|母|奶奶|爷爷|那天|那一|回忆|：") ? 1 : 0
+    }
 
     /// Reads only the Chinese index and directory metadata, without downloading the stories.
     ///
@@ -79,7 +84,8 @@ nonisolated struct TranslatedStory {
         }
         let narrative =
             text.containsMarkup(#"\d{4}年.{0,15}(?:出生|去世|逝世)"#)
-            || (sections.filter { $0.replaceMarkup("“[^”]*”", with: "").contains("我") }.count > sections.count / 2
+            || (sections.filter { $0.replaceMarkup("“[^”]*”", with: "").contains("我") }.count
+                > sections.count / 2
                 && !text.hasPrefix("从前") && !author.lowercased().contains("folktale"))
         guard narrative || text.containsMarkup("从前|故事|有一天|一天|后来|那天|有一|终于|突然|妈妈|爸爸") else {
             return nil

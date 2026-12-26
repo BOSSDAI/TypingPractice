@@ -36,7 +36,7 @@ struct WikiPassageProvider: PassageProvider {
     var categories: Set<PassageCategory> { Set(roots.keys) }
 
     private var alternative: ChinesePoetrySearch?
-    private var retryWikisourceAfter: ContinuousClock.Instant?
+    private var preferAlternativeUntil: ContinuousClock.Instant?
     private var directories: [PassageCategory: Directory] = [:]
     private var searchStartTime: ContinuousClock.Instant?
 
@@ -86,6 +86,7 @@ struct WikiPassageProvider: PassageProvider {
         try Task.checkCancellation()
         let now = ContinuousClock.now
         if searchStartTime == nil || now - (searchStartTime ?? now) > .seconds(600) {
+            preferAlternativeUntil = nil
             alternative?.reset()
             searchStartTime = now
             directories = roots.mapValues { Directory(roots: $0, randomStart: randomStart) }
@@ -96,11 +97,13 @@ struct WikiPassageProvider: PassageProvider {
         let fallback = categories.subtracting(selected)
         let reserve = fallback.isEmpty ? 0 : min(3, requestLimit / 2)
         var context = PassageSearchContext(remaining: requestLimit, exclusions: excludedTexts)
-        if let retryWikisourceAfter, retryWikisourceAfter > now,
-            alternative?.hasMore(in: selected) == true
+        // After a successful switch, try one more volume before waiting on either wiki.
+        // A miss or a network change still allows the normal search in this same draw.
+        if let preferAlternativeUntil, preferAlternativeUntil > now,
+            let passage = try await searchAlternative(
+                in: selected, length: length, context: &context, reserve: max(0, requestLimit - 1))
         {
-            context.failedSites.insert(.wikisource)
-            context.failure = URLError(.resourceUnavailable)
+            return .found(passage)
         }
         for (group, floor) in [(selected, reserve), (fallback, 0), (selected, 0)] {
             if let passage = try await searchWikis(
@@ -112,6 +115,7 @@ struct WikiPassageProvider: PassageProvider {
                 let passage = try await searchAlternative(
                     in: group, length: length, context: &context, reserve: floor)
             {
+                preferAlternativeUntil = ContinuousClock.now + .seconds(30)
                 return .found(passage)
             }
         }
@@ -206,9 +210,6 @@ struct WikiPassageProvider: PassageProvider {
                         throw error
                     }
                     // Only this copy dequeued the page. Retry the same cursor on the next draw.
-                    if site == .wikisource {
-                        retryWikisourceAfter = ContinuousClock.now + .seconds(30)
-                    }
                     context.failedSites.insert(site)
                     context.failure = error
                     continue
@@ -233,7 +234,8 @@ struct WikiPassageProvider: PassageProvider {
         in group: Set<PassageCategory>, length: PassageLengthSelection,
         context: inout PassageSearchContext, reserve: Int
     ) async throws -> Passage? {
-        let order: [PassageCategory] = length.range.upperBound <= 100
+        // Short exercises can use a whole poem. Longer ranges favor continuous prose.
+        let order: [PassageCategory] = length.range.upperBound <= 2 * PassageLengthSelection.step
             ? [.classicalPoetry, .classicalProse] : [.classicalProse, .classicalPoetry]
         var budget = context.remaining - reserve
         defer { context.remaining = budget + reserve }
@@ -241,6 +243,9 @@ struct WikiPassageProvider: PassageProvider {
             while budget > 0 && ContinuousClock.now < context.deadline {
                 let before = budget
                 for category in order where group.contains(category) && budget > 0 {
+                    guard ContinuousClock.now < context.deadline else {
+                        break
+                    }
                     guard alternative?.hasMore(in: [category]) == true else {
                         continue
                     }

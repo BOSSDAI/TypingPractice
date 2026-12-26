@@ -36,9 +36,41 @@ struct OnlineFailoverTests {
 
         let second = try #require(picker.confirmPreview())
         #expect(Set([first.text, second.text]) == ["风。", "云。"])
+        #expect(wiki.requestedQueries.count == 2)
         #expect(second.category == first.category)
         #expect(second.metadata?.url.host == "github.com")
         #expect(PracticeSession(passage: second).passage == second)
+    }
+
+    @Test("A redraw tries the wikis again when the independent volume has no new text")
+    func recoverPrimarySource() async throws {
+        let wiki = CatalogStub()
+        wiki.responseHandler = { _, _ in throw URLError(.timedOut) }
+        let download = chinesePoetryFixture(
+            contents: """
+                {"chapter":"甲","paragraphs":["風。"]}
+                """)
+        var provider = WikiPassageProvider(
+            client: wiki, roots: [.classicalProse: [.category("文")]],
+            alternative: ChinesePoetrySearch(download: download))
+        let length = try #require(PassageLengthSelection(upperBound: 50))
+        let first = try await provider.findPassage(
+            preferredCategories: [], length: length, excluding: [])
+        guard case .found(let passage) = first else {
+            Issue.record("No independent match")
+            return
+        }
+
+        wiki.responseHandler = { _, _ in WikiBatch(pages: [makeProseRevision("遊記", "雲。")]) }
+        let second = try await provider.findPassage(
+            preferredCategories: [], length: length, excluding: [passage.text])
+
+        guard case .found(let recovered) = second else {
+            Issue.record("Missing match from the recovered source")
+            return
+        }
+        #expect(recovered.text == "云。")
+        #expect(wiki.requestedQueries.count == 2)
     }
 
     @Test("Retry after a complete outage keeps the selected category and character range")
@@ -83,8 +115,12 @@ struct OnlineFailoverTests {
         defer { defaults.removePersistentDomain(forName: suite) }
         let wiki = CatalogStub()
         wiki.responseHandler = { _, _ in throw URLError(.timedOut) }
+        // Exercise the default all-category search at 500 and isolate each endpoint at the extremes.
+        let useDefaults = upperBound == PassageLengthSelection.defaultUpperBound
+        let roots =
+            useDefaults ? WikiPassageCatalog.queriesByCategory : [category: [.category("目录")]]
         let provider = WikiPassageProvider(
-            client: wiki, roots: [category: [.category("目录")]], alternative: ChinesePoetrySearch())
+            client: wiki, roots: roots, alternative: ChinesePoetrySearch())
         let picker = OnlinePassagePicker(
             currentPassageText: "", userDefaults: defaults, provider: provider)
         let length = try #require(PassageLengthSelection(upperBound: upperBound))
@@ -95,6 +131,7 @@ struct OnlineFailoverTests {
         let first = try #require(picker.previewPassage)
         #expect(first.category == category)
         #expect(length.range.contains(first.characterCount))
+        #expect(wiki.requestedQueries.count == (useDefaults ? 2 : 1))
 
         picker.requestAnotherPassage()
         await picker.loadPreview()

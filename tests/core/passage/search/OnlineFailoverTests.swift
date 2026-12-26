@@ -34,7 +34,7 @@ struct OnlineFailoverTests {
         picker.requestAnotherPassage()
         await picker.loadPreview()
 
-        let second = try #require(picker.previewPassage)
+        let second = try #require(picker.confirmPreview())
         #expect(Set([first.text, second.text]) == ["风。", "云。"])
         #expect(second.category == first.category)
         #expect(second.metadata?.url.host == "github.com")
@@ -99,7 +99,7 @@ struct OnlineFailoverTests {
         picker.requestAnotherPassage()
         await picker.loadPreview()
 
-        let second = try #require(picker.previewPassage)
+        let second = try #require(picker.confirmPreview())
         #expect(second.text != first.text)
         #expect(second.category == category)
         #expect(length.range.contains(second.characterCount))

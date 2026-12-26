@@ -12,6 +12,38 @@ final class OnlinePassagePickerTests {
         UserDefaults(suiteName: suiteName)?.removePersistentDomain(forName: suiteName)
     }
 
+    @Test("Only confirming a preview records the exercise and its character range")
+    func recordConfirmedPassage() async throws {
+        let picker = try makePicker(currentPassageText: provider.poemText)
+        let settings = try #require(UserDefaults(suiteName: suiteName))
+        let recent = RecentPassages(defaults: settings)
+        picker.selectLength(50)
+
+        await picker.loadPreview()
+
+        #expect(recent.fingerprints.isEmpty)
+
+        let passage = try #require(picker.confirmPreview())
+
+        #expect(recent.fingerprints == [passage.fingerprint])
+        #expect(recent.fingerprints.first?.position?.range == 0..<40)
+    }
+
+    @Test("Reloading moves a selection to the front of the last ten distinct passages")
+    func limitRecentPassages() throws {
+        let settings = try #require(UserDefaults(suiteName: suiteName))
+        let recent = RecentPassages(defaults: settings)
+        let passages = (0...10).map { Passage(text: String($0)) }
+        passages.forEach { recent.record($0) }
+
+        recent.record(passages[1])
+
+        #expect(recent.fingerprints.count == 10)
+        #expect(recent.fingerprints.first == passages[1].fingerprint)
+        #expect(recent.fingerprints.last == passages[2].fingerprint)
+        #expect(!recent.fingerprints.contains(passages[0].fingerprint))
+    }
+
     @Test("Reopening the picker restores the last valid length and categories")
     func restorePreferences() throws {
         let picker = try makePicker()

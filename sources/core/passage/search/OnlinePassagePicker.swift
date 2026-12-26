@@ -86,6 +86,17 @@ final class OnlinePassagePicker {
         resetPreview()
     }
 
+    /// Confirms the displayed selection and records it for future draws.
+    ///
+    /// - Returns: The preview to load, or nil while a replacement is pending or unavailable.
+    func confirmPreview() -> Passage? {
+        guard searchState != .searching, let previewPassage else {
+            return nil
+        }
+        RecentPassages(defaults: userDefaults).record(previewPassage)
+        return previewPassage
+    }
+
     /// Tries to find another passage. Keeps the current preview if none is available.
     func requestAnotherPassage() {
         searchState = .searching

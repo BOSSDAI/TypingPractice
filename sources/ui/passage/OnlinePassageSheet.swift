@@ -63,7 +63,7 @@ struct OnlinePassageSheet: View {
                 .disabled(picker.searchState != .foundMatch)
             }
             Button("载入") {
-                guard let passage = picker.previewPassage, picker.searchState != .searching else {
+                guard let passage = picker.confirmPreview() else {
                     return
                 }
                 onLoad(passage)

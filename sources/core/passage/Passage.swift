@@ -16,6 +16,12 @@ nonisolated struct Passage: Equatable {
     /// Tracks whether any characters changed when converting to Simplified Chinese.
     let wasConvertedToSimplifiedChinese: Bool
 
+    private(set) var excerptPosition: ExcerptPosition?
+
+    var fingerprint: PassageFingerprint {
+        PassageFingerprint(text, position: excerptPosition)
+    }
+
     var characterCount: Int {
         text.count
     }
@@ -61,7 +67,7 @@ nonisolated struct Passage: Equatable {
     /// - Parameter excludedTexts: The current practice text and any previews already shown.
     /// - Returns: A passage in the selected range, or `nil` if none fits.
     func selectPassage(
-        for length: PassageLengthSelection, excluding excludedTexts: Set<String> = []
+        for length: PassageLengthSelection, excluding excludedTexts: PassageExclusions = []
     ) -> Passage? {
         guard let category, metadata != nil else {
             return nil
@@ -76,19 +82,21 @@ nonisolated struct Passage: Equatable {
             return self
         }
         guard count >= length.range.lowerBound,
-            let excerpt = PassageExcerptSelector(text: text, excluding: excludedTexts)
+            let selection = PassageExcerptSelector(text: text, excluding: excludedTexts)
                 .selectExcerpt(for: length)
         else {
             return nil
         }
-        return Passage(excerpt: excerpt, from: self)
+        return Passage(excerpt: selection.text, position: selection.position, from: self)
     }
 
     /// Copies the conversion flag because the source text is already in Simplified Chinese.
     ///
     /// - Parameter excerpt: The part of the source text chosen for practice.
+    /// - Parameter position: Character offsets in the normalized source.
     /// - Parameter source: The passage that provides the category and source details.
-    private init(excerpt: String, from source: Passage) {
+    private init(excerpt: String, position: ExcerptPosition, from source: Passage) {
+        excerptPosition = position
         text = excerpt
         category = source.category
         metadata = source.metadata

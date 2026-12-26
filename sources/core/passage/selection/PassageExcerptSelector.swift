@@ -1,13 +1,17 @@
+import Foundation
+
 /// Counts Swift characters in each excerpt the same way the practice session does.
 nonisolated struct PassageExcerptSelector {
+    private let source: Data
     private let characters: [Character]
-    private let excludedTexts: Set<String>
+    private let excludedTexts: PassageExclusions
 
     /// Keeps spaces and line breaks when preparing the text for selection.
     ///
     /// - Parameter text: The cleaned text of one work in Simplified Chinese.
     /// - Parameter excludedTexts: Text already in use or shown in this preview window.
-    init(text: String, excluding excludedTexts: Set<String> = []) {
+    init(text: String, excluding excludedTexts: PassageExclusions = []) {
+        source = PassageFingerprint(text).digest
         characters = Array(text)
         self.excludedTexts = excludedTexts
     }
@@ -16,16 +20,15 @@ nonisolated struct PassageExcerptSelector {
     ///
     /// - Parameter length: The range of character counts the user chose.
     /// - Returns: The longest excerpt that fits, or `nil` if none fits. Picks randomly among ties.
-    func selectExcerpt(for length: PassageLengthSelection) -> String? {
-        let paragraphRanges = findSegmentRanges(for: .paragraph)
-        if let range = findBestRange(in: paragraphRanges, matching: length.range) {
-            return String(characters[range])
-        }
-        let sentenceRanges = findSegmentRanges(for: .sentence)
-        guard let range = findBestRange(in: sentenceRanges, matching: length.range) else {
+    func selectExcerpt(for length: PassageLengthSelection)
+        -> (text: String, position: ExcerptPosition)?
+    {
+        let range = findBestRange(in: findSegmentRanges(for: .paragraph), matching: length.range)
+            ?? findBestRange(in: findSegmentRanges(for: .sentence), matching: length.range)
+        guard let range else {
             return nil
         }
-        return String(characters[range])
+        return (String(characters[range]), ExcerptPosition(source: source, range: range))
     }
 
     // MARK: - Paragraph and Sentence Boundaries
@@ -122,7 +125,8 @@ nonisolated struct PassageExcerptSelector {
             for last in (start..<end).reversed() {
                 let range = lowerBound..<segmentRanges[last].upperBound
                 guard range.count >= bestLength else { break }
-                if !excludedTexts.isEmpty && excludedTexts.contains(String(characters[range])) {
+                let position = ExcerptPosition(source: source, range: range)
+                if excludedTexts.contains(String(characters[range]), at: position) {
                     continue
                 }
                 if range.count > bestLength {

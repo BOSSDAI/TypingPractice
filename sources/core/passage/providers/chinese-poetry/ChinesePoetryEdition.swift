@@ -22,7 +22,7 @@ nonisolated struct ChinesePoetryEdition {
     /// - Throws: A decoding error for invalid JSON or a cancellation error.
     @concurrent
     func selectPassage(
-        for length: PassageLengthSelection, excluding exclusions: Set<String>
+        for length: PassageLengthSelection, excluding exclusions: PassageExclusions
     ) async throws -> Passage? {
         try Task.checkCancellation()
         let json = try JSONSerialization.jsonObject(with: volumeData)

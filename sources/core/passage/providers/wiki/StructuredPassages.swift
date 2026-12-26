@@ -12,7 +12,7 @@ nonisolated extension WikisourceEdition {
     /// - Returns: A passage credited to this edition and linked to the chapter revision,
     ///   or `nil` if the chapter is unsupported or no eligible exchange fits.
     func conversation(
-        in chapter: WikiRevision, length: PassageLengthSelection, excluding: Set<String>
+        in chapter: WikiRevision, length: PassageLengthSelection, excluding: PassageExclusions
     ) -> Passage? {
         guard chapter.site == page.site, chapters.contains(chapter.title),
             !chapter.source.containsMarkup(WikisourceMarkupPattern.unsupportedConversationMarkup)
@@ -63,7 +63,7 @@ nonisolated extension WikiRevision {
     /// - Parameter excluding: Practice and preview texts to skip after conversion to Simplified Chinese.
     /// - Returns: A passage linked to this revision, or `nil` if the page or paragraph
     ///   is unsupported, the paragraph falls outside the range, or its text is excluded.
-    func encyclopediaEntry(length: PassageLengthSelection, excluding: Set<String>) -> Passage? {
+    func encyclopediaEntry(length: PassageLengthSelection, excluding: PassageExclusions) -> Passage? {
         guard site == .wikipedia, !title.containsMarkup(WikisourceMarkupPattern.excludedArticleTitle),
             !source.containsMarkup(WikisourceMarkupPattern.excludedArticleTemplate)
         else {

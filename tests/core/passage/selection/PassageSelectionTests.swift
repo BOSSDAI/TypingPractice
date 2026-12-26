@@ -48,6 +48,21 @@ struct PassageSelectionTests {
         #expect(source.selectPassage(for: length, excluding: [source.text, first, last]) == nil)
     }
 
+    @Test("Moving by one short sentence does not count as a new excerpt")
+    func skipOverlappingExcerpts() throws {
+        let length = try #require(PassageLengthSelection(upperBound: 100))
+        let text = "山。" + sentence(97) + "水。"
+        let source = try makePassage(text)
+        let first = try #require(source.selectPassage(for: length))
+        var exclusions: PassageExclusions = []
+        exclusions.insert(first.fingerprint)
+
+        let second = source.selectPassage(for: length, excluding: exclusions)
+
+        #expect(first.excerptPosition?.range.count == 99)
+        #expect(second == nil)
+    }
+
     @Test("A complete paragraph outranks a longer sentence from another paragraph")
     func preferWholeParagraph() throws {
         let length = try #require(PassageLengthSelection(upperBound: 50))

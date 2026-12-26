@@ -25,7 +25,7 @@ final class OnlinePassagePicker {
     private let userDefaults: UserDefaults
     private var activeProvider: any PassageProvider
     private let currentPassageText: String
-    private var previewedPassageTexts: Set<String> = []
+    private var exclusions: PassageExclusions = []
 
     private static let selectedCharacterLimitKey = "randomPassage.upperBound"
     private static let selectedCategoriesKey = "randomPassage.categories"
@@ -41,6 +41,7 @@ final class OnlinePassagePicker {
         provider: any PassageProvider
     ) {
         self.currentPassageText = currentPassageText
+        exclusions = [currentPassageText]
         self.userDefaults = userDefaults
         activeProvider = provider
         let availableCategories = provider.categories
@@ -105,7 +106,7 @@ final class OnlinePassagePicker {
         do {
             let searchResult = try await pendingProvider.findPassage(
                 preferredCategories: selectedCategories, length: lengthSelection,
-                excluding: previewedPassageTexts.union([currentPassageText]))
+                excluding: exclusions)
             guard !Task.isCancelled, requestID == previewRequestID else { return }
             activeProvider = pendingProvider
             switch searchResult {
@@ -114,7 +115,7 @@ final class OnlinePassagePicker {
             case .exhausted:
                 searchState = .exhausted
             case .found(let matchingPassage):
-                previewedPassageTexts.insert(matchingPassage.text)
+                exclusions.insert(matchingPassage.fingerprint)
                 previewPassage = matchingPassage
                 searchState = .foundMatch
             }
@@ -128,7 +129,7 @@ final class OnlinePassagePicker {
     private func resetPreview() {
         previewPassage = nil
         activeProvider.resetSearch()
-        previewedPassageTexts.removeAll()
+        exclusions = [currentPassageText]
         requestAnotherPassage()
     }
 }

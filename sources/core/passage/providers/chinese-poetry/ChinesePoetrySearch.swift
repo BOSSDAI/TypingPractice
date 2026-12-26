@@ -42,7 +42,7 @@ struct ChinesePoetrySearch {
     /// - Returns: A match, or nil when the budget or this volume yielded none.
     /// - Throws: Transport, decoding and cancellation errors.
     mutating func findNextPassage(
-        in category: PassageCategory, length: PassageLengthSelection, excluding: Set<String>,
+        in category: PassageCategory, length: PassageLengthSelection, excluding: PassageExclusions,
         remaining: inout Int
     ) async throws -> Passage? {
         if pending == nil {

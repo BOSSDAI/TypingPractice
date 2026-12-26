@@ -22,7 +22,7 @@ protocol PassageProvider {
     /// - Throws: A cancellation error or an error fetching or decoding a page.
     mutating func findPassage(
         preferredCategories: Set<PassageCategory>, length: PassageLengthSelection,
-        excluding excludedTexts: Set<String>
+        excluding excludedTexts: PassageExclusions
     ) async throws -> PassageSearchResult
 }
 
@@ -81,7 +81,7 @@ struct WikiPassageProvider: PassageProvider {
     /// - Throws: A cancellation error or a source error if no reachable search can continue.
     mutating func findPassage(
         preferredCategories: Set<PassageCategory>, length: PassageLengthSelection,
-        excluding excludedTexts: Set<String>
+        excluding excludedTexts: PassageExclusions
     ) async throws -> PassageSearchResult {
         try Task.checkCancellation()
         let now = ContinuousClock.now
@@ -161,7 +161,7 @@ struct WikiPassageProvider: PassageProvider {
     }
 
     private mutating func searchWikis(
-        in group: Set<PassageCategory>, length: PassageLengthSelection, excluding: Set<String>,
+        in group: Set<PassageCategory>, length: PassageLengthSelection, excluding: PassageExclusions,
         context: inout PassageSearchContext, reserve: Int
     ) async throws -> Passage? {
         while context.canRequest(reserving: reserve) {
@@ -207,7 +207,7 @@ struct WikiPassageProvider: PassageProvider {
     }
 
     private mutating func searchAlternative(
-        in group: Set<PassageCategory>, length: PassageLengthSelection, excluding: Set<String>,
+        in group: Set<PassageCategory>, length: PassageLengthSelection, excluding: PassageExclusions,
         context: inout PassageSearchContext, reserve: Int
     ) async throws -> Passage? {
         let order: [PassageCategory] = length.range.upperBound <= 100
@@ -337,7 +337,7 @@ private nonisolated struct Directory {
     @concurrent
     mutating func findMatches(
         _ request: CatalogRequest, batch: WikiBatch, category: PassageCategory,
-        length: PassageLengthSelection, excluding: Set<String>
+        length: PassageLengthSelection, excluding: PassageExclusions
     ) async throws -> [String: Passage] {
         let pages = advance(request, with: batch)
         if let parentTitle = request.parentTitle {
@@ -382,7 +382,7 @@ private nonisolated struct Directory {
     /// Recheck the parent edition before using its credits for a linked chapter.
     private mutating func findChapterMatch(
         for parentTitle: String, request: CatalogRequest, pages: [WikiRevision],
-        category: PassageCategory, length: PassageLengthSelection, excluding: Set<String>
+        category: PassageCategory, length: PassageLengthSelection, excluding: PassageExclusions
     ) throws -> [String: Passage] {
         try Task.checkCancellation()
         guard let parent = pages.first(where: { $0.title == parentTitle }),

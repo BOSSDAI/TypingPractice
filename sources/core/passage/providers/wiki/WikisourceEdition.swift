@@ -138,7 +138,7 @@ nonisolated struct WikisourceEdition {
     /// - Parameter excluding: Texts already shown or in use.
     /// - Returns: An eligible passage, or `nil` if no unexcluded text fits.
     func selectPassage(
-        in category: PassageCategory, length: PassageLengthSelection, excluding: Set<String>
+        in category: PassageCategory, length: PassageLengthSelection, excluding: PassageExclusions
     ) -> Passage? {
         guard isCandidate(for: category) else {
             return nil

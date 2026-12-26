@@ -45,8 +45,8 @@ struct PracticeStatistics {
 
     /// 击键（次/秒）
     var keystrokesPerSecond: Double? {
-        elapsedSeconds > 0 && totalKeystrokeCount > 0
-            ? Double(totalKeystrokeCount) / elapsedSeconds : nil
+        Self.calculateKeystrokeRate(
+            totalKeystrokeCount: totalKeystrokeCount, elapsedTime: elapsedTime)
     }
 
     /// 码长（键/字）
@@ -71,16 +71,20 @@ struct PracticeStatistics {
         committedCharacterCount > 0 ? Double(errorCount) / Double(committedCharacterCount) : nil
     }
 
-    /// 用时（秒）
-    private var elapsedSeconds: Double {
-        elapsedTime / .seconds(1)
-    }
-
     // MARK: - Shared Calculations
 
     /// The live display and the completed attempt's graph use the same running average.
-    static func calculateSpeed(correctCharacterCount: Int, elapsedTime: Duration) -> Double? {
+    nonisolated static func calculateSpeed(correctCharacterCount: Int, elapsedTime: Duration)
+        -> Double?
+    {
         let seconds = elapsedTime / .seconds(1)
         return seconds > 0 ? Double(correctCharacterCount) * 60 / seconds : nil
+    }
+
+    nonisolated static func calculateKeystrokeRate(totalKeystrokeCount: Int, elapsedTime: Duration)
+        -> Double?
+    {
+        let seconds = elapsedTime / .seconds(1)
+        return seconds > 0 && totalKeystrokeCount > 0 ? Double(totalKeystrokeCount) / seconds : nil
     }
 }

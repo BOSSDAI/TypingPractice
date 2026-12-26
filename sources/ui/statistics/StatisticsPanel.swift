@@ -95,8 +95,7 @@ private struct MetricGrid: View {
                     let formattedValue = metric.formatValue(stats)
                     if metric.shouldShowGraphButton(isCompleted: isCompleted) {
                         MetricGraphButton(
-                            metric: metric, formattedValue: formattedValue,
-                            typingProgress: session.typingProgress)
+                            metric: metric, formattedValue: formattedValue, session: session)
                     } else {
                         MetricValue(metric: metric, formattedValue: formattedValue)
                     }
@@ -139,7 +138,7 @@ private struct MetricValue: View {
 private struct MetricGraphButton: View {
     let metric: PracticeMetric
     let formattedValue: String
-    let typingProgress: [TypingProgress]
+    let session: PracticeSession
     @State private var isHovered = false
     @State private var isGraphPresented = false
 
@@ -166,20 +165,7 @@ private struct MetricGraphButton: View {
         .help("查看趋势图")
         .accessibilityHint("查看趋势图")
         .popover(isPresented: $isGraphPresented) {
-            if metric == .correctCharactersPerMinute {
-                TypingSpeedChart(
-                    samples: TypingSpeedSample.makeSamples(from: typingProgress),
-                    formattedAverage: formattedValue)
-            } else {
-                VStack(spacing: 8) {
-                    Label(metric.title, systemImage: "chart.xyaxis.line")
-                        .font(.headline)
-                    Text("本次平均值：\(formattedValue)")
-                    Text("暂无趋势数据")
-                        .foregroundStyle(.secondary)
-                }
-                .padding()
-            }
+            TypingRateChart(metric: metric, session: session)
         }
     }
 }

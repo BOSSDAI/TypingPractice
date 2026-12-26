@@ -2,11 +2,11 @@ import Charts
 import SwiftUI
 
 /// Uses the same chart coordinates for clicks and mouse movement.
-struct SpeedSelectionOverlay: View {
-    let samples: [TypingSpeedSample]
+struct RateSelectionOverlay: View {
+    let samples: [TypingRateSample]
     let chartProxy: ChartProxy
-    @Binding var hoveredSample: TypingSpeedSample?
-    @Binding var pinnedSample: TypingSpeedSample?
+    @Binding var hoveredSample: TypingRateSample?
+    @Binding var pinnedSample: TypingRateSample?
 
     var body: some View {
         GeometryReader { geometry in
@@ -36,7 +36,7 @@ struct SpeedSelectionOverlay: View {
     }
 
     /// The last sample can fall between whole seconds.
-    private func nearestSample(at x: CGFloat) -> TypingSpeedSample? {
+    private func nearestSample(at x: CGFloat) -> TypingRateSample? {
         guard let targetSeconds = chartProxy.value(atX: x, as: Double.self) else {
             return nil
         }
@@ -47,16 +47,17 @@ struct SpeedSelectionOverlay: View {
     }
 }
 
-/// Shows which speed the user pinned and which one is under the pointer.
-struct SpeedSelection: ChartContent {
-    let sample: TypingSpeedSample
+/// Shows which value the user pinned and which one is under the pointer.
+struct RateSelection: ChartContent {
+    let sample: TypingRateSample
+    let axisLabel: LocalizedStringKey
     let isPinned: Bool
     let endTime: Duration
-    let otherSpeed: Double?
+    let otherValue: Double?
 
     var body: some ChartContent {
         let seconds = sample.elapsedTime / .seconds(1)
-        let speed = sample.correctCharactersPerMinute
+        let value = sample.value
         let color = Color.accentColor
 
         RuleMark(x: .value("用时（秒）", seconds))
@@ -67,7 +68,7 @@ struct SpeedSelection: ChartContent {
                     ? StrokeStyle(lineWidth: 1, dash: [4, 3])
                     : StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [0, 4])
             )
-        PointMark(x: .value("用时（秒）", seconds), y: .value("速度（字/分）", speed))
+        PointMark(x: .value("用时（秒）", seconds), y: .value(axisLabel, value))
             .symbol {
                 Circle()
                     .fill(isPinned ? AnyShapeStyle(.background) : AnyShapeStyle(color.opacity(0.3)))
@@ -78,7 +79,7 @@ struct SpeedSelection: ChartContent {
                 position: labelPosition, spacing: 6,
                 overflowResolution: .init(x: .fit(to: .plot), y: .fit(to: .plot))
             ) {
-                Text(speed, format: .number.precision(.fractionLength(2)))
+                Text(value, format: .number.precision(.fractionLength(2)))
                     .font(.caption.weight(.semibold))
                     .monospacedDigit()
                     .fixedSize()
@@ -93,14 +94,14 @@ struct SpeedSelection: ChartContent {
             }
     }
 
-    /// Put the higher speed above its point and the lower one below to separate nearby labels.
+    /// Put the higher value above its point and the lower one below to separate nearby labels.
     private var labelPosition: AnnotationPosition {
         let useTrailingSide = sample.elapsedTime < endTime / 2
-        guard let otherSpeed else {
+        guard let otherValue else {
             return useTrailingSide ? .trailing : .leading
         }
-        let speed = sample.correctCharactersPerMinute
-        if speed > otherSpeed || (speed == otherSpeed && isPinned) {
+        let value = sample.value
+        if value > otherValue || (value == otherValue && isPinned) {
             return useTrailingSide ? .topTrailing : .topLeading
         }
         return useTrailingSide ? .bottomTrailing : .bottomLeading

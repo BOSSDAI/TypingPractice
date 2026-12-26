@@ -29,12 +29,14 @@ final class PracticeSession {
     /// Stores each score without copying the typed text after every edit.
     private(set) var typingProgress: [TypingProgress] = []
 
+    /// Active time of each counted key, including keys that never produce committed text.
+    private(set) var keystrokeTimes: [Duration] = []
+
     // MARK: - Private Properties
 
     private var adjustedStartTime: ContinuousClock.Instant?
     private var completionTime: ContinuousClock.Instant?
     private var pauseStartTime: ContinuousClock.Instant?
-    private var totalKeystrokeCount = 0
     private var pendingKeystrokeCount = 0
     private var effectiveKeystrokeCount = 0
     private var backspaceCount = 0
@@ -105,7 +107,7 @@ final class PracticeSession {
         pauseStartTime = nil
         adjustedStartTime = nil
         completionTime = nil
-        totalKeystrokeCount = 0
+        keystrokeTimes.removeAll()
         pendingKeystrokeCount = 0
         effectiveKeystrokeCount = 0
         backspaceCount = 0
@@ -123,10 +125,12 @@ final class PracticeSession {
         guard completionTime == nil, !isPaused else {
             return
         }
-        if adjustedStartTime == nil {
+        if let adjustedStartTime {
+            keystrokeTimes.append(adjustedStartTime.duration(to: timestamp))
+        } else {
             adjustedStartTime = timestamp
+            keystrokeTimes.append(.zero)
         }
-        totalKeystrokeCount += 1
         if isBackspace {
             backspaceCount += 1
             pendingKeystrokeCount = max(0, pendingKeystrokeCount - 1)
@@ -239,7 +243,7 @@ final class PracticeSession {
             elapsedTime: adjustedStartTime?.duration(
                 to: completionTime ?? pauseStartTime ?? timestamp)
                 ?? .zero,
-            totalKeystrokeCount: totalKeystrokeCount,
+            totalKeystrokeCount: keystrokeTimes.count,
             effectiveKeystrokeCount: effectiveKeystrokeCount,
             backspaceCount: backspaceCount,
             committedCharacterCount: committedText.count,

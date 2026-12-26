@@ -73,8 +73,7 @@ struct WikiPassageProvider: PassageProvider {
     /// - Parameter excludedTexts: Texts to skip, including the current exercise and prior previews.
     /// - Returns: `found` with a matching passage, `noMatchYet` if the request or time limit
     ///   was reached with pages left to check, or `exhausted` if no pages remain.
-    /// - Throws: `CancellationError` if the task is cancelled, or a MediaWiki client error
-    ///   if a request fails or its response cannot be decoded.
+    /// - Throws: A cancellation error or a source error if no reachable search can continue.
     mutating func findPassage(
         preferredCategories: Set<PassageCategory>, length: PassageLengthSelection,
         excluding excludedTexts: Set<String>
@@ -90,38 +89,93 @@ struct WikiPassageProvider: PassageProvider {
             preferredCategories.isEmpty ? categories : preferredCategories.intersection(categories)
         let fallback = categories.subtracting(selected)
         let reserve = fallback.isEmpty ? 0 : min(3, requestLimit / 2)
-        var remaining = requestLimit
-        let deadline = now + .seconds(12)
+        var context = PassageSearchContext(remaining: requestLimit)
         for (group, floor) in [(selected, reserve), (fallback, 0), (selected, 0)] {
-            while remaining > floor && ContinuousClock.now < deadline {
-                var order = group.shuffled()
-                if group == categories && Bool.random() {
-                    let classicalCategories = WikiPassageCatalog.classicalCategories
-                    order =
-                        order.filter { !classicalCategories.contains($0) }
-                        + order.filter { classicalCategories.contains($0) }
-                }
-                let before = remaining
-                for category in order where remaining > floor && ContinuousClock.now < deadline {
-                    guard var directory = directories[category],
-                        let request = directory.dequeueRequest()
-                    else { continue }
-                    try Task.checkCancellation()
-                    remaining -= 1
-                    let site: WikiSite = category == .encyclopedia ? .wikipedia : .wikisource
-                    let batch = try await client.fetchBatch(
-                        request.query, on: site, after: request.cursor)
-                    try Task.checkCancellation()
-                    let matches = try await directory.findMatches(
-                        request, batch: batch, category: category, length: length,
-                        excluding: excludedTexts)
-                    directories[category] = directory
-                    if let match = matches.values.randomElement() { return .found(match) }
-                }
-                if before == remaining { break }
+            if let passage = try await searchWikis(
+                in: group, length: length, excluding: excludedTexts,
+                context: &context, reserve: floor)
+            {
+                return .found(passage)
             }
         }
-        return directories.values.contains(where: \.hasMore) ? .noMatchYet : .exhausted
+
+        if directories.contains(where: { category, directory in
+            directory.hasMore && !context.failedSites.contains(Self.site(for: category))
+        }) {
+            return .noMatchYet
+        }
+        if let error = context.failure {
+            throw error
+        }
+        return .exhausted
+    }
+
+    /// Shares request limits and source failures across all passes of one `findPassage` call.
+    private struct PassageSearchContext {
+        var remaining: Int
+        let deadline = ContinuousClock.now + .seconds(12)
+        var failedSites: Set<WikiSite> = []
+        var failure: Error?
+
+        func canRequest(reserving reserve: Int) -> Bool {
+            remaining > reserve && ContinuousClock.now < deadline
+        }
+    }
+
+    private static func site(for category: PassageCategory) -> WikiSite {
+        category == .encyclopedia ? .wikipedia : .wikisource
+    }
+
+    private func searchOrder(in group: Set<PassageCategory>) -> [PassageCategory] {
+        let order = group.shuffled()
+        guard group == categories && Bool.random() else {
+            return order
+        }
+        let classical = WikiPassageCatalog.classicalCategories
+        return order.filter { !classical.contains($0) } + order.filter { classical.contains($0) }
+    }
+
+    private mutating func searchWikis(
+        in group: Set<PassageCategory>, length: PassageLengthSelection, excluding: Set<String>,
+        context: inout PassageSearchContext, reserve: Int
+    ) async throws -> Passage? {
+        while context.canRequest(reserving: reserve) {
+            let before = context.remaining
+            for category in searchOrder(in: group) where context.canRequest(reserving: reserve) {
+                let site = Self.site(for: category)
+                guard !context.failedSites.contains(site), var directory = directories[category],
+                    let request = directory.dequeueRequest()
+                else {
+                    continue
+                }
+                try Task.checkCancellation()
+                context.remaining -= 1
+                let batch: WikiBatch
+                do {
+                    batch = try await client.fetchBatch(request.query, on: site, after: request.cursor)
+                } catch {
+                    try Task.checkCancellation()
+                    if error is CancellationError || (error as? URLError)?.code == .cancelled {
+                        throw error
+                    }
+                    // Only this copy dequeued the page. Retry the same cursor on the next draw.
+                    context.failedSites.insert(site)
+                    context.failure = error
+                    continue
+                }
+                try Task.checkCancellation()
+                let matches = try await directory.findMatches(
+                    request, batch: batch, category: category, length: length, excluding: excluding)
+                directories[category] = directory
+                if let match = matches.values.randomElement() {
+                    return match
+                }
+            }
+            if before == context.remaining {
+                break
+            }
+        }
+        return nil
     }
 }
 

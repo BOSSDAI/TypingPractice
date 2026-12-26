@@ -46,12 +46,16 @@ struct ChinesePoetrySearch {
         remaining: inout Int
     ) async throws -> Passage? {
         if pending == nil {
-            let directoryAndLicenseCost = 2
-            guard remaining >= directoryAndLicenseCost else {
+            let discoveryCost = 3  // Directory, license and original book index.
+            guard remaining >= discoveryCost else {
                 return nil
             }
-            remaining -= directoryAndLicenseCost
-            pending = try await ChinesePoetrySource.discoverVolumes(using: download).shuffled()
+            remaining -= discoveryCost
+            let volumes = try await ChinesePoetrySource.discoverVolumes(using: download)
+            // Each accepted Han character or punctuation mark uses at least three UTF-8 bytes.
+            // JSON separators also take more bytes than the newlines they produce.
+            pending = volumes.filter { ($0.byteCount ?? Int.max) >= 3 * length.range.lowerBound }
+                .shuffled()
         }
         guard remaining > 0, let index = pending?.firstIndex(where: { $0.category == category }),
             let volume = pending?[index]

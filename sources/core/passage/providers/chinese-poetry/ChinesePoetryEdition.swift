@@ -74,13 +74,16 @@ nonisolated struct ChinesePoetryEdition {
             title = poemTitle
             author = poet
         case .classicalProse:
-            guard record.keys.count == 2, let chapterTitle = record["chapter"] as? String,
+            guard let bookTitle = volume.bookTitle, record.keys.count == 2,
+                let chapterTitle = record["chapter"] as? String,
                 Self.isName(chapterTitle)
             else {
                 return nil
             }
             collection = "四书五经"
-            title = chapterTitle
+            title =
+                chapterTitle.simplifiedChinese == bookTitle
+                ? bookTitle : "\(bookTitle)·\(chapterTitle)"
             author = nil
         default:
             return nil

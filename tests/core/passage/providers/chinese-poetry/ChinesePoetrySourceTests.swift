@@ -14,6 +14,7 @@ struct ChinesePoetrySourceTests {
         #expect(volumes.map(\.category) == [.classicalPoetry, .classicalProse])
         #expect(poetryVolume.sourceURL.path.hasSuffix("/snapshot/御定全唐詩/json/987.json"))
         #expect(poetryVolume.licenseURL.path.hasSuffix("/snapshot/LICENSE"))
+        #expect(volumes.last?.bookTitle == "新书")
         #expect(volumeData == Data("[]".utf8))
     }
 
@@ -53,13 +54,20 @@ nonisolated func chinesePoetryFixture(
                 {"sha":"snapshot","truncated":false,"tree":[
                 {"type":"blob","path":"LICENSE","sha":"notice"},
                 {"type":"blob","path":"御定全唐詩/json/987.json","sha":"volume"},
-                {"type":"blob","path":"四书五经/new.json","sha":"volume"},
+                {"type":"blob","path":"四书五经/README.md","sha":"index"},
+                {"type":"blob","path":"四书五经/xinshu.json","sha":"volume"},
+                {"type":"blob","path":"四书五经/unknown.json","sha":"volume"},
                 {"type":"blob","path":"四书五经/notes/file.json","sha":"notes"},
                 {"type":"blob","path":"御定全唐詩/json/notes.json","sha":"notes"}]}
                 """
         case "license" where url.query == "ref=snapshot":
             response = """
                 {"sha":"\(licenseBlobID)","license":{"key":"\(licenseKey)"},"content":"\(encodedLicense)"}
+                """
+        case "index":
+            let index = Data("《新书》".utf8).base64EncodedString()
+            response = """
+                {"sha":"index","encoding":"base64","content":"\(index)"}
                 """
         case "volume":
             response = """

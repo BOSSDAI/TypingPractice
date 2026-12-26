@@ -13,6 +13,8 @@ nonisolated struct ChinesePoetrySource {
         let category: PassageCategory
         let sourceURL: URL
         let licenseURL: URL
+        let bookTitle: String?
+        let byteCount: Int?
         fileprivate let blobID: String
 
         /// Downloads the exact file identified by this volume reference.
@@ -21,21 +23,47 @@ nonisolated struct ChinesePoetrySource {
         /// - Returns: The original JSON bytes of the volume.
         /// - Throws: A transport or decoding error if the requested blob is unavailable or invalid.
         func fetchVolumeData(using download: DownloadData) async throws -> Data {
-            struct GitHubBlobResponse: Decodable {
-                let sha: String
-                let encoding: String
-                let content: String
-            }
-            let blobData = try await download(apiBaseURL.appending(path: "git/blobs/\(blobID)"))
-            let blobResponse = try JSONDecoder().decode(GitHubBlobResponse.self, from: blobData)
-            guard blobResponse.sha == blobID, blobResponse.encoding == "base64",
-                let decodedData = Data(
-                    base64Encoded: blobResponse.content, options: .ignoreUnknownCharacters)
-            else {
-                throw URLError(.cannotDecodeContentData)
-            }
-            return decodedData
+            try await fetchBlobData(blobID, using: download)
         }
+    }
+
+    private static func fetchBlobData(_ blobID: String, using download: DownloadData) async throws
+        -> Data
+    {
+        struct GitHubBlobResponse: Decodable {
+            let sha: String
+            let encoding: String
+            let content: String
+        }
+        let blobData = try await download(apiBaseURL.appending(path: "git/blobs/\(blobID)"))
+        let blobResponse = try JSONDecoder().decode(GitHubBlobResponse.self, from: blobData)
+        guard blobResponse.sha == blobID, blobResponse.encoding == "base64",
+            let decodedData = Data(
+                base64Encoded: blobResponse.content, options: .ignoreUnknownCharacters)
+        else {
+            throw URLError(.cannotDecodeContentData)
+        }
+        return decodedData
+    }
+
+    // The collection lists the original classics in Chinese but names each JSON file
+    // in pinyin. Do not infer that an unlisted file is an ancient work from its folder.
+    private static func parseBookTitles(in readmeData: Data) -> [String: String] {
+        let introduction = String(decoding: readmeData, as: UTF8.self).prefix { $0 != "#" }
+        var titlesByFileName: [String: String] = [:]
+        for titleFragment in introduction.split(separator: "《", omittingEmptySubsequences: false)
+            .dropFirst()
+        {
+            let title = String(titleFragment.prefix { $0 != "》" })
+            guard !title.isEmpty, titleFragment.contains("》"),
+                let pinyin = title.applyingTransform(.toLatin, reverse: false)?
+                    .applyingTransform(.stripDiacritics, reverse: false)
+            else {
+                continue
+            }
+            titlesByFileName[pinyin.replacingOccurrences(of: " ", with: "")] = title
+        }
+        return titlesByFileName
     }
 
     private struct GitHubTreeResponse: Decodable {
@@ -43,6 +71,7 @@ nonisolated struct ChinesePoetrySource {
             let path: String
             let sha: String
             let type: String
+            let size: Int?
 
             var passageCategory: PassageCategory? {
                 guard type == "blob", path.hasSuffix(".json") else {
@@ -108,14 +137,28 @@ nonisolated struct ChinesePoetrySource {
         else {
             return []
         }
+        var bookTitlesByFileName: [String: String] = [:]
+        if let readmeFile = repositoryTree.tree.first(where: {
+            $0.path == "四书五经/README.md" && $0.type == "blob"
+        }) {
+            bookTitlesByFileName = try await parseBookTitles(
+                in: fetchBlobData(readmeFile.sha, using: download))
+        }
         let editionURL = fileBaseURL.appending(path: repositoryTree.sha)
         return repositoryTree.tree.compactMap { entry in
             guard let category = entry.passageCategory else {
                 return nil
             }
+            let sourceURL = editionURL.appending(path: entry.path)
+            let bookTitle = bookTitlesByFileName[
+                sourceURL.deletingPathExtension().lastPathComponent]
+            guard category != .classicalProse || bookTitle != nil else {
+                return nil
+            }
             return VolumeReference(
-                category: category, sourceURL: editionURL.appending(path: entry.path),
-                licenseURL: editionURL.appending(path: licenseFile.path), blobID: entry.sha)
+                category: category, sourceURL: sourceURL,
+                licenseURL: editionURL.appending(path: licenseFile.path),
+                bookTitle: bookTitle, byteCount: entry.size, blobID: entry.sha)
         }
     }
 }

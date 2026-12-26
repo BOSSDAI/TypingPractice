@@ -4,7 +4,8 @@ import SwiftUI
 /// Shows the final average and trend for a completed attempt.
 struct TypingRateChart: View {
     private let title: LocalizedStringKey
-    private let average: LocalizedStringKey
+    private let averageLabel: LocalizedStringKey
+    private let overallAverage: Double?
     private let axisLabel: LocalizedStringKey
     private let samples: [TypingRateSample]
     private let emptyMessage: LocalizedStringKey
@@ -15,7 +16,8 @@ struct TypingRateChart: View {
         axisLabel = metric.title
         if metric == .keystrokesPerSecond {
             title = "击键趋势"
-            average = "本次平均值：\(formattedAverage) 次/秒"
+            overallAverage = statistics.keystrokesPerSecond
+            averageLabel = "整篇平均：\(formattedAverage) 次/秒"
             samples = TypingRateSample.keystrokes(
                 from: session.keystrokeTimes, through: statistics.elapsedTime)
             emptyMessage =
@@ -23,7 +25,8 @@ struct TypingRateChart: View {
                 ? "用时为零，无法计算击键频率" : "本次练习未记录击键"
         } else {
             title = "速度趋势"
-            average = "本次平均值：\(formattedAverage) 字/分"
+            overallAverage = statistics.correctCharactersPerMinute
+            averageLabel = "整篇平均：\(formattedAverage) 字/分"
             samples = TypingRateSample.speed(from: session.typingProgress)
             emptyMessage = "用时为零，无法计算速度"
         }
@@ -34,16 +37,20 @@ struct TypingRateChart: View {
             HStack {
                 Label(title, systemImage: "chart.xyaxis.line")
                     .font(.headline)
+                Text("近 \(TypingRateSample.windowSeconds) 秒滑动平均")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 Spacer()
-                Text(average)
+                Text(averageLabel)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
             }
-            if samples.isEmpty {
+            if let overallAverage, !samples.isEmpty {
+                TypingRatePlot(
+                    axisLabel: axisLabel, samples: samples, overallAverage: overallAverage)
+            } else {
                 Text(emptyMessage)
                     .foregroundStyle(.secondary)
-            } else {
-                TypingRatePlot(axisLabel: axisLabel, samples: samples)
             }
         }
         .frame(idealWidth: 440, maxWidth: 440)
@@ -51,17 +58,18 @@ struct TypingRateChart: View {
     }
 }
 
-/// Plots the running average over active practice time, excluding pauses.
+/// Compare the recent rate with a fixed reference for the entire attempt.
 private struct TypingRatePlot: View {
     let axisLabel: LocalizedStringKey
     let samples: [TypingRateSample]
+    let overallAverage: Double
     @State private var hoveredSample: TypingRateSample?
     @State private var pinnedSample: TypingRateSample?
 
     var body: some View {
         if let finalSample = samples.last {
             Chart {
-                RuleMark(y: .value("本次平均值", finalSample.value))
+                RuleMark(y: .value("整篇平均", overallAverage))
                     .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
                     .foregroundStyle(.secondary)
                 ForEach(samples, id: \.elapsedTime) { sample in
@@ -125,7 +133,8 @@ private struct TypingRatePlot: View {
 #Preview("Single Speed Sample") {
     TypingRatePlot(
         axisLabel: PracticeMetric.correctCharactersPerMinute.title,
-        samples: [TypingRateSample(elapsedTime: .milliseconds(500), value: 120)]
+        samples: [TypingRateSample(elapsedTime: .milliseconds(500), value: 120)],
+        overallAverage: 120
     )
     .frame(width: 440)
 }

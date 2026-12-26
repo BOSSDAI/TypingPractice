@@ -20,10 +20,65 @@ struct TypingRateSampleTests {
             samples.map(\.elapsedTime) == [
                 .seconds(1), .seconds(2), .seconds(3), .seconds(4), .milliseconds(4500),
             ])
-        #expect(samples.map(\.value) == [0, 60, 40, 15, 40])
-        #expect(
-            samples.last?.value
-                == session.makeStatisticsSnapshot().correctCharactersPerMinute)
+        #expect(samples.map(\.value) == [0, 60, 40, 20, 60])
+        #expect(session.makeStatisticsSnapshot().correctCharactersPerMinute == 40)
+    }
+
+    @Test("The final three seconds can be slower than the full attempt on both charts")
+    func slowerFinish() {
+        let session = PracticeSession(passageText: "清晨阳光")
+        let start = ContinuousClock.now
+        for _ in 0..<6 {
+            session.recordKeystroke(at: start)
+        }
+        session.recordKeystroke(at: start + .seconds(1))
+        session.updateCommittedText("清晨阳", at: start + .seconds(1))
+        for second in 2...4 {
+            session.recordKeystroke(at: start + .seconds(second))
+        }
+        session.updateCommittedText("清晨阳光", at: start + .seconds(4))
+
+        let stats = session.makeStatisticsSnapshot()
+        let speed = TypingRateSample.speed(from: session.typingProgress)
+        let keys = TypingRateSample.keystrokes(
+            from: session.keystrokeTimes, through: stats.elapsedTime)
+
+        #expect(speed.map(\.value) == [180, 90, 60, 20])
+        #expect(keys.map(\.value) == [7, 4, 3, 1])
+        #expect(stats.correctCharactersPerMinute == 60)
+        #expect(stats.keystrokesPerSecond == 2.5)
+    }
+
+    @Test("A fractional finish slides the window by the exact fraction for both charts")
+    func fractionalWindow() {
+        let times: [Duration] = [
+            .zero, .milliseconds(1500), .milliseconds(1501), .milliseconds(4500),
+        ]
+        let progress = times.enumerated().map {
+            TypingProgress(elapsedTime: $0.element, correctCharacterCount: $0.offset + 1)
+        }
+
+        let speed = TypingRateSample.speed(from: progress)
+        let keys = TypingRateSample.keystrokes(from: times, through: .milliseconds(4500))
+
+        #expect(speed.map(\.value) == [60, 90, 60, 40, 40])
+        #expect(keys.last?.value == 2.0 / 3)
+        #expect(keys.last?.elapsedTime == .milliseconds(4500))
+    }
+
+    @Test("Idle windows and a net loss of correct characters plot zero")
+    func zeroRates() {
+        let progress = [
+            TypingProgress(elapsedTime: .seconds(1), correctCharacterCount: 3),
+            TypingProgress(elapsedTime: .seconds(4), correctCharacterCount: 1),
+            TypingProgress(elapsedTime: .seconds(5), correctCharacterCount: 4),
+        ]
+
+        let speed = TypingRateSample.speed(from: progress)
+        let keys = TypingRateSample.keystrokes(from: [.zero], through: .seconds(5))
+
+        #expect(speed.map(\.value) == [180, 90, 60, 0, 20])
+        #expect(keys.map(\.value) == [1, 0.5, 1.0 / 3, 0, 0])
     }
 
     @Test(

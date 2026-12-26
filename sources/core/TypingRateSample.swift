@@ -1,5 +1,7 @@
-/// One point on a running average curve, excluding paused time.
+/// One point on the trailing average curve, excluding paused time.
 struct TypingRateSample: Equatable {
+    static let windowSeconds = 3
+
     let elapsedTime: Duration
     let value: Double
 
@@ -16,29 +18,40 @@ struct TypingRateSample: Equatable {
     {
         guard !times.isEmpty else { return [] }
         return makeSamples(
-            from: times.enumerated().lazy.map { ($0.element, $0.offset + 1) },
+            from: times.indices.lazy.map { (times[$0], $0 + 1) },
             through: finishTime, calculateRate: PracticeStatistics.calculateKeystrokeRate)
     }
 
-    /// Include every event on a whole second before sampling it, and the exact finish once.
+    /// Each cursor advances once through the cumulative counts, including at a fractional finish.
     private static func makeSamples(
-        from events: some Sequence<(Duration, Int)>, through finishTime: Duration,
+        from events: some Collection<(Duration, Int)>, through finishTime: Duration,
         calculateRate: (Int, Duration) -> Double?
     ) -> [TypingRateSample] {
+        let window = Duration.seconds(windowSeconds)
         var samples: [TypingRateSample] = []
-        var events = events.makeIterator()
-        var next = events.next()
-        var count = 0
+        var leading = events[...]
+        var trailing = events[...]
+        var endCount = 0
+        var startCount = 0
         var elapsedTime = Duration.zero
         while elapsedTime < finishTime {
             elapsedTime = min(elapsedTime + .seconds(1), finishTime)
-            while let (time, newCount) = next, time <= elapsedTime {
-                count = newCount
-                next = events.next()
+            while let (time, count) = leading.first, time <= elapsedTime {
+                endCount = count
+                leading.removeFirst()
             }
-            if let value = calculateRate(count, elapsedTime) {
-                samples.append(TypingRateSample(elapsedTime: elapsedTime, value: value))
+            // Include the first key at time zero until the first full window has passed.
+            if elapsedTime > window {
+                while let (time, count) = trailing.first, time <= elapsedTime - window {
+                    startCount = count
+                    trailing.removeFirst()
+                }
             }
+
+            // Deleting earlier correct text can reduce the score. Show zero for no net progress.
+            let gain = max(0, endCount - startCount)
+            let value = calculateRate(gain, min(elapsedTime, window)) ?? 0
+            samples.append(TypingRateSample(elapsedTime: elapsedTime, value: value))
         }
         return samples
     }

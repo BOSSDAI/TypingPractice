@@ -73,7 +73,7 @@ struct PracticeStatistics {
 
     // MARK: - Shared Calculations
 
-    /// The live display and the completed attempt's graph use the same running average.
+    /// Use the same units for the full attempt and for a chart window.
     nonisolated static func calculateSpeed(correctCharacterCount: Int, elapsedTime: Duration)
         -> Double?
     {

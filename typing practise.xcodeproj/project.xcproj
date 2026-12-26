@@ -26,6 +26,7 @@
       ],
     },
     { "kind": "folder", "path": "sources", "target-membership": [ "TypingPractice" ] },
+    { "kind": "folder", "path": "internal_passages", "target-membership": [ "TypingPractice" ] },
     { "kind": "folder", "path": "tests", "target-membership": [ "TypingPracticeTests" ] },
     {
       "kind": "group",

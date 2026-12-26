@@ -26,7 +26,18 @@ nonisolated struct Passage: Equatable {
         text.count
     }
 
-    /// Creates a passage from text the user entered or the app provides.
+    /// Keeps the exact characters in a built-in exercise, including distinct forms like 著 and 着.
+    ///
+    /// - Parameter builtInText: The practice text without headings or separators.
+    init(builtInText: String) {
+        text = builtInText
+        category = nil
+        metadata = nil
+        isExcerpt = false
+        wasConvertedToSimplifiedChinese = false
+    }
+
+    /// Creates a passage from text entered or pasted by the user.
     ///
     /// - Parameter text: Raw practice text without publication details.
     init(text: String) {

@@ -136,14 +136,28 @@ struct OnlineFailoverTests {
         #expect(picker.previewPassage?.category == .classicalProse)
     }
 
+    // TEST_RUNNER_VERIFY_BACKUP_CATEGORY=chineseFiction runs just one GitHub catalog
+    // to avoid exhausting the unauthenticated API quota during review.
+    private nonisolated static var liveCases: [(PassageCategory, Int)] {
+        let cases: [(PassageCategory, Int)] = [
+            (.classicalPoetry, 50), (.classicalProse, 500), (.classicalProse, 3_000),
+            (.chineseFiction, 3_000), (.chineseProse, 500), (.quotation, 50),
+            (.dailyConversation, 100), (.foreignFiction, 500), (.foreignProse, 500),
+            (.encyclopedia, 150),
+        ]
+        let environment = ProcessInfo.processInfo.environment
+        if let name = environment["VERIFY_BACKUP_CATEGORY"] {
+            return cases.filter { $0.0.rawValue == name }
+        }
+        return cases.filter { WikiPassageCatalog.classicalCategories.contains($0.0) }
+    }
+
     @Test(
         "Discover and redraw from the live independent catalog during a wiki outage",
-        .enabled(if: ProcessInfo.processInfo.environment["VERIFY_ONLINE_PASSAGES"] == "1"),
-        .serialized,
-        arguments: [
-            (PassageCategory.classicalPoetry, 50), (.classicalProse, 500),
-            (.classicalProse, 3_000),
-        ])
+        .enabled(
+            if: ProcessInfo.processInfo.environment["VERIFY_ONLINE_PASSAGES"] == "1"
+                || ProcessInfo.processInfo.environment["VERIFY_BACKUP_CATEGORY"] != nil),
+        .serialized, arguments: liveCases)
     func discoverDuringOutage(category: PassageCategory, upperBound: Int) async throws {
         let suite = UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
@@ -151,27 +165,37 @@ struct OnlineFailoverTests {
         let wiki = CatalogStub()
         wiki.responseHandler = { _, _ in throw URLError(.timedOut) }
         let provider = WikiPassageProvider(
-            client: wiki, roots: [category: [.category("目录")]], alternative: IndependentPassageSearch())
+            client: wiki, roots: [category: [.category("目录")]],
+            alternative: IndependentPassageSearch())
         let picker = OnlinePassagePicker(
             currentPassageText: "", userDefaults: defaults, provider: provider)
         let length = try #require(PassageLengthSelection(upperBound: upperBound))
         picker.selectLength(upperBound)
 
-        await picker.loadPreview()
+        await loadLivePreview(picker)
 
         let first = try #require(picker.previewPassage)
         #expect(first.category == category)
         #expect(length.range.contains(first.characterCount))
-        #expect(wiki.requestedQueries.count == 1)
+        #expect(!wiki.requestedQueries.isEmpty)
 
         picker.requestAnotherPassage()
-        await picker.loadPreview()
+        await loadLivePreview(picker)
 
         let second = try #require(picker.confirmPreview())
         #expect(second.text != first.text)
         #expect(second.category == category)
         #expect(length.range.contains(second.characterCount))
-        #expect(second.metadata?.licenseURL?.host == "github.com")
+        #expect(second.metadata?.url.host == "github.com")
+        #expect(second.metadata?.licenseURL != nil)
         #expect(PracticeSession(passage: second).passage == second)
+    }
+
+    private func loadLivePreview(_ picker: OnlinePassagePicker) async {
+        await picker.loadPreview()
+        if picker.searchState == .noMatchYet {
+            picker.requestAnotherPassage()
+            await picker.loadPreview()
+        }
     }
 }

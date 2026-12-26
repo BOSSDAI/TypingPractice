@@ -68,4 +68,42 @@ struct OnlineFailoverTests {
         #expect(picker.previewPassage?.text == "风起。")
         #expect(picker.previewPassage?.category == .classicalProse)
     }
+
+    @Test(
+        "Discover and redraw from the live independent catalog during a wiki outage",
+        .enabled(if: ProcessInfo.processInfo.environment["VERIFY_ONLINE_PASSAGES"] == "1"),
+        .serialized,
+        arguments: [
+            (PassageCategory.classicalPoetry, 50), (.classicalProse, 500),
+            (.classicalProse, 3_000),
+        ])
+    func discoverDuringOutage(category: PassageCategory, upperBound: Int) async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let wiki = CatalogStub()
+        wiki.responseHandler = { _, _ in throw URLError(.timedOut) }
+        let provider = WikiPassageProvider(
+            client: wiki, roots: [category: [.category("目录")]], alternative: ChinesePoetrySearch())
+        let picker = OnlinePassagePicker(
+            currentPassageText: "", userDefaults: defaults, provider: provider)
+        let length = try #require(PassageLengthSelection(upperBound: upperBound))
+        picker.selectLength(upperBound)
+
+        await picker.loadPreview()
+
+        let first = try #require(picker.previewPassage)
+        #expect(first.category == category)
+        #expect(length.range.contains(first.characterCount))
+
+        picker.requestAnotherPassage()
+        await picker.loadPreview()
+
+        let second = try #require(picker.previewPassage)
+        #expect(second.text != first.text)
+        #expect(second.category == category)
+        #expect(length.range.contains(second.characterCount))
+        #expect(second.metadata?.licenseURL?.host == "github.com")
+        #expect(PracticeSession(passage: second).passage == second)
+    }
 }

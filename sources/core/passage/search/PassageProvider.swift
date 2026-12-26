@@ -95,7 +95,9 @@ struct WikiPassageProvider: PassageProvider {
         let selected =
             preferredCategories.isEmpty ? categories : preferredCategories.intersection(categories)
         let fallback = categories.subtracting(selected)
-        let reserve = fallback.isEmpty ? 0 : min(3, requestLimit / 2)
+        // Allow two site attempts plus discovery and one volume in a mixed selection.
+        let fallbackBudget = alternative?.hasMore(in: selected) == true ? 2 : 3
+        let reserve = fallback.isEmpty ? 0 : min(fallbackBudget, requestLimit / 2)
         var context = PassageSearchContext(remaining: requestLimit, exclusions: excludedTexts)
         // After a successful switch, try one more volume before waiting on either wiki.
         // A miss or a network change still allows the normal search in this same draw.
@@ -111,7 +113,7 @@ struct WikiPassageProvider: PassageProvider {
             {
                 return .found(passage)
             }
-            if context.failedSites.contains(.wikisource), !context.alternativeFailed,
+            if canSwitchSource(in: group, context: context),
                 let passage = try await searchAlternative(
                     in: group, length: length, context: &context, reserve: floor)
             {
@@ -128,9 +130,7 @@ struct WikiPassageProvider: PassageProvider {
         }) {
             return .noMatchYet
         }
-        if context.failedSites.contains(.wikisource), !context.alternativeFailed,
-            alternative?.hasMore(in: categories) == true
-        {
+        if canSwitchSource(in: categories, context: context) {
             return .noMatchYet
         }
         if let error = context.failure {
@@ -171,6 +171,13 @@ struct WikiPassageProvider: PassageProvider {
         func canRequest(reserving reserve: Int) -> Bool {
             remaining > reserve && ContinuousClock.now < deadline
         }
+    }
+
+    private func canSwitchSource(
+        in group: Set<PassageCategory>, context: PassageSearchContext
+    ) -> Bool {
+        context.failedSites.contains(.wikisource) && !context.alternativeFailed
+            && alternative?.hasMore(in: group) == true
     }
 
     private static func site(for category: PassageCategory) -> WikiSite {
@@ -223,7 +230,8 @@ struct WikiPassageProvider: PassageProvider {
                     return match
                 }
             }
-            if before == context.remaining {
+            // Switch before spending the remaining requests on another wiki's continuation.
+            if before == context.remaining || canSwitchSource(in: group, context: context) {
                 break
             }
         }

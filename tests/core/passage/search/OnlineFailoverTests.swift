@@ -73,6 +73,41 @@ struct OnlineFailoverTests {
         #expect(wiki.requestedQueries.count == 2)
     }
 
+    @Test("An empty but paginated wiki leaves room to switch the other source")
+    func switchBeforePagingReachableWiki() async throws {
+        let wiki = CatalogStub()
+        var page = 0
+        wiki.responseHandler = { query, _ in
+            if query == .category("文") {
+                throw URLError(.timedOut)
+            }
+            page += 1
+            return WikiBatch(continuationParameters: ["next": String(page)])
+        }
+        let download = chinesePoetryFixture(
+            contents: """
+                {"chapter":"甲","paragraphs":["風。"]}
+                """)
+        var provider = WikiPassageProvider(
+            client: wiki,
+            roots: [
+                .classicalProse: [.category("文")], .encyclopedia: [.category("百科")],
+                .chineseFiction: [.category("小说")],
+            ],
+            alternative: ChinesePoetrySearch(download: download))
+        let length = try #require(PassageLengthSelection(upperBound: 50))
+
+        let result = try await provider.findPassage(
+            preferredCategories: [.classicalProse, .encyclopedia], length: length, excluding: [])
+
+        guard case .found(let match) = result else {
+            Issue.record("The reachable wiki consumed the independent catalog's budget")
+            return
+        }
+        #expect(match.text == "风。")
+        #expect(wiki.requestedQueries.count == 2)
+    }
+
     @Test("Retry after a complete outage keeps the selected category and character range")
     func retryAllSources() async throws {
         let suite = UUID().uuidString

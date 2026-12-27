@@ -88,7 +88,8 @@ struct WikisourceEditionTests {
         }
         let picker = OnlinePassagePicker(
             currentPassageText: "", userDefaults: UserDefaults(suiteName: title)!,
-            provider: WikiPassageProvider(client: client, roots: [.foreignFiction: [.search("小說")]])
+            provider: WikiPassageProvider(
+                client: client, roots: [.foreignFiction: [.search("小說")]], randomStart: false)
         )
 
         picker.selectLength(50)

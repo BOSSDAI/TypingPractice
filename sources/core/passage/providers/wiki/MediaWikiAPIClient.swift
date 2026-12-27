@@ -58,6 +58,10 @@ nonisolated extension WikiQuery {
             original
         }
 
+        if case .search = self, cursor.samplesSearchResults {
+            parameters["gsrsort"] = "random"
+        }
+
         // MediaWiki resumes from its own token after the first page of a range.
         if case .category = self {
             if cursor.continuationParameters.isEmpty, let start = cursor.startSortKeyPrefix {

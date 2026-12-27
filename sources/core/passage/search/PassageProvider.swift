@@ -45,7 +45,7 @@ struct WikiPassageProvider: PassageProvider {
     /// - Parameter client: Fetches page revisions and continuation parameters from MediaWiki.
     /// - Parameter roots: The starting queries for each supported category.
     /// - Parameter requestLimit: The maximum number of requests per call to `findPassage`.
-    /// - Parameter randomStart: Starts category searches at a random position before wrapping.
+    /// - Parameter randomStart: Randomizes the initial category position or search sample.
     /// - Parameter alternative: Category-specific catalogs for unavailable wiki sites.
     init(
         client: any MediaWikiClient = MediaWikiAPIClient(),
@@ -317,8 +317,7 @@ private nonisolated struct Directory {
     /// Queues each distinct starting query once in random order.
     ///
     /// - Parameter roots: The starting queries for one practice category.
-    /// - Parameter randomStart: Whether to start each root category at a random sort key
-    ///   and wrap around to check earlier entries.
+    /// - Parameter randomStart: Whether to start with a random category key or search sample.
     init(roots: [WikiQuery], randomStart: Bool) {
         for root in roots.shuffled() {
             if randomStart, case .category = root {
@@ -326,6 +325,8 @@ private nonisolated struct Directory {
                 let startSortKeyPrefix = UnicodeScalar(Int.random(in: 0x4E00...0x9FFF))!
                 let cursor = WikiCursor(startSortKeyPrefix: String(startSortKeyPrefix))
                 enqueue(CatalogRequest(query: root, cursor: cursor))
+            } else if randomStart, case .search = root {
+                enqueue(CatalogRequest(query: root, cursor: .randomSample))
             } else {
                 enqueue(CatalogRequest(query: root))
             }

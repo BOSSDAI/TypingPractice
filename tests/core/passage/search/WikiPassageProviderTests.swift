@@ -67,6 +67,43 @@ struct WikiPassageProviderTests {
 
     // MARK: - Search Progress and Retry
 
+    @Test("Sample the full search first, then page from the beginning without skipping titles")
+    func sampleBeforePaging() async throws {
+        let client = CatalogStub()
+        let query = WikiQuery.search("雜文")
+        let token = ["gsroffset": "12"]
+        var cursors: [WikiCursor] = []
+        client.responseHandler = { _, cursor in
+            cursors.append(cursor)
+            return WikiBatch(continuationParameters: cursor.continuationParameters.isEmpty ? token : nil)
+        }
+        var provider = WikiPassageProvider(client: client, roots: [.chineseProse: [query]])
+        let length = try #require(PassageLengthSelection(upperBound: 500))
+
+        let result = try await provider.findPassage(
+            preferredCategories: [], length: length, excluding: [])
+
+        guard case .exhausted = result else {
+            Issue.record("Search did not finish after the last page")
+            return
+        }
+        let next = try #require(WikiCursor().next(after: WikiBatch(continuationParameters: token)))
+        #expect(cursors == [.randomSample, WikiCursor(), next])
+        let sort = URLQueryItem(name: "gsrsort", value: "random")
+        #expect(query.queryItems(after: .randomSample).contains(sort))
+        #expect(!query.queryItems(after: WikiCursor()).contains(sort))
+        #expect(!query.queryItems(after: next).contains(sort))
+    }
+
+    @Test("A complete random sample needs no second request")
+    func finishSmallSearch() {
+        let batch = WikiBatch()
+
+        let next = WikiCursor.randomSample.next(after: batch)
+
+        #expect(next == nil)
+    }
+
     @Test("Cancelling a search before it starts prevents network requests")
     func cancelBeforeFirstRequest() async throws {
         let client = CatalogStub()

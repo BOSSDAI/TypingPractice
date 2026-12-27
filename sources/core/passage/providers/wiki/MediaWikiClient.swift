@@ -42,6 +42,10 @@ nonisolated struct WikiBatch {
 /// A category can start partway through its sort order and wrap around once.
 /// Search offsets and other continuation values come directly from MediaWiki.
 nonisolated struct WikiCursor: Hashable {
+    /// Start with a sample across all search results, independent of relevance.
+    static let randomSample = WikiCursor(samplesSearchResults: true)
+
+    let samplesSearchResults: Bool
     private(set) var continuationParameters: [String: String] = [:]
     private(set) var startSortKeyPrefix: String?
     private(set) var endSortKeyPrefix: String?
@@ -52,6 +56,11 @@ nonisolated struct WikiCursor: Hashable {
     ///   at the beginning. Only a search with a starting key wraps around.
     init(startSortKeyPrefix: String? = nil) {
         self.startSortKeyPrefix = startSortKeyPrefix
+        samplesSearchResults = false
+    }
+
+    private init(samplesSearchResults: Bool) {
+        self.samplesSearchResults = samplesSearchResults
     }
 
     /// Advances within the current range, then checks the portion before a random start.
@@ -60,6 +69,11 @@ nonisolated struct WikiCursor: Hashable {
     /// - Returns: The next position, or `nil` when the entire range has been searched.
     func next(after batch: WikiBatch) -> WikiCursor? {
         if let continuation = batch.continuationParameters {
+            // A new random ordering makes the sample's offset unusable. Page from
+            // the beginning in stable order and let the directory skip seen titles.
+            if samplesSearchResults {
+                return WikiCursor()
+            }
             var next = self
             next.continuationParameters = continuation
             return next

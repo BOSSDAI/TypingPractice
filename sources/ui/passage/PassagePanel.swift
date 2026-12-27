@@ -52,7 +52,8 @@ struct PassagePanel: View {
             Button("乱序", systemImage: "shuffle") {
                 onStartSession(PracticeSession(passage: session.passage.shufflingCharacters()))
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(PanelActionStyle(showsChevron: false))
+            .fixedSize()
             .disabled(!session.passage.canShuffle)
             .help("打乱字和标点并重新开始练习")
         }

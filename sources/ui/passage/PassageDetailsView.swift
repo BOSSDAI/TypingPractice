@@ -61,13 +61,16 @@ struct PassageSourceButton: View {
             Button {
                 isPresented.toggle()
             } label: {
-                Label(
-                    metadata.title?.simplifiedChinese ?? String(localized: "出处"),
-                    systemImage: "info.circle")
-                    .lineLimit(1)
+                HStack(spacing: 4) {
+                    Text(metadata.title?.simplifiedChinese ?? String(localized: "出处"))
+                        .lineLimit(1)
+                    Image(systemName: "info.circle")
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                }
             }
             .buttonStyle(.plain)
-            .foregroundStyle(.tint)
+            .foregroundStyle(.primary)
             .help("查看出处和许可")
             .popover(isPresented: $isPresented) {
                 PassageDetailsView(passage: passage)

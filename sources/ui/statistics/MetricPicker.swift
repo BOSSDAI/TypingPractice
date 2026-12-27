@@ -8,7 +8,7 @@ struct MetricPicker: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ForEach(selection.visible.enumerated(), id: \.element) { index, metric in
+            ForEach(Array(selection.visible.enumerated()), id: \.element) { index, metric in
                 row(for: metric, position: index)
                     .zIndex(drag?.source == index ? 1 : 0)
                     .offset(y: drag?.offset(for: index) ?? 0)

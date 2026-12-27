@@ -45,6 +45,42 @@ struct LongPassageTests {
         try await waitUntil { viewport.minY == 0 }
     }
 
+    @Test("The next line is visible before typing the last character of the current line")
+    func keepNeighboringLinesVisible() async throws {
+        let line = "一二三四五六七八九十"
+        let lines = Array(repeating: line, count: 10)
+        let session = PracticeSession(passageText: lines.joined(separator: "\n"))
+        var viewport = CGRect.zero
+        var contentHeight: CGFloat = 0
+        let view = PassageTextView(session: session, attemptID: 0)
+            .frame(width: 500, height: 120)
+            .onScrollGeometryChange(for: ScrollGeometry.self) {
+                $0
+            } action: { _, geometry in
+                viewport = geometry.visibleRect
+                contentHeight = geometry.contentSize.height
+            }
+        let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+        window.orderBack(nil)
+        defer { window.orderOut(nil) }
+        try await waitUntil { contentHeight > viewport.height && viewport.height > 0 }
+        let lineHeight = contentHeight / CGFloat(lines.count)
+        let thirdLineEnd = 2 * (line.count + 1) + line.count - 1
+
+        session.updateCommittedText(String(session.passage.text.prefix(thirdLineEnd)))
+
+        try await waitUntil { viewport.maxY >= 4 * lineHeight - PassageScroll.cursorClearance }
+        #expect(viewport.minY <= lineHeight)
+
+        session.updateCommittedText(String(session.passage.text.prefix(8 * (line.count + 1))))
+        try await waitUntil { viewport.maxY >= contentHeight - PassageScroll.cursorClearance }
+
+        session.movePassageCursor(to: thirdLineEnd)
+
+        try await waitUntil { viewport.minY <= lineHeight }
+        #expect(viewport.maxY >= 4 * lineHeight - PassageScroll.cursorClearance)
+    }
+
     private func waitUntil(
         _ condition: () -> Bool,
         sourceLocation: SourceLocation = #_sourceLocation

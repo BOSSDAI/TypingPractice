@@ -5,39 +5,60 @@ import Testing
 
 @MainActor
 struct PassageScrollTests {
-    private let viewport = CGRect(x: 0, y: 100, width: 500, height: 120)
+    private let lines = PassageScroll(
+        previousLine: CGRect(x: 0, y: 80, width: 300, height: 22),
+        cursorLine: CGRect(x: 0, y: 110, width: 300, height: 20),
+        nextLine: CGRect(x: 0, y: 138, width: 300, height: 30))
 
-    @Test("A fully visible cursor leaves manual scrolling undisturbed")
+    @Test("Keep a fully visible group of lines in place")
     func preserveVisiblePosition() {
-        let line = CGRect(x: 0, y: 192, width: 300, height: 20)
+        let viewport = CGRect(x: 0, y: 60, width: 500, height: 120)
 
-        let scrollOffset = PassageScroll.calculateOffset(
-            for: line, visibleRect: viewport, panelHeight: viewport.height
-        )
+        let offset = lines.calculateOffset(in: viewport)
 
-        #expect(scrollOffset == nil)
-    }
-
-    @Test("A clipped cursor scrolls ahead by one line")
-    func revealClippedPointer() {
-        let line = CGRect(x: 0, y: 193, width: 300, height: 20)
-
-        let scrollOffset = PassageScroll.calculateOffset(
-            for: line, visibleRect: viewport, panelHeight: viewport.height
-        )
-
-        #expect(scrollOffset == 129)
+        #expect(offset == nil)
     }
 
     @Test(
-        "Scrolling upward reveals the line without passing the top", arguments: [CGFloat(-2), 80])
-    func revealLineAboveViewport(_ lineTop: CGFloat) {
-        let line = CGRect(x: 0, y: lineTop, width: 300, height: 20)
+        "Reveal the next line even when the cursor itself is visible",
+        arguments: [CGFloat(100), 120, 150])
+    func showNextLine(height: CGFloat) {
+        let viewport = CGRect(x: 0, y: 10, width: 500, height: height)
 
-        let scrollOffset = PassageScroll.calculateOffset(
-            for: line, visibleRect: viewport, panelHeight: viewport.height
-        )
+        let offset = lines.calculateOffset(in: viewport)
 
-        #expect(scrollOffset == max(0, lineTop))
+        #expect(offset == 168 - height)
+    }
+
+    @Test("Moving back reveals the entire preceding line")
+    func showPreviousLine() {
+        let viewport = CGRect(x: 0, y: 95, width: 500, height: 120)
+
+        let offset = lines.calculateOffset(in: viewport)
+
+        #expect(offset == 80)
+    }
+
+    @Test(
+        "A short viewport prioritizes the next line, then the cursor alone",
+        arguments: [(CGFloat(60), CGFloat(108)), (40, 98)])
+    func fitShortViewport(height: CGFloat, expected: CGFloat) {
+        let viewport = CGRect(x: 0, y: 0, width: 500, height: height)
+
+        let offset = lines.calculateOffset(in: viewport)
+
+        #expect(offset == expected)
+    }
+
+    @Test("The last line leaves room for the cursor without requesting another line")
+    func showLastLine() {
+        let lastLine = PassageScroll(
+            previousLine: lines.previousLine, cursorLine: lines.cursorLine,
+            nextLine: nil)
+        let viewport = CGRect(x: 0, y: 10, width: 500, height: 120)
+
+        let offset = lastLine.calculateOffset(in: viewport)
+
+        #expect(offset == 18)
     }
 }

@@ -24,14 +24,14 @@ struct PassageTextView: View {
                             let cursorTarget = findPassageTarget(textLayout, in: scrollGeometry)
                             Color.clear
                                 .onChange(of: cursorTarget, initial: true) {
-                                    reveal(cursorTarget.cursorLineFrame)
+                                    reveal(cursorTarget.lines)
                                 }
                         }
                         .allowsHitTesting(false)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.bottom, 8)
+                .padding(.bottom, PassageScroll.cursorClearance)
                 .padding(.horizontal, 4)
         }
         .scrollPosition($passageScrollPosition)
@@ -93,56 +93,78 @@ struct PassageTextView: View {
 
     /// Track edits separately so the user can scroll between keystrokes.
     private struct PassageTarget: Equatable {
-        let cursorLineFrame: CGRect
+        let lines: PassageScroll
         let cursorPosition: Int
         let attemptID: Int
-        let viewportWidth: CGFloat
+        let viewportSize: CGSize
     }
 
     private func findPassageTarget(
         _ anchoredLayout: Text.LayoutKey.AnchoredLayout, in scrollGeometry: GeometryProxy
     ) -> PassageTarget {
-        let cursorLine =
-            anchoredLayout.layout.first { line in
-                line.contains {
-                    $0[CursorTarget.self] != nil
-                }
-            } ?? anchoredLayout.layout.last
-        let localLineBounds = cursorLine?.typographicBounds.rect ?? .zero
-        let lineFrameInScrollView = localLineBounds.offsetBy(
-            dx: 0, dy: scrollGeometry[anchoredLayout.origin].y)
+        let layout = anchoredLayout.layout
+        let cursorIndex =
+            layout.firstIndex { line in
+                line.contains { $0[CursorTarget.self] != nil }
+            } ?? (layout.endIndex - 1)
+        let origin = scrollGeometry[anchoredLayout.origin]
+
+        func lineFrame(at index: Int) -> CGRect? {
+            guard layout.indices.contains(index) else {
+                return nil
+            }
+            return layout[index].typographicBounds.rect.offsetBy(dx: 0, dy: origin.y)
+        }
+
+        let lines = PassageScroll(
+            previousLine: lineFrame(at: cursorIndex - 1),
+            cursorLine: lineFrame(at: cursorIndex) ?? .zero,
+            nextLine: lineFrame(at: cursorIndex + 1))
         return PassageTarget(
-            cursorLineFrame: lineFrameInScrollView, cursorPosition: session.cursorPosition,
-            attemptID: attemptID, viewportWidth: scrollGeometry.size.width
-        )
+            lines: lines, cursorPosition: session.cursorPosition, attemptID: attemptID,
+            viewportSize: visiblePassageRect.size)
     }
 
-    private func reveal(_ cursorLineFrame: CGRect) {
-        if let offset = PassageScroll.calculateOffset(
-            for: cursorLineFrame, visibleRect: visiblePassageRect,
-            panelHeight: Self.passagePanelHeight
-        ) {
+    private func reveal(_ lines: PassageScroll) {
+        if let offset = lines.calculateOffset(in: visiblePassageRect) {
             passageScrollPosition.scrollTo(y: offset)
         }
     }
 }
 
-enum PassageScroll {
-    /// Returns `nil` if the line and cursor are visible so the view does not scroll.
-    static func calculateOffset(
-        for lineFrame: CGRect, visibleRect: CGRect, panelHeight: CGFloat
-    ) -> CGFloat? {
-        let cursorClearance: CGFloat = 8
-        if lineFrame.minY < visibleRect.minY {
-            return max(0, lineFrame.minY)
-        }
-        let cursorBottom = lineFrame.maxY + cursorClearance
-        guard cursorBottom > visibleRect.maxY else {
+/// Bounds of the cursor and adjacent visual lines, including soft wraps.
+struct PassageScroll: Equatable {
+    static let cursorClearance: CGFloat = 8
+    let previousLine: CGRect?
+    let cursorLine: CGRect
+    let nextLine: CGRect?
+
+    /// Scrolls just enough to show the cursor and one complete line on either side.
+    ///
+    /// - Parameter visibleRect: The current viewport in passage content coordinates.
+    /// - Returns: The new vertical offset, or `nil` when no scrolling is needed.
+    func calculateOffset(in visibleRect: CGRect) -> CGFloat? {
+        guard visibleRect.height > 0, cursorLine.height > 0 else {
             return nil
         }
-        let lineHeight = lineFrame.height + cursorClearance
-        let lookAheadHeight = min(lineHeight, max(0, panelHeight - lineHeight))
-        return max(0, cursorBottom + lookAheadHeight - panelHeight)
+
+        var top = cursorLine.minY
+        var bottom = cursorLine.maxY + Self.cursorClearance
+        // In a cramped viewport, prioritize the cursor, then the upcoming line.
+        if let nextLine, nextLine.maxY - top <= visibleRect.height {
+            bottom = max(bottom, nextLine.maxY)
+        }
+        if let previousLine, bottom - previousLine.minY <= visibleRect.height {
+            top = previousLine.minY
+        }
+        if top < visibleRect.minY {
+            return max(0, top.rounded(.down))
+        }
+        if bottom > visibleRect.maxY {
+            // Scroll positions are pixel-aligned. Rounding down could clip the last row.
+            return max(0, min(top, (bottom - visibleRect.height).rounded(.up)))
+        }
+        return nil
     }
 }
 

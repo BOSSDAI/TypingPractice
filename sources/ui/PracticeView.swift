@@ -13,22 +13,26 @@ struct PracticeView: View {
         GeometryReader { geometry in
             workspace(
                 panelSpacing: AppTheme.panelSpacing(for: geometry.size.height),
-                horizontalMargin: AppTheme.horizontalMargin(for: geometry.size.width))
+                horizontalMargin: AppTheme.horizontalMargin(for: geometry.size.width),
+                topMargin: AppTheme.topMargin(contentOriginY: geometry.frame(in: .global).minY))
         }
         .frame(
             minWidth: WindowConfiguration.minimumSize.width,
             minHeight: WindowConfiguration.minimumSize.height)
         #else
         workspace(
-            panelSpacing: AppTheme.panelSpacing, horizontalMargin: AppTheme.minimumHorizontalMargin)
+            panelSpacing: AppTheme.panelSpacing, horizontalMargin: AppTheme.minimumHorizontalMargin,
+            topMargin: AppTheme.topMargin)
         #endif
     }
 
-    private func workspace(panelSpacing: CGFloat, horizontalMargin: CGFloat) -> some View {
+    private func workspace(panelSpacing: CGFloat, horizontalMargin: CGFloat, topMargin: CGFloat)
+        -> some View
+    {
         VStack(spacing: 0) {
             // Let the outer margins contract once the panels reach their minimum heights.
             Spacer(minLength: 8)
-                .frame(maxHeight: AppTheme.topMargin)
+                .frame(maxHeight: topMargin)
                 .layoutPriority(1)
             StatisticsPanel(session: session)
                 .padding(.bottom, panelSpacing)

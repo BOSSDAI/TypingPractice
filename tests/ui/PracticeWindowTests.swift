@@ -6,6 +6,20 @@ import Testing
 
 @MainActor
 struct PracticeWindowTests {
+    @Test("Hiding the toolbar in full screen keeps the same distance to the first panel")
+    func preserveTopInset() {
+        // The window toolbar reserves 52 points. The workspace overlaps it by 20.
+        let windowOrigin: CGFloat = 52 - 20
+        let fullScreenOrigin: CGFloat = -20
+
+        let windowInset = windowOrigin + AppTheme.topMargin(contentOriginY: windowOrigin)
+        let fullScreenInset =
+            fullScreenOrigin + AppTheme.topMargin(contentOriginY: fullScreenOrigin)
+
+        #expect(windowInset == 72)
+        #expect(fullScreenInset == windowInset)
+    }
+
     @Test("The smallest window keeps the entire editor visible", arguments: [false, true])
     func fitSmallWindow(showAllMetrics: Bool) throws {
         let suite = "PracticeWindowTests-\(UUID().uuidString)"

@@ -4,11 +4,16 @@ enum AppTheme {
     static let panelSpacing: CGFloat = 20
     static let minimumHorizontalMargin: CGFloat = 20
     static let panelHorizontalPadding: CGFloat = 32
-    static let topMargin: CGFloat = 40
     static let bottomMargin: CGFloat = 56
     static let maximumPanelWidth: CGFloat = 920
 
     #if os(macOS)
+    /// Measure from the window edge even when the toolbar stops reserving space in full screen.
+    static func topMargin(contentOriginY: CGFloat) -> CGFloat {
+        let preferredTopInset: CGFloat = 72
+        return max(0, preferredTopInset - contentOriginY)
+    }
+
     /// Keep enough width for six metric columns as the side margins contract.
     static func horizontalMargin(for width: CGFloat) -> CGFloat {
         let preferredMargin: CGFloat = 80
@@ -25,6 +30,8 @@ enum AppTheme {
         let fraction = min(1, max(0, (height - minimumHeight) / heightRange))
         return compactSpacing + (panelSpacing - compactSpacing) * fraction
     }
+    #else
+    static let topMargin: CGFloat = 40
     #endif
 
     static func resolveCanvasColor(for scheme: ColorScheme) -> Color {

@@ -9,6 +9,7 @@ import SwiftUI
                 // Use the native toolbar inset for the three window controls.
                 ToolbarSpacer(.flexible)
             }
+            .windowToolbarFullScreenVisibility(.onHover)
             .padding(.top, -20)  // Absorb the extra toolbar height in the top margin.
                 #endif
         }

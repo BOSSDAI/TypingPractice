@@ -28,11 +28,11 @@ struct TypingInputView: NSViewRepresentable {
     }
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
-        guard let editor = scrollView.documentView as? NSTextView else {
+        guard let editor = scrollView.documentView as? PracticeEditor else {
             return
         }
-        // Keep the current selection and any text the user is still entering with the IME.
-        editor.isEditable = !session.isCompleted && !session.isPaused
+        editor.setPracticeEnabled(context.environment.isEnabled)
+        editor.isEditable = editor.isSelectable && !session.isCompleted && !session.isPaused
     }
 
     // MARK: - Coordinator
@@ -135,9 +135,29 @@ final class PracticeEditor: NSTextView {
     weak var session: PracticeSession?
     var onLoad: ((String) -> Void)?
 
+    override var acceptsFirstResponder: Bool {
+        isSelectable && super.acceptsFirstResponder
+    }
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        window?.makeFirstResponder(self)
+        if isSelectable {
+            window?.makeFirstResponder(self)
+        }
+    }
+
+    /// Relinquishes keyboard and clipboard commands while a passage dialog is open.
+    ///
+    /// - Parameter enabled: Whether the underlying practice workspace can receive input.
+    func setPracticeEnabled(_ enabled: Bool) {
+        guard isSelectable != enabled else { return }
+        if !enabled, window?.firstResponder === self {
+            window?.makeFirstResponder(nil)
+        }
+        isSelectable = enabled
+        if enabled {
+            window?.makeFirstResponder(self)
+        }
     }
 
     // MARK: - Clipboard Handling

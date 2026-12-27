@@ -3,6 +3,7 @@ import SwiftUI
 /// Shows the current exercise, progress, and text editor.
 struct PracticeView: View {
     @Environment(\.colorScheme) private var colorScheme
+    @State private var passageDialog: PassageDialog?
     @State private var session = PracticeSession(
         passageText: PracticeConfiguration.initialPassageText)
     /// Give the editor a new ID on each retry to clear its text and undo history.
@@ -53,6 +54,10 @@ struct PracticeView: View {
         .padding(.horizontal, horizontalMargin)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(AppTheme.resolveCanvasColor(for: colorScheme).ignoresSafeArea())
+        .modifier(
+            PassageDialogPresenter(
+                selection: $passageDialog, currentPassageText: session.passage.originalText,
+                onStartSession: startSession))
     }
 
     // MARK: - Session Control

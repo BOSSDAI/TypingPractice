@@ -3,7 +3,7 @@ import SwiftUI
 /// Previews a built-in exercise without changing the current session until the user confirms.
 struct BuiltInPassageSheet: View {
     let onLoad: (Passage) -> Void
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.passageDialog) private var dialog
     @State private var selectedExercise = CommonCharacterExercise.first500
     @State private var previewPassage: Passage?
 
@@ -21,7 +21,7 @@ struct BuiltInPassageSheet: View {
             }
             HStack {
                 Button("取消", role: .cancel) {
-                    dismiss()
+                    dialog.wrappedValue = nil
                 }
                 .keyboardShortcut(.cancelAction)
                 Spacer()
@@ -30,7 +30,7 @@ struct BuiltInPassageSheet: View {
                         return
                     }
                     onLoad(previewPassage)
-                    dismiss()
+                    dialog.wrappedValue = nil
                 }
                 .keyboardShortcut(.defaultAction)
                 .buttonStyle(.borderedProminent)

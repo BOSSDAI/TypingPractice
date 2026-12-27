@@ -43,6 +43,42 @@ struct PracticeWindowTests {
         #expect(builtIn == expectedSize)
     }
 
+    @Test(
+        "Passage dialogs leave window controls active and suspend practice input",
+        arguments: [PassageDialog.editor, .online, .builtIn])
+    func keepWindowControlsAvailable(_ dialog: PassageDialog) throws {
+        let session = PracticeSession(passageText: "练习")
+        func workspace(showing selection: PassageDialog?) -> some View {
+            TypingInputView(session: session) { _ in }
+                .modifier(
+                    PassageDialogPresenter(
+                        selection: .constant(selection), currentPassageText: session.passage.text,
+                        onStartSession: { _ in }))
+        }
+        let controller = NSHostingController(rootView: workspace(showing: nil))
+        let window = NSWindow(contentViewController: controller)
+        window.setContentSize(WindowConfiguration.defaultSize)
+        window.orderBack(nil)
+        defer { window.orderOut(nil) }
+        let editor = try #require(window.firstResponder as? PracticeEditor)
+
+        controller.rootView = workspace(showing: dialog)
+        controller.view.layoutSubtreeIfNeeded()
+
+        #expect(window.attachedSheet == nil)
+        #expect(window.standardWindowButton(.closeButton)?.isEnabled == true)
+        #expect(window.standardWindowButton(.zoomButton)?.isEnabled == true)
+        #expect(!editor.isEditable)
+        #expect(!editor.acceptsFirstResponder)
+        #expect(window.firstResponder !== editor)
+
+        controller.rootView = workspace(showing: nil)
+        controller.view.layoutSubtreeIfNeeded()
+
+        #expect(editor.isEditable)
+        #expect(window.firstResponder === editor)
+    }
+
     @Test("The smallest window keeps the entire editor visible", arguments: [false, true])
     func fitSmallWindow(showAllMetrics: Bool) throws {
         let suite = "PracticeWindowTests-\(UUID().uuidString)"

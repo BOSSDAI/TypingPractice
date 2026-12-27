@@ -3,7 +3,7 @@ import SwiftUI
 /// Changes the current passage only when the user loads the draft.
 struct PassageEditor: View {
     let onLoad: (String) -> Void
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.passageDialog) private var dialog
     @State private var draft = ""
     @FocusState private var isEditing: Bool
 
@@ -28,12 +28,12 @@ struct PassageEditor: View {
                     .foregroundStyle(.secondary)
                 Spacer()
                 Button("取消", role: .cancel) {
-                    dismiss()
+                    dialog.wrappedValue = nil
                 }
                 .keyboardShortcut(.cancelAction)
                 Button("载入") {
                     onLoad(draft)
-                    dismiss()
+                    dialog.wrappedValue = nil
                 }
                 .keyboardShortcut(.return, modifiers: .command)
                 .buttonStyle(.borderedProminent)

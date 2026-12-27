@@ -19,9 +19,7 @@ struct PassagePanel: View {
                 Text("⌘V 从剪贴板载文")
                     .foregroundStyle(Color.secondary)
                 #endif
-                LoadPassageMenu(
-                    currentPassageText: session.passage.originalText, onStartSession: onStartSession
-                )
+                LoadPassageMenu()
             }
             .font(.subheadline.weight(.medium))
             PassageTextView(session: session, attemptID: attemptID)

@@ -11,8 +11,16 @@ struct PassageSheetLayout: ViewModifier {
 
     func body(content: Content) -> some View {
         let size = Self.size(for: windowSize)
-        // Keep automatic presentation sizing so an open sheet follows live window changes.
-        content.frame(width: size.width, height: size.height)
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        content
+            .frame(width: size.width, height: size.height)
+            .background {
+                shape.fill(.background)
+                    .shadow(color: .black.opacity(0.2), radius: 24, y: 8)
+            }
+            .overlay {
+                shape.strokeBorder(.primary.opacity(0.15)).allowsHitTesting(false)
+            }
     }
 
     /// Leaves room around the sheet and limits the line length on large displays.

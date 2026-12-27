@@ -2,12 +2,7 @@ import SwiftUI
 
 /// Offers manual, built-in, and online passages for a new practice session.
 struct LoadPassageMenu: View {
-    let currentPassageText: String
-    let onStartSession: (PracticeSession) -> Void
-
-    @State private var isPassageEditorPresented = false
-    @State private var isOnlinePassagePresented = false
-    @State private var isBuiltInPassagePresented = false
+    @Environment(\.passageDialog) private var dialog
     @State private var isPassageOptionsPresented = false
 
     var body: some View {
@@ -22,34 +17,19 @@ struct LoadPassageMenu: View {
             VStack(alignment: .leading, spacing: 0) {
                 PassageOption(title: "打开写字板", systemImage: "square.and.pencil") {
                     isPassageOptionsPresented = false
-                    isPassageEditorPresented = true
+                    dialog.wrappedValue = .editor
                 }
                 PassageOption(title: "网络文章", systemImage: "globe") {
                     isPassageOptionsPresented = false
-                    isOnlinePassagePresented = true
+                    dialog.wrappedValue = .online
                 }
                 PassageOption(title: "内置文章", systemImage: "books.vertical") {
                     isPassageOptionsPresented = false
-                    isBuiltInPassagePresented = true
+                    dialog.wrappedValue = .builtIn
                 }
             }
             .fixedSize()
             .padding(5)
-        }
-        .sheet(isPresented: $isPassageEditorPresented) {
-            PassageEditor { text in
-                onStartSession(PracticeSession(passageText: text))
-            }
-        }
-        .sheet(isPresented: $isOnlinePassagePresented) {
-            OnlinePassageSheet(currentPassageText: currentPassageText) { passage in
-                onStartSession(PracticeSession(passage: passage))
-            }
-        }
-        .sheet(isPresented: $isBuiltInPassagePresented) {
-            BuiltInPassageSheet { passage in
-                onStartSession(PracticeSession(passage: passage))
-            }
         }
     }
 }
@@ -88,7 +68,10 @@ private struct PassageOption: View {
 }
 
 #Preview("Load Passage Menu") {
-    @Previewable @State var passageText = PracticeConfiguration.initialPassageText
-    LoadPassageMenu(currentPassageText: passageText) { passageText = $0.passage.text }
+    @Previewable @State var dialog: PassageDialog?
+    LoadPassageMenu()
         .padding()
+        .modifier(
+            PassageDialogPresenter(selection: $dialog, currentPassageText: "") { _ in })
+        .frame(width: 900, height: 800)
 }

@@ -3,7 +3,7 @@ import SwiftUI
 /// Shows a preview. The current exercise changes only when the user loads the passage.
 struct OnlinePassageSheet: View {
     let onLoad: (Passage) -> Void
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.passageDialog) private var dialog
     @State private var picker: OnlinePassagePicker
 
     /// Opens the window with the saved filters and an empty preview history.
@@ -46,7 +46,7 @@ struct OnlinePassageSheet: View {
     private var actions: some View {
         HStack(spacing: 12) {
             Button("取消", role: .cancel) {
-                dismiss()
+                dialog.wrappedValue = nil
             }
             .keyboardShortcut(.cancelAction)
             Spacer()
@@ -69,7 +69,7 @@ struct OnlinePassageSheet: View {
                     return
                 }
                 onLoad(passage)
-                dismiss()
+                dialog.wrappedValue = nil
             }
             .keyboardShortcut(.defaultAction)
             .buttonStyle(.borderedProminent)

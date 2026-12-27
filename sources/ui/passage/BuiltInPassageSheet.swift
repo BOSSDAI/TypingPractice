@@ -39,7 +39,7 @@ struct BuiltInPassageSheet: View {
         }
         .padding(24)
         #if os(macOS)
-        .frame(minWidth: 490, idealWidth: 640, minHeight: 340, idealHeight: 440)
+        .modifier(PassageSheetLayout())
         #endif
     }
 

@@ -42,7 +42,7 @@ struct PassageEditor: View {
         }
         .padding(24)
         #if os(macOS)
-        .frame(minWidth: 420, idealWidth: 560, minHeight: 300, idealHeight: 400)
+        .modifier(PassageSheetLayout())
         #endif
         .onAppear {
             isEditing = true

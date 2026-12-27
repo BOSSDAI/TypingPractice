@@ -15,6 +15,7 @@ struct PracticeView: View {
                 panelSpacing: AppTheme.panelSpacing(for: geometry.size.height),
                 horizontalMargin: AppTheme.horizontalMargin(for: geometry.size.width),
                 topMargin: AppTheme.topMargin(contentOriginY: geometry.frame(in: .global).minY))
+            .environment(\.practiceWindowSize, geometry.size)
         }
         .frame(
             minWidth: WindowConfiguration.minimumSize.width,

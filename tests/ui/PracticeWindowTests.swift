@@ -20,6 +20,29 @@ struct PracticeWindowTests {
         #expect(fullScreenInset == windowInset)
     }
 
+    @Test(
+        "All passage sheets scale with the available window space within readable bounds",
+        arguments: [
+            (CGSize(width: 680, height: 600), CGSize(width: 510, height: 510)),
+            (CGSize(width: 900, height: 800), CGSize(width: 675, height: 640)),
+            (CGSize(width: 1_440, height: 900), CGSize(width: 1_080, height: 720)),
+            (CGSize(width: 2_560, height: 1_440), CGSize(width: 1_080, height: 900)),
+        ])
+    func sizePassageSheets(windowSize: CGSize, expectedSize: CGSize) {
+        func measure(_ sheet: some View) -> CGSize {
+            let view = sheet.environment(\.practiceWindowSize, windowSize)
+            return NSHostingController(rootView: view).sizeThatFits(in: windowSize)
+        }
+
+        let editor = measure(PassageEditor { _ in })
+        let online = measure(OnlinePassageSheet(currentPassageText: "") { _ in })
+        let builtIn = measure(BuiltInPassageSheet { _ in })
+
+        #expect(editor == expectedSize)
+        #expect(online == expectedSize)
+        #expect(builtIn == expectedSize)
+    }
+
     @Test("The smallest window keeps the entire editor visible", arguments: [false, true])
     func fitSmallWindow(showAllMetrics: Bool) throws {
         let suite = "PracticeWindowTests-\(UUID().uuidString)"

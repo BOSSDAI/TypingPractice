@@ -30,7 +30,7 @@ struct OnlinePassageSheet: View {
         }
         .padding(24)
         #if os(macOS)
-        .frame(minWidth: 490, idealWidth: 600, minHeight: 510, idealHeight: 560)
+        .modifier(PassageSheetLayout())
         #endif
         .task(id: picker.previewRequestID) {
             // Wait for the user to stop moving the slider before sending a request.
@@ -185,14 +185,12 @@ extension OnlinePassageSheet {
 #Preview("Online Passage") {
     if let sample = OnlinePassagePreviewData() {
         OnlinePassageSheet(previewPicker: sample.picker)
-            .frame(width: 600, height: 600)
     }
 }
 
 #Preview("No Matching Passage") {
     if let sample = OnlinePassagePreviewData(characterLimit: 500) {
         OnlinePassageSheet(previewPicker: sample.picker)
-            .frame(width: 600, height: 600)
     }
 }
 #endif

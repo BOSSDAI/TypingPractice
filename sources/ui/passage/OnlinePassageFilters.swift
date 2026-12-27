@@ -16,7 +16,40 @@ extension PassageCategory {
     }
 }
 
-struct OnlinePassageCategories: View {
+/// Keeps the current selection visible while leaving the preview room to expand.
+struct OnlinePassageCategoryButton: View {
+    let picker: OnlinePassagePicker
+    @State private var isPresented = false
+
+    var body: some View {
+        Button(selectionLabel, systemImage: "line.3.horizontal.decrease") {
+            isPresented.toggle()
+        }
+        .buttonStyle(PanelActionStyle())
+        .help("选择文章类别")
+        .popover(isPresented: $isPresented, arrowEdge: .bottom) {
+            OnlinePassageCategories(picker: picker)
+                .padding(16)
+                .frame(width: 360)
+        }
+    }
+
+    private var selectionLabel: LocalizedStringKey {
+        let selected = picker.selectedCategories
+        if selected.isEmpty {
+            return "选择类别"
+        }
+        if selected == picker.availableCategories {
+            return "全部类别"
+        }
+        if selected.count == 1, let category = selected.first {
+            return category.displayName
+        }
+        return "已选 \(selected.count) 类"
+    }
+}
+
+private struct OnlinePassageCategories: View {
     let picker: OnlinePassagePicker
 
     var body: some View {
@@ -114,6 +147,7 @@ struct OnlinePassageLength: View {
                 .disabled(picker.selectedCharacterLimit == PassageLengthSelection.maximumUpperBound)
             }
             .labelStyle(.iconOnly)
+            .buttonStyle(.borderless)
             .labelsHidden()
             HStack(spacing: 6) {
                 ForEach(shortcuts, id: \.self) { limit in

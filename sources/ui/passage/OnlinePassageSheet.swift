@@ -17,11 +17,13 @@ struct OnlinePassageSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Label("网络文章", systemImage: "globe")
-                .font(.title2.bold())
-                .foregroundStyle(.primary, Color.accentColor)
-            OnlinePassageCategories(picker: picker)
-            Divider()
+            HStack {
+                Label("网络文章", systemImage: "globe")
+                    .font(.title2.bold())
+                    .foregroundStyle(.primary, Color.accentColor)
+                Spacer()
+                OnlinePassageCategoryButton(picker: picker)
+            }
             OnlinePassageLength(picker: picker)
             OnlinePassagePreview(picker: picker)
             actions
@@ -83,7 +85,7 @@ private struct OnlinePassagePreview: View {
         Group {
             if let passage = picker.previewPassage {
                 VStack(alignment: .leading, spacing: 8) {
-                    PassageDetailsView(passage: passage)
+                    previewHeader(for: passage)
                     Divider()
                     ScrollView {
                         Text(passage.text)
@@ -117,6 +119,23 @@ private struct OnlinePassagePreview: View {
         .background(.background, in: RoundedRectangle(cornerRadius: 12))
         .overlay {
             RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.08))
+        }
+    }
+
+    private func previewHeader(for passage: Passage) -> some View {
+        HStack {
+            PassageSourceButton(passage: passage)
+                .font(.headline)
+            Spacer()
+            HStack(spacing: 10) {
+                if let category = passage.category {
+                    Text(category.displayName)
+                }
+                Text("\(passage.characterCount) 字")
+                    .monospacedDigit()
+            }
+            .foregroundStyle(.secondary)
+            .fixedSize()
         }
     }
 }

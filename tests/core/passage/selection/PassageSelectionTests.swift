@@ -131,7 +131,9 @@ struct PassageSelectionTests {
         let fitting = try makePassage(quote + sentence(60))
         let overflowing = try makePassage("他" + quote + "走了。")
 
-        #expect(fitting.selectPassage(for: length)?.text == quote)
+        let expected = "“‘" + String(repeating: "好", count: 44) + "！？’”"
+
+        #expect(fitting.selectPassage(for: length)?.text == expected)
         #expect(overflowing.selectPassage(for: length)?.text == "走了。")
     }
 

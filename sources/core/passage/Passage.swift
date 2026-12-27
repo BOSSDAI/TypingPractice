@@ -205,8 +205,36 @@ nonisolated struct PassageMetadata: Equatable {
 }
 
 nonisolated extension String {
-    /// Converts the text to Simplified Chinese on this device. Returns the original if that fails.
+    /// Simplifies Chinese characters and converts corner quotes to curly quotes for typing.
     var simplifiedChinese: String {
-        applyingTransform(StringTransform("Traditional-Simplified"), reverse: false) ?? self
+        let simplified = applyingTransform(StringTransform("Traditional-Simplified"), reverse: false)
+        return (simplified ?? self).convertingCornerQuotes()
+    }
+
+    private func convertingCornerQuotes() -> String {
+        guard rangeOfCharacter(from: CharacterSet(charactersIn: "「」『』")) != nil else {
+            return self
+        }
+
+        // Some editions already use “…” around a nested 「…」.
+        var insideDoubleQuotes = false
+        var result = ""
+        result.reserveCapacity(utf8.count)
+        for character in self {
+            switch character {
+            case "“":
+                insideDoubleQuotes = true
+                result.append(character)
+            case "”":
+                insideDoubleQuotes = false
+                result.append(character)
+            case "「": result.append(insideDoubleQuotes ? "‘" : "“")
+            case "」": result.append(insideDoubleQuotes ? "’" : "”")
+            case "『": result.append("‘")
+            case "』": result.append("’")
+            default: result.append(character)
+            }
+        }
+        return result
     }
 }

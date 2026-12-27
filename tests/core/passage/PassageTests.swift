@@ -16,6 +16,25 @@ struct PassageTests {
         #expect(!passage.isExcerpt)
     }
 
+    @Test(
+        "Manual practice scores the converted quotation marks and preserves existing curly quotes",
+        arguments: [
+            ("他說：「她說『好』。」", "他说：“她说‘好’。”"),
+            ("「好！」", "“好！”"),
+            ("「甲」和『乙』", "“甲”和‘乙’"),
+            ("他说：“她说‘好’。”", "他说：“她说‘好’。”"),
+        ])
+    func scoreQuotationMarks(source: String, expected: String) {
+        let session = PracticeSession(passageText: source)
+
+        session.updateCommittedText(expected)
+
+        #expect(session.passage.text == expected)
+        #expect(session.passage.wasConvertedToSimplifiedChinese == (source != expected))
+        #expect(session.correctCharacterCount == expected.count)
+        #expect(session.isCompleted)
+    }
+
     @Test("Only the normalized body counts toward practice progress")
     func countPracticeCharacters() throws {
         let metadata = try makeMetadata()

@@ -39,7 +39,7 @@ struct WikisourceEditionTests {
 
         let match = try #require(edition.selectPassage(in: .quotation, length: length, excluding: []))
 
-        #expect(match.text == "先生曰：「雨将至。归乎？」")
+        #expect(match.text == "先生曰：“雨将至。归乎？”")
         #expect(match.metadata?.url == page.permalink)
         #expect(match.isExcerpt)
         #expect(edition.selectPassage(in: .quotation, length: length, excluding: [match.text]) == nil)

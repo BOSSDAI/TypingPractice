@@ -12,6 +12,23 @@ final class OnlinePassagePickerTests {
         UserDefaults(suiteName: suiteName)?.removePersistentDomain(forName: suiteName)
     }
 
+    @Test("The preview and scored exercise use the same simplified quotation marks")
+    func practicePreviewedQuotation() async throws {
+        provider.poemText = "他說：「她說『好』。」"
+        let expected = "他说：“她说‘好’。”"
+        let picker = try makePicker()
+        picker.selectCategories([.classicalPoetry])
+        picker.selectLength(50)
+
+        await picker.loadPreview()
+        let session = PracticeSession(passage: try #require(picker.confirmPreview()))
+        session.updateCommittedText(expected)
+
+        #expect(picker.previewPassage?.text == expected)
+        #expect(session.passage == picker.previewPassage)
+        #expect(session.correctCharacterCount == expected.count)
+    }
+
     @Test("Only confirming a preview records the exercise and its character range")
     func recordConfirmedPassage() async throws {
         let picker = try makePicker(currentPassageText: provider.poemText)
@@ -205,7 +222,7 @@ final class OnlinePassagePickerTests {
 @MainActor
 private final class PreviewProvider: PassageProvider {
     let categories: Set<PassageCategory> = [.classicalPoetry, .classicalProse]
-    let poemText = "山静。\n水清。"
+    var poemText = "山静。\n水清。"
     var requestedCategories: [Set<PassageCategory>] = []
     var isOffline = false
     var searchHandler: (() -> Void)?

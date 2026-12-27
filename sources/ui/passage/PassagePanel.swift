@@ -3,6 +3,7 @@ import SwiftUI
 /// Groups the loading controls with the scrollable passage text.
 struct PassagePanel: View {
     @Environment(\.practicePanelSpacing) private var panelSpacing
+    @State private var showsPageTurnHint = false
     let session: PracticeSession
     let attemptID: Int
     let onStartSession: (PracticeSession) -> Void
@@ -24,14 +25,16 @@ struct PassagePanel: View {
             }
             .font(.subheadline.weight(.medium))
             PassageTextView(session: session, attemptID: attemptID)
-            orderControls
+                .onPreferenceChange(PassagePageTurnHint.self) { showsPageTurnHint = $0 }
+            passageFooter
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .applyPracticePanelStyle()
     }
 
-    private var orderControls: some View {
+    private var passageFooter: some View {
         HStack(spacing: 12) {
+            Spacer()
             if session.passage.isShuffled {
                 Button("恢复原序") {
                     onStartSession(
@@ -39,6 +42,12 @@ struct PassagePanel: View {
                 }
                 .buttonStyle(.borderless)
                 .help("恢复最初的字序并重新开始练习")
+            }
+            if showsPageTurnHint {
+                Label("下一行自动翻页", systemImage: "chevron.down.2")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.tint)
+                    .fixedSize()
             }
             Button("乱序", systemImage: "shuffle") {
                 onStartSession(PracticeSession(passage: session.passage.shufflingCharacters()))
@@ -48,7 +57,6 @@ struct PassagePanel: View {
             .help("打乱字和标点并重新开始练习")
         }
         .controlSize(.small)
-        .frame(maxWidth: .infinity, alignment: .trailing)
     }
 }
 

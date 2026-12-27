@@ -4,6 +4,7 @@ import Testing
 
 @testable import TypingPractice
 
+@Suite(.serialized)
 @MainActor
 struct LongPassageTests {
     // Each line has 29 characters, including one supplementary Unicode scalar.
@@ -81,7 +82,116 @@ struct LongPassageTests {
         #expect(viewport.maxY >= 4 * lineHeight - PassageScroll.cursorClearance)
     }
 
-    @Test("Resizing both panels keeps the next wrapped line in view without another keystroke")
+    @Test(
+        "The fifth row counts even when only part of it fits",
+        arguments: [CGFloat(158.5), 168])
+    func turnPassagePage(height: CGFloat) async throws {
+        let line = "一二三四五六七八九十"
+        let lines = Array(repeating: line, count: 8)
+        let passage = lines.joined(separator: "\n")
+        let session = PracticeSession(passageText: passage)
+        var viewport = CGRect.zero
+        var contentHeight: CGFloat = 0
+        var showsHint = false
+        let view = PassageTextView(session: session, attemptID: 0)
+            .frame(width: 500, height: height)
+            .onPreferenceChange(PassagePageTurnHint.self) { showsHint = $0 }
+            .onScrollGeometryChange(for: ScrollGeometry.self) {
+                $0
+            } action: { _, geometry in
+                viewport = geometry.visibleRect
+                contentHeight = geometry.contentSize.height
+            }
+        let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+        window.orderBack(nil)
+        defer { window.orderOut(nil) }
+        try await waitUntil { contentHeight > viewport.height && viewport.height > 0 }
+        let lineHeight = contentHeight / CGFloat(lines.count)
+        let lineLength = line.count + 1
+        #expect(!showsHint)
+
+        session.updateCommittedText(String(passage.prefix(3 * lineLength - 2)))
+
+        try await waitUntil { showsHint }
+        #expect(viewport.minY == 0)
+
+        session.updateCommittedText(String(passage.prefix(3 * lineLength)))
+
+        try await waitUntil { abs(viewport.minY - 2 * lineHeight) <= 1 && !showsHint }
+
+        session.updateCommittedText(String(passage.prefix(5 * lineLength - 2)))
+
+        try await waitUntil { showsHint }
+
+        session.updateCommittedText(String(passage.prefix(5 * lineLength)))
+
+        try await waitUntil { abs(viewport.minY - 4 * lineHeight) <= 1 && !showsHint }
+
+        session.movePassageCursor(to: 2 * lineLength)
+
+        try await waitUntil { abs(viewport.minY - lineHeight) <= 1 }
+        #expect(!showsHint)
+
+        session.movePassageCursor(to: 0)
+
+        try await waitUntil { viewport.minY == 0 }
+    }
+
+    @Test("Widening a wrapped line keeps its warning until the next page")
+    func preservePageTurnHintAcrossWidthChanges() async throws {
+        var showsHint = false
+        var viewport = CGRect.zero
+        let view = PracticeView()
+            .onPreferenceChange(PassagePageTurnHint.self) { showsHint = $0 }
+            .onScrollGeometryChange(for: CGRect.self) {
+                $0.visibleRect
+            } action: { _, rect in
+                viewport = rect
+            }
+        let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+        let narrowSize = WindowConfiguration.minimumSize
+        let wideSize = CGSize(
+            width: WindowConfiguration.defaultSize.width, height: narrowSize.height)
+        window.setContentSize(narrowSize)
+        window.orderBack(nil)
+        defer { window.orderOut(nil) }
+        let passage = String(repeating: "字", count: 500)
+        let editor = try #require(window.firstResponder as? PracticeEditor)
+        editor.onLoad?(passage)
+        try await waitUntil {
+            (window.firstResponder as? PracticeEditor)?.session?.passage.text == passage
+                && viewport.height > 0
+        }
+        let session = try #require((window.firstResponder as? PracticeEditor)?.session)
+        // At 680 pt the second line is halfway through after 41 characters.
+        session.updateCommittedText(String(passage.prefix(41)))
+
+        try await waitUntil { showsHint }
+        #expect(viewport.minY == 0)
+        let initialViewportSize = viewport.size
+
+        window.setContentSize(wideSize)
+
+        try await waitUntil { viewport.width > initialViewportSize.width && showsHint }
+        #expect(viewport.minY == 0)
+        #expect(session.cursorPosition == 41)
+
+        // The cursor now sits in the first half of the wider line.
+        session.updateCommittedText(String(passage.prefix(48)))
+        window.setContentSize(CGSize(width: wideSize.width, height: wideSize.height + 400))
+
+        try await waitUntil { !showsHint && viewport.height > initialViewportSize.height }
+
+        window.setContentSize(narrowSize)
+
+        try await waitUntil { viewport.size == initialViewportSize && showsHint }
+
+        session.updateCommittedText(String(passage.prefix(55)))
+
+        try await waitUntil { viewport.minY > 0 && !showsHint }
+    }
+
+    @Test("Resizing both panels preserves the new page after a jump across wrapped lines")
     func resizePracticeWindow() async throws {
         var viewport = CGRect.zero
         let view = PracticeView()
@@ -92,21 +202,26 @@ struct LongPassageTests {
             }
         let window = NSWindow(contentViewController: NSHostingController(rootView: view))
         let defaultSize = WindowConfiguration.defaultSize
-        window.setContentSize(CGSize(width: defaultSize.width, height: defaultSize.height + 240))
+        window.setContentSize(WindowConfiguration.minimumSize)
         window.orderBack(nil)
         defer { window.orderOut(nil) }
-        // The hosting controller may report the minimum window layout first.
-        try await waitUntil { viewport.width > WindowConfiguration.minimumSize.width }
-        let initialSize = viewport.size
         let passage = String(repeating: "字", count: 1_000)
         let editor = try #require(window.firstResponder as? PracticeEditor)
         editor.onLoad?(passage)
         try await waitUntil {
             (window.firstResponder as? PracticeEditor)?.session?.passage.text == passage
-                && viewport.size == initialSize
+                && viewport.height > 0
         }
         let activeEditor = try #require(window.firstResponder as? PracticeEditor)
         let input = try #require(activeEditor.enclosingScrollView)
+        let compactSize = viewport.size
+        let compactInputHeight = input.bounds.height
+        window.setContentSize(CGSize(width: defaultSize.width, height: defaultSize.height + 240))
+        try await waitUntil {
+            viewport.width > compactSize.width && viewport.height > compactSize.height
+                && input.bounds.height > compactInputHeight
+        }
+        let initialSize = viewport.size
         activeEditor.session?.updateCommittedText(String(passage.prefix(500)))
         try await waitUntil { viewport.size == initialSize && viewport.minY > 0 }
         let tallViewport = viewport
@@ -116,9 +231,9 @@ struct LongPassageTests {
 
         try await waitUntil {
             viewport.width == tallViewport.width && viewport.height < tallViewport.height
-                && viewport.maxY >= tallViewport.maxY - 1
+                && abs(viewport.minY - tallViewport.minY) <= 1
+                && input.bounds.height < tallInputHeight
         }
-        #expect(input.bounds.height < tallInputHeight)
         #expect(activeEditor.session?.cursorPosition == 500)
     }
 

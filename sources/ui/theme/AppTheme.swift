@@ -2,7 +2,8 @@ import SwiftUI
 
 enum AppTheme {
     static let panelSpacing: CGFloat = 20
-    static let horizontalMargin: CGFloat = 32
+    static let horizontalMargin: CGFloat = 20
+    static let panelHorizontalPadding: CGFloat = 32
     static let topMargin: CGFloat = 40
     static let bottomMargin: CGFloat = 56
     static let maximumWidth: CGFloat = 960
@@ -45,7 +46,7 @@ private struct PracticePanel: ViewModifier {
         let fill = scheme == .dark ? Color(red: 0.145, green: 0.157, blue: 0.18) : .white
         let border = isInput ? Color.accentColor.opacity(0.45) : Color.primary.opacity(0.06)
         content
-            .padding(.horizontal, 20)
+            .padding(.horizontal, AppTheme.panelHorizontalPadding)
             .padding(.vertical, panelSpacing)
             .background {
                 shape.fill(fill)

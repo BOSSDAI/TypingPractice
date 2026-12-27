@@ -12,6 +12,29 @@ struct LongPassageTests {
         String(repeating: String(repeating: "字", count: 28) + "𠮷\n", count: 99)
         + String(repeating: "字", count: 30)
 
+    @Test("Only explicit returns get a mark when a highlighted paragraph wraps")
+    func markExplicitLineBreaks() async throws {
+        let paragraph = String(repeating: "字", count: 24)
+        let session = PracticeSession(passageText: "\(paragraph)\r\n你好👋\n末行")
+        session.updateCommittedText(paragraph)
+        var lineCount = 0
+        var markedLines: [Int] = []
+        let view = PassageTextView(session: session, attemptID: 0)
+            .frame(width: 160, height: 300)
+            .onPreferenceChange(Text.LayoutKey.self) { layouts in
+                guard let layout = layouts.first?.layout else { return }
+                lineCount = layout.count
+                markedLines = layout.linesEndingInNewline
+            }
+
+        let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+        window.orderBack(nil)
+        defer { window.orderOut(nil) }
+        try await waitUntil { lineCount > 3 }
+
+        #expect(markedLines == [lineCount - 3, lineCount - 2])
+    }
+
     @Test("The passage viewport follows the cursor through a long exercise and back to the start")
     func scrollThroughLongPassage() async throws {
         let session = PracticeSession(passageText: text)

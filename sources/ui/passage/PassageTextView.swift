@@ -5,6 +5,10 @@ struct PassageTextView: View {
     let session: PracticeSession
     let attemptID: Int
 
+    // Extend the scroll clip into the panel padding without narrowing the text.
+    private let cursorMargin: CGFloat = 4
+    private let returnMarkMargin: CGFloat = 24
+
     // Reserve room for the cursor line and its two neighbors.
     @ScaledMetric(relativeTo: .title) private var minimumPassageHeight: CGFloat = 108
 
@@ -46,7 +50,8 @@ struct PassageTextView: View {
                 .padding(.bottom, PassageScroll.cursorClearance)
                 // Allow a short final page to start at the previous line too.
                 .frame(minHeight: pageBottom, alignment: .top)
-                .padding(.horizontal, 4)
+                .padding(.leading, cursorMargin)
+                .padding(.trailing, returnMarkMargin)
         }
         .scrollPosition($passageScrollPosition)
         .onChange(of: ObjectIdentifier(session)) {
@@ -74,7 +79,8 @@ struct PassageTextView: View {
             visiblePassageRect = visibleRect
         }
         .frame(minHeight: minimumPassageHeight, maxHeight: .infinity)
-        .padding(.horizontal, -4)
+        .padding(.leading, -cursorMargin)
+        .padding(.trailing, -returnMarkMargin)
     }
 
     /// Shows which characters match and hides the cursor when practice ends.
@@ -288,7 +294,24 @@ private struct CursorTarget: TextAttribute {
     let isLineBreak: Bool
 }
 
-/// Draws a pointer below the cursor without changing character spacing.
+extension Text.Layout.Line {
+    fileprivate var firstCharacterIndex: Text.Layout.CharacterIndex? {
+        first?.first?.characterIndices.first
+    }
+}
+
+extension Text.Layout {
+    /// Visual lines followed by an explicit return, excluding soft wraps and the final line.
+    var linesEndingInNewline: [Int] {
+        // SwiftUI restarts character indices at each paragraph, even when the text is styled.
+        guard let start = first?.firstCharacterIndex else { return [] }
+        return indices.dropFirst().compactMap { index in
+            self[index].firstCharacterIndex == start ? index - 1 : nil
+        }
+    }
+}
+
+/// Draws the cursor and explicit line breaks without inserting extra characters.
 private struct PassageRenderer: TextRenderer {
     func draw(layout textLayout: Text.Layout, in context: inout GraphicsContext) {
         var isCursorDrawn = false
@@ -313,6 +336,16 @@ private struct PassageRenderer: TextRenderer {
             cursorPath.closeSubpath()
             context.fill(cursorPath, with: .color(.blue))
             isCursorDrawn = true
+        }
+
+        let breaks = textLayout.linesEndingInNewline
+        guard !breaks.isEmpty else { return }
+        let mark = context.resolve(
+            Text(Image(systemName: "return")).font(.system(size: 12))
+                .foregroundStyle(.secondary.opacity(0.6)))
+        for index in breaks {
+            let bounds = textLayout[index].typographicBounds.rect
+            context.draw(mark, at: CGPoint(x: bounds.maxX + 3, y: bounds.midY), anchor: .leading)
         }
     }
 }

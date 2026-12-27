@@ -7,6 +7,7 @@ import SwiftUI
         }
         #if os(macOS)
         .windowStyle(.hiddenTitleBar)
+        .windowResizability(.contentMinSize)
         .defaultSize(WindowConfiguration.defaultSize)
         #endif
     }

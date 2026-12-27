@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Shows the selected metrics and passage progress for the current attempt.
 struct StatisticsPanel: View {
+    @Environment(\.practicePanelSpacing) private var panelSpacing
     let session: PracticeSession
     @AppStorage("practice.visibleMetrics") private var visibleMetricMask =
         PracticeMetric.defaultVisibilityMask
@@ -10,7 +11,7 @@ struct StatisticsPanel: View {
         let metrics = PracticeMetric.allCases.filter {
             $0.isVisible(in: visibleMetricMask)
         }
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: min(12, panelSpacing)) {
             StatisticsHeader(
                 isCompleted: session.isCompleted, visibleMetricMask: $visibleMetricMask)
             if !metrics.isEmpty {

@@ -2,12 +2,13 @@ import SwiftUI
 
 /// Groups the loading controls with the scrollable passage text.
 struct PassagePanel: View {
+    @Environment(\.practicePanelSpacing) private var panelSpacing
     let session: PracticeSession
     let attemptID: Int
     let onStartSession: (PracticeSession) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: min(10, panelSpacing)) {
             HStack(alignment: .firstTextBaseline) {
                 Label("原文", systemImage: "book")
                     .foregroundStyle(.secondary)

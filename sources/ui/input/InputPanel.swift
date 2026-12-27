@@ -2,13 +2,14 @@ import SwiftUI
 
 /// Displays pause status and restart controls alongside the platform's text editor.
 struct InputPanel: View {
+    @Environment(\.practicePanelSpacing) private var panelSpacing
     let session: PracticeSession
     let attemptID: Int
     let onLoadPassage: (String) -> Void
     let onRestartAttempt: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: min(10, panelSpacing)) {
             HStack(alignment: .firstTextBaseline) {
                 Label("输入区", systemImage: "keyboard")
                     .foregroundStyle(Color.accentColor)

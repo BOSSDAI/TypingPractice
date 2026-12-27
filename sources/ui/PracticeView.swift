@@ -9,14 +9,27 @@ struct PracticeView: View {
     @State private var attemptID = 0
 
     var body: some View {
+        #if os(macOS)
+        GeometryReader { geometry in
+            workspace(panelSpacing: AppTheme.panelSpacing(for: geometry.size.height))
+        }
+        .frame(
+            minWidth: WindowConfiguration.minimumSize.width,
+            minHeight: WindowConfiguration.minimumSize.height)
+        #else
+        workspace(panelSpacing: AppTheme.panelSpacing)
+        #endif
+    }
+
+    private func workspace(panelSpacing: CGFloat) -> some View {
         VStack(spacing: 0) {
             // Let the outer margins contract once the panels reach their minimum heights.
             Spacer(minLength: 8)
                 .frame(maxHeight: AppTheme.topMargin)
                 .layoutPriority(1)
             StatisticsPanel(session: session)
-                .padding(.bottom, AppTheme.panelSpacing)
-            PracticePanelLayout {
+                .padding(.bottom, panelSpacing)
+            PracticePanelLayout(spacing: panelSpacing) {
                 PassagePanel(session: session, attemptID: attemptID, onStartSession: startSession)
                 InputPanel(
                     session: session, attemptID: attemptID,
@@ -27,6 +40,7 @@ struct PracticeView: View {
                 .frame(maxHeight: AppTheme.bottomMargin)
                 .layoutPriority(1)
         }
+        .environment(\.practicePanelSpacing, panelSpacing)
         .padding(.horizontal, AppTheme.horizontalMargin)
         .frame(maxWidth: AppTheme.maximumWidth)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -61,6 +75,7 @@ struct PracticeView: View {
 
 /// Splits the space below the statistics between the passage and the editor.
 private struct PracticePanelLayout: Layout {
+    let spacing: CGFloat
     private let passageShare: CGFloat = 0.45
     private let minimumHeightDifference: CGFloat = 12
 
@@ -70,7 +85,7 @@ private struct PracticePanelLayout: Layout {
         let input = subviews[1].sizeThatFits(minimum)
         // Keep the input panel slightly taller even at the smallest window size.
         let inputHeight = max(input.height, passage.height + minimumHeightDifference)
-        let minimumHeight = passage.height + AppTheme.panelSpacing + inputHeight
+        let minimumHeight = passage.height + spacing + inputHeight
         return CGSize(
             width: max(passage.width, input.width),
             height: max(minimumHeight, proposal.height ?? 0))
@@ -79,7 +94,7 @@ private struct PracticePanelLayout: Layout {
     func placeSubviews(
         in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
     ) {
-        let availableHeight = bounds.height - AppTheme.panelSpacing
+        let availableHeight = bounds.height - spacing
         let minimum = ProposedViewSize(width: bounds.width, height: 0)
         let minimumPassageHeight = subviews[0].sizeThatFits(minimum).height
         let passageHeight = max(minimumPassageHeight, availableHeight * passageShare)
@@ -87,7 +102,7 @@ private struct PracticePanelLayout: Layout {
             at: bounds.origin,
             proposal: ProposedViewSize(width: bounds.width, height: passageHeight))
         subviews[1].place(
-            at: CGPoint(x: bounds.minX, y: bounds.minY + passageHeight + AppTheme.panelSpacing),
+            at: CGPoint(x: bounds.minX, y: bounds.minY + passageHeight + spacing),
             proposal: ProposedViewSize(width: bounds.width, height: availableHeight - passageHeight)
         )
     }

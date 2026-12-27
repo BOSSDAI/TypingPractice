@@ -95,7 +95,8 @@ struct LongPassageTests {
         window.setContentSize(CGSize(width: defaultSize.width, height: defaultSize.height + 240))
         window.orderBack(nil)
         defer { window.orderOut(nil) }
-        try await waitUntil { viewport.width > defaultSize.width / 2 && viewport.height > 0 }
+        // The hosting controller may report the minimum window layout first.
+        try await waitUntil { viewport.width > WindowConfiguration.minimumSize.width }
         let initialSize = viewport.size
         let passage = String(repeating: "字", count: 1_000)
         let editor = try #require(window.firstResponder as? PracticeEditor)

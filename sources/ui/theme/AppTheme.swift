@@ -7,11 +7,26 @@ enum AppTheme {
     static let bottomMargin: CGFloat = 56
     static let maximumWidth: CGFloat = 960
 
+    #if os(macOS)
+    /// Reduces vertical padding and gaps together while keeping the text at its normal size.
+    static func panelSpacing(for height: CGFloat) -> CGFloat {
+        let compactSpacing: CGFloat = 6
+        let minimumHeight = WindowConfiguration.minimumSize.height
+        let heightRange = WindowConfiguration.defaultSize.height - minimumHeight
+        let fraction = min(1, max(0, (height - minimumHeight) / heightRange))
+        return compactSpacing + (panelSpacing - compactSpacing) * fraction
+    }
+    #endif
+
     static func resolveCanvasColor(for scheme: ColorScheme) -> Color {
         scheme == .dark
             ? Color(red: 0.098, green: 0.106, blue: 0.125)
             : Color(red: 0.953, green: 0.961, blue: 0.973)
     }
+}
+
+extension EnvironmentValues {
+    @Entry var practicePanelSpacing: CGFloat = AppTheme.panelSpacing
 }
 
 extension View {
@@ -22,6 +37,7 @@ extension View {
 
 private struct PracticePanel: ViewModifier {
     let isInput: Bool
+    @Environment(\.practicePanelSpacing) private var panelSpacing
     @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
@@ -29,7 +45,8 @@ private struct PracticePanel: ViewModifier {
         let fill = scheme == .dark ? Color(red: 0.145, green: 0.157, blue: 0.18) : .white
         let border = isInput ? Color.accentColor.opacity(0.45) : Color.primary.opacity(0.06)
         content
-            .padding(20)
+            .padding(.horizontal, 20)
+            .padding(.vertical, panelSpacing)
             .background {
                 shape.fill(fill)
                     .shadow(color: .black.opacity(0.055), radius: 5, y: 2)

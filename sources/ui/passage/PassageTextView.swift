@@ -4,7 +4,9 @@ import SwiftUI
 struct PassageTextView: View {
     let session: PracticeSession
     let attemptID: Int
-    private static let passagePanelHeight: CGFloat = 120
+
+    // Reserve room for the cursor line and its two neighbors.
+    @ScaledMetric(relativeTo: .title) private var minimumPassageHeight: CGFloat = 108
 
     @Environment(\.colorScheme) private var colorScheme
     @State private var passageScrollPosition = ScrollPosition(edge: .top)
@@ -54,7 +56,7 @@ struct PassageTextView: View {
         } action: { _, visibleRect in
             visiblePassageRect = visibleRect
         }
-        .frame(height: Self.passagePanelHeight)
+        .frame(minHeight: minimumPassageHeight, maxHeight: .infinity)
         .padding(.horizontal, -4)
     }
 

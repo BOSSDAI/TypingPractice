@@ -27,27 +27,32 @@ struct InputPanel: View {
                     .fixedSize()
             }
             .font(.subheadline.weight(.medium))
-            #if os(macOS)
-            TypingInputView(session: session, onLoad: onLoadPassage)
-                .id(attemptID)
-            #else
-            TextEditor(
-                text: Binding(
-                    get: {
-                        session.committedText
-                    },
-                    set: {
-                        session.updateCommittedText($0)
-                    }
-                )
-            )
-            .font(.title)
-            .scrollContentBackground(.hidden)
-            .disabled(session.isCompleted)
-            #endif
+            editor
+                .frame(minHeight: 64, maxHeight: .infinity)
         }
-        .frame(minHeight: 64, alignment: .topLeading)
         .applyPracticePanelStyle(isInput: true)
+    }
+
+    @ViewBuilder
+    private var editor: some View {
+        #if os(macOS)
+        TypingInputView(session: session, onLoad: onLoadPassage)
+            .id(attemptID)
+        #else
+        TextEditor(
+            text: Binding(
+                get: {
+                    session.committedText
+                },
+                set: {
+                    session.updateCommittedText($0)
+                }
+            )
+        )
+        .font(.title)
+        .scrollContentBackground(.hidden)
+        .disabled(session.isCompleted)
+        #endif
     }
 }
 

@@ -9,21 +9,26 @@ struct PracticeView: View {
     @State private var attemptID = 0
 
     var body: some View {
-        VStack(alignment: .leading, spacing: AppTheme.panelSpacing) {
+        VStack(spacing: 0) {
+            // Let the outer margins contract once the panels reach their minimum heights.
+            Spacer(minLength: 8)
+                .frame(maxHeight: AppTheme.topMargin)
+                .layoutPriority(1)
             StatisticsPanel(session: session)
-            PassagePanel(session: session, attemptID: attemptID, onStartSession: startSession)
-            InputPanel(
-                session: session, attemptID: attemptID,
-                onLoadPassage: loadPassage, onRestartAttempt: restartAttempt
-            )
+                .padding(.bottom, AppTheme.panelSpacing)
+            PracticePanelLayout {
+                PassagePanel(session: session, attemptID: attemptID, onStartSession: startSession)
+                InputPanel(
+                    session: session, attemptID: attemptID,
+                    onLoadPassage: loadPassage, onRestartAttempt: restartAttempt
+                )
+            }
+            Spacer(minLength: 16)
+                .frame(maxHeight: AppTheme.bottomMargin)
+                .layoutPriority(1)
         }
         .padding(.horizontal, AppTheme.horizontalMargin)
-        .padding(.top, AppTheme.topMargin)
-        .padding(.bottom, AppTheme.bottomMargin)
-        .frame(maxWidth: AppTheme.maximumWidth, maxHeight: AppTheme.maximumHeight)
-        .containerRelativeFrame(.vertical, alignment: .top) { containerHeight, _ in
-            AppTheme.calculateWorkspaceContainerHeight(for: containerHeight)
-        }
+        .frame(maxWidth: AppTheme.maximumWidth)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(AppTheme.resolveCanvasColor(for: colorScheme).ignoresSafeArea())
     }
@@ -51,6 +56,40 @@ struct PracticeView: View {
     private func restartAttempt() {
         session.restartAttempt()
         attemptID += 1
+    }
+}
+
+/// Splits the space below the statistics between the passage and the editor.
+private struct PracticePanelLayout: Layout {
+    private let passageShare: CGFloat = 0.45
+    private let minimumHeightDifference: CGFloat = 12
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let minimum = ProposedViewSize(width: proposal.width, height: 0)
+        let passage = subviews[0].sizeThatFits(minimum)
+        let input = subviews[1].sizeThatFits(minimum)
+        // Keep the input panel slightly taller even at the smallest window size.
+        let inputHeight = max(input.height, passage.height + minimumHeightDifference)
+        let minimumHeight = passage.height + AppTheme.panelSpacing + inputHeight
+        return CGSize(
+            width: max(passage.width, input.width),
+            height: max(minimumHeight, proposal.height ?? 0))
+    }
+
+    func placeSubviews(
+        in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+    ) {
+        let availableHeight = bounds.height - AppTheme.panelSpacing
+        let minimum = ProposedViewSize(width: bounds.width, height: 0)
+        let minimumPassageHeight = subviews[0].sizeThatFits(minimum).height
+        let passageHeight = max(minimumPassageHeight, availableHeight * passageShare)
+        subviews[0].place(
+            at: bounds.origin,
+            proposal: ProposedViewSize(width: bounds.width, height: passageHeight))
+        subviews[1].place(
+            at: CGPoint(x: bounds.minX, y: bounds.minY + passageHeight + AppTheme.panelSpacing),
+            proposal: ProposedViewSize(width: bounds.width, height: availableHeight - passageHeight)
+        )
     }
 }
 

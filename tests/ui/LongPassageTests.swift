@@ -17,7 +17,7 @@ struct LongPassageTests {
         var viewport = CGRect.zero
         var contentHeight: CGFloat = 0
         let view = PassageTextView(session: session, attemptID: 0)
-            .frame(width: 600)
+            .frame(width: 600, height: 160)
             .onScrollGeometryChange(for: ScrollGeometry.self) {
                 $0
             } action: { _, geometry in
@@ -79,6 +79,46 @@ struct LongPassageTests {
 
         try await waitUntil { viewport.minY <= lineHeight }
         #expect(viewport.maxY >= 4 * lineHeight - PassageScroll.cursorClearance)
+    }
+
+    @Test("Resizing both panels keeps the next wrapped line in view without another keystroke")
+    func resizePracticeWindow() async throws {
+        var viewport = CGRect.zero
+        let view = PracticeView()
+            .onScrollGeometryChange(for: CGRect.self) {
+                $0.visibleRect
+            } action: { _, rect in
+                viewport = rect
+            }
+        let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+        let defaultSize = WindowConfiguration.defaultSize
+        window.setContentSize(CGSize(width: defaultSize.width, height: defaultSize.height + 240))
+        window.orderBack(nil)
+        defer { window.orderOut(nil) }
+        try await waitUntil { viewport.width > defaultSize.width / 2 && viewport.height > 0 }
+        let initialSize = viewport.size
+        let passage = String(repeating: "字", count: 1_000)
+        let editor = try #require(window.firstResponder as? PracticeEditor)
+        editor.onLoad?(passage)
+        try await waitUntil {
+            (window.firstResponder as? PracticeEditor)?.session?.passage.text == passage
+                && viewport.size == initialSize
+        }
+        let activeEditor = try #require(window.firstResponder as? PracticeEditor)
+        let input = try #require(activeEditor.enclosingScrollView)
+        activeEditor.session?.updateCommittedText(String(passage.prefix(500)))
+        try await waitUntil { viewport.size == initialSize && viewport.minY > 0 }
+        let tallViewport = viewport
+        let tallInputHeight = input.bounds.height
+
+        window.setContentSize(defaultSize)
+
+        try await waitUntil {
+            viewport.width == tallViewport.width && viewport.height < tallViewport.height
+                && viewport.maxY >= tallViewport.maxY - 1
+        }
+        #expect(input.bounds.height < tallInputHeight)
+        #expect(activeEditor.session?.cursorPosition == 500)
     }
 
     private func waitUntil(

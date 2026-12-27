@@ -3,17 +3,9 @@ import SwiftUI
 enum AppTheme {
     static let panelSpacing: CGFloat = 20
     static let horizontalMargin: CGFloat = 32
-    static let topMargin: CGFloat = 16
-    static let bottomMargin: CGFloat = 32
+    static let topMargin: CGFloat = 40
+    static let bottomMargin: CGFloat = 56
     static let maximumWidth: CGFloat = 960
-    static let maximumHeight: CGFloat = 820
-
-    /// Leaves 40% of the extra window height above the practice area.
-    static func calculateWorkspaceContainerHeight(for height: CGFloat) -> CGFloat {
-        let topShare: CGFloat = 0.4
-        let excess = max(0, height - maximumHeight)
-        return height - 2 * topShare * excess
-    }
 
     static func resolveCanvasColor(for scheme: ColorScheme) -> Color {
         scheme == .dark

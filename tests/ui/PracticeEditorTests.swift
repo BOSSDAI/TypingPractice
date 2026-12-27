@@ -62,6 +62,54 @@ struct PracticeEditorTests {
         #expect(editor.string == "你")
     }
 
+    @Test("A replacement after a multi-scalar emoji scores only the confirmed phrase")
+    func replaceMarkedTextInMiddle() {
+        let session = PracticeSession(passageText: "清👩‍💻晨阳光")
+        let editor = PracticeEditor()
+        editor.string = "清👩‍💻城羊"
+        session.updateCommittedText(editor.string)
+        let coordinator = TypingInputView.Coordinator(session: session)
+        defer { _ = coordinator }
+        editor.session = session
+        editor.delegate = coordinator
+        editor.textStorage?.delegate = coordinator
+        let replacement = NSRange(location: "清👩‍💻".utf16.count, length: 1)
+        let selection = NSRange(location: NSNotFound, length: 0)
+        session.recordKeystroke()
+
+        editor.setMarkedText(
+            "chen", selectedRange: NSRange(location: 4, length: 0), replacementRange: replacement)
+
+        #expect(session.committedText == "清👩‍💻城羊")
+        #expect(session.typingProgress.count == 1)
+
+        editor.insertText("晨", replacementRange: selection)
+
+        #expect(session.committedText == "清👩‍💻晨羊")
+        #expect(session.cursorPosition == 3)
+        #expect(session.correctCharacterCount == 3)
+        #expect(session.positionsEverIncorrect == [2, 3])
+        #expect(session.makeStatisticsSnapshot().effectiveKeystrokeCount == 1)
+    }
+
+    @Test("An edit inside a combined character keeps the rest of the input intact")
+    func removeCombiningMark() throws {
+        let session = PracticeSession(passageText: "清e晨")
+        let editor = PracticeEditor()
+        editor.string = "清e\u{301}"
+        session.updateCommittedText(editor.string)
+        let coordinator = TypingInputView.Coordinator(session: session)
+        let storage = try #require(editor.textStorage)
+        storage.delegate = coordinator
+
+        storage.replaceCharacters(in: NSRange(location: 2, length: 1), with: "")
+        coordinator.textDidChange(Notification(name: NSText.didChangeNotification, object: editor))
+
+        #expect(session.committedText == "清e")
+        #expect(session.correctCharacterCount == 2)
+        #expect(session.positionsEverIncorrect == [1])
+    }
+
     @Test("Return inserts a newline and counts as a typing key")
     func typeNewline() throws {
         let editor = PracticeEditor()
@@ -72,6 +120,7 @@ struct PracticeEditorTests {
         session.updateCommittedText(editor.string)
         let coordinator = TypingInputView.Coordinator(session: session)
         editor.delegate = coordinator
+        editor.textStorage?.delegate = coordinator
         let event = try #require(
             NSEvent.keyEvent(
                 with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,

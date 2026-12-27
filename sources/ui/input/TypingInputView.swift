@@ -21,6 +21,7 @@ struct TypingInputView: NSViewRepresentable {
             editor.textContainer?.lineFragmentPadding = 0
             editor.font = .preferredFont(forTextStyle: .title1)
             editor.delegate = context.coordinator
+            editor.textStorage?.delegate = context.coordinator
             editor.setAccessibilityLabel(String(localized: "跟打输入区"))
         }
         return scrollView
@@ -41,28 +42,72 @@ struct TypingInputView: NSViewRepresentable {
     }
 
     /// Keeps the passage cursor and score in sync with AppKit editing events.
-    final class Coordinator: NSObject, NSTextViewDelegate {
+    final class Coordinator: NSObject, NSTextViewDelegate, NSTextStorageDelegate {
         let session: PracticeSession
+        private var committedUTF16Length: Int
+        private var firstEditedLocation: Int?
 
         init(session: PracticeSession) {
             self.session = session
+            committedUTF16Length = session.committedText.utf16.count
         }
 
+        /// An IME may replace the marked text several times before confirming a single edit.
+        func textStorage(
+            _ textStorage: NSTextStorage, didProcessEditing editedMask: NSTextStorageEditActions,
+            range editedRange: NSRange, changeInLength delta: Int
+        ) {
+            guard editedMask.contains(.editedCharacters) else {
+                return
+            }
+            firstEditedLocation = min(
+                firstEditedLocation ?? committedUTF16Length, editedRange.location)
+        }
+
+        /// Score all changes since the last confirmed edit in a single update.
         func textDidChange(_ notification: Notification) {
             // Wait for the user to confirm the IME text before scoring it.
             guard let editor = notification.object as? NSTextView,
-                !editor.hasMarkedText()
+                !editor.hasMarkedText(), !session.isPaused, !session.isCompleted
             else {
                 return
             }
-            session.updateCommittedText(editor.string)
+            if let storage = editor.textStorage, let start = firstEditedLocation,
+                start <= storage.length, let removedCount = removedCharacterCount(from: start)
+            {
+                let replacement = storage.mutableString.substring(from: start)
+                session.replaceCommittedSuffix(removing: removedCount, with: replacement)
+            } else {
+                // A change without a range, or inside a grapheme, needs the full string.
+                session.updateCommittedText(editor.string)
+            }
+            firstEditedLocation = nil
+            committedUTF16Length = editor.textStorage?.length ?? session.committedText.utf16.count
             updateCursor(in: editor)
         }
 
+        /// Walk backwards only through the removed suffix. AppKit reports lengths in UTF-16.
+        private func removedCharacterCount(from start: Int) -> Int? {
+            if start == committedUTF16Length {
+                return 0
+            }
+            let text = session.committedText
+            guard
+                let index = text.utf16.index(
+                    text.utf16.endIndex, offsetBy: start - committedUTF16Length,
+                    limitedBy: text.utf16.startIndex),
+                let boundary = index.samePosition(in: text)
+            else {
+                return nil
+            }
+            return text[boundary...].count
+        }
+
+        /// AppKit can report the selection before confirming an edit of the same length.
         func textViewDidChangeSelection(_ notification: Notification) {
-            // AppKit may report a selection change before it reports the text change.
             guard let editor = notification.object as? NSTextView,
-                !editor.hasMarkedText(), editor.string == session.committedText
+                !editor.hasMarkedText(), editor.textStorage?.length == committedUTF16Length,
+                firstEditedLocation == nil || editor.string == session.committedText
             else {
                 return
             }
@@ -71,6 +116,10 @@ struct TypingInputView: NSViewRepresentable {
 
         /// Positions the passage cursor at the start of the selection.
         private func updateCursor(in editor: NSTextView) {
+            if editor.selectedRange().location == committedUTF16Length {
+                session.movePassageCursor(to: session.committedCharacterCount)
+                return
+            }
             // AppKit selection offsets use UTF-16, while scoring uses Swift characters.
             let text = editor.string
             guard let selection = Range(editor.selectedRange(), in: text) else {

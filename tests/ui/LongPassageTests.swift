@@ -254,14 +254,15 @@ struct LongPassageTests {
     func correctComposedText(at position: Int) throws {
         let session = PracticeSession(passageText: text)
         let editor = PracticeEditor()
-        let coordinator = TypingInputView.Coordinator(session: session)
-        defer { _ = coordinator }
         editor.session = session
-        editor.delegate = coordinator
         let prefix = String(text.prefix(position))
         editor.string = prefix
         editor.setSelectedRange(NSRange(location: prefix.utf16.count, length: 0))
         session.updateCommittedText(prefix)
+        let coordinator = TypingInputView.Coordinator(session: session)
+        defer { _ = coordinator }
+        editor.delegate = coordinator
+        editor.textStorage?.delegate = coordinator
         let selection = NSRange(location: NSNotFound, length: 0)
         let backspace = try #require(
             NSEvent.keyEvent(

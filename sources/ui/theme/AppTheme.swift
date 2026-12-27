@@ -2,13 +2,21 @@ import SwiftUI
 
 enum AppTheme {
     static let panelSpacing: CGFloat = 20
-    static let horizontalMargin: CGFloat = 20
+    static let minimumHorizontalMargin: CGFloat = 20
     static let panelHorizontalPadding: CGFloat = 32
     static let topMargin: CGFloat = 40
     static let bottomMargin: CGFloat = 56
-    static let maximumWidth: CGFloat = 960
+    static let maximumPanelWidth: CGFloat = 920
 
     #if os(macOS)
+    /// Keep enough width for six metric columns as the side margins contract.
+    static func horizontalMargin(for width: CGFloat) -> CGFloat {
+        let preferredMargin: CGFloat = 80
+        let minimumPanelWidth = WindowConfiguration.minimumSize.width - 2 * minimumHorizontalMargin
+        let availableMargin = (width - minimumPanelWidth) / 2
+        return min(preferredMargin, max(minimumHorizontalMargin, availableMargin))
+    }
+
     /// Reduces vertical padding and gaps together while keeping the text at its normal size.
     static func panelSpacing(for height: CGFloat) -> CGFloat {
         let compactSpacing: CGFloat = 6

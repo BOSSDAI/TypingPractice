@@ -11,17 +11,20 @@ struct PracticeView: View {
     var body: some View {
         #if os(macOS)
         GeometryReader { geometry in
-            workspace(panelSpacing: AppTheme.panelSpacing(for: geometry.size.height))
+            workspace(
+                panelSpacing: AppTheme.panelSpacing(for: geometry.size.height),
+                horizontalMargin: AppTheme.horizontalMargin(for: geometry.size.width))
         }
         .frame(
             minWidth: WindowConfiguration.minimumSize.width,
             minHeight: WindowConfiguration.minimumSize.height)
         #else
-        workspace(panelSpacing: AppTheme.panelSpacing)
+        workspace(
+            panelSpacing: AppTheme.panelSpacing, horizontalMargin: AppTheme.minimumHorizontalMargin)
         #endif
     }
 
-    private func workspace(panelSpacing: CGFloat) -> some View {
+    private func workspace(panelSpacing: CGFloat, horizontalMargin: CGFloat) -> some View {
         VStack(spacing: 0) {
             // Let the outer margins contract once the panels reach their minimum heights.
             Spacer(minLength: 8)
@@ -41,8 +44,8 @@ struct PracticeView: View {
                 .layoutPriority(1)
         }
         .environment(\.practicePanelSpacing, panelSpacing)
-        .padding(.horizontal, AppTheme.horizontalMargin)
-        .frame(maxWidth: AppTheme.maximumWidth)
+        .frame(maxWidth: AppTheme.maximumPanelWidth)
+        .padding(.horizontal, horizontalMargin)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(AppTheme.resolveCanvasColor(for: colorScheme).ignoresSafeArea())
     }

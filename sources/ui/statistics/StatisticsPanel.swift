@@ -44,7 +44,7 @@ private struct StatisticsHeader: View {
             )
             .foregroundStyle(.secondary)
             Spacer()
-            Button("选择数据", systemImage: "slider.horizontal.3") {
+            Button("数据", systemImage: "slider.horizontal.3") {
                 showsOptions.toggle()
             }
             .buttonStyle(PanelActionStyle())

@@ -41,6 +41,7 @@ struct PassagePanel: View {
                         PracticeSession(passage: session.passage.restoringOriginalOrder()))
                 }
                 .buttonStyle(.borderless)
+                .controlSize(.small)
                 .help("恢复最初的字序并重新开始练习")
             }
             if showsPageTurnHint {
@@ -57,7 +58,6 @@ struct PassagePanel: View {
             .disabled(!session.passage.canShuffle)
             .help("打乱字和标点并重新开始练习")
         }
-        .controlSize(.small)
     }
 }
 

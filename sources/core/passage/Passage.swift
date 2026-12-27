@@ -38,7 +38,7 @@ nonisolated struct Passage: Equatable {
     private(set) var excerptPosition: ExcerptPosition?
 
     var fingerprint: PassageFingerprint {
-        PassageFingerprint(originalText, position: excerptPosition)
+        PassageFingerprint(originalText, position: excerptPosition, author: metadata?.author)
     }
 
     var characterCount: Int {

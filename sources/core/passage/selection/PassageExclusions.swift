@@ -23,20 +23,33 @@ nonisolated struct ExcerptPosition: Equatable, Codable {
 nonisolated struct PassageFingerprint: Equatable, Codable {
     let digest: Data
     let position: ExcerptPosition?
+    let authorDigest: Data?
+
+    /// All excerpts of the same text share its digest, even when their ranges do not overlap.
+    var sourceDigest: Data {
+        position?.source ?? digest
+    }
 
     /// Identifies text across editions without keeping a copy of the exercise.
     ///
     /// - Parameter text: Cleaned, simplified practice text.
     /// - Parameter position: Location within a longer source, when known.
-    init(_ text: String, position: ExcerptPosition? = nil) {
-        digest = Data(SHA256.hash(data: Data(text.precomposedStringWithCanonicalMapping.utf8)))
+    /// - Parameter author: Original author credit, if available. Older records omit this digest.
+    init(_ text: String, position: ExcerptPosition? = nil, author: String? = nil) {
+        digest = Self.hash(text)
         self.position = position
+        authorDigest = author.map { Self.hash($0.simplifiedChinese) }
+    }
+
+    private static func hash(_ text: String) -> Data {
+        Data(SHA256.hash(data: Data(text.precomposedStringWithCanonicalMapping.utf8)))
     }
 }
 
 /// Exact repeats across sources and overlapping selections from the same chapter.
 nonisolated struct PassageExclusions: ExpressibleByArrayLiteral {
-    private(set) var recent: [PassageFingerprint] = []
+    private var recent: [PassageFingerprint] = []
+    private var shown: [PassageFingerprint] = []
     private var digests: Set<Data> = []
     private var positions: [ExcerptPosition] = []
 
@@ -46,8 +59,9 @@ nonisolated struct PassageExclusions: ExpressibleByArrayLiteral {
     /// - Parameter recent: Previously loaded selections, newest first.
     init(currentText: String, recent: [PassageFingerprint]) {
         self.recent = recent
+        shown = recent
         let current = PassageFingerprint(currentText)
-        insert(recent.first { $0.digest == current.digest } ?? current)
+        exclude(recent.first { $0.digest == current.digest } ?? current)
     }
 
     init(arrayLiteral elements: String...) {
@@ -71,10 +85,30 @@ nonisolated struct PassageExclusions: ExpressibleByArrayLiteral {
         }
     }
 
+    /// Ranks new sources first, then authors seen least recently, including previews.
+    ///
+    /// - Parameter candidate: A fresh selection that passed the mandatory exclusions.
+    /// - Returns: Larger values are preferred. An unseen source or author ranks highest.
+    func preference(for candidate: PassageFingerprint) -> (source: Int, author: Int) {
+        let source = shown.firstIndex { $0.sourceDigest == candidate.sourceDigest }
+        let author = candidate.authorDigest.flatMap { digest in
+            shown.firstIndex { $0.authorDigest == digest }
+        }
+        return (source ?? .max, author ?? .max)
+    }
+
     /// Excludes a confirmed or previewed selection from subsequent draws.
     ///
     /// - Parameter fingerprint: Text digest and optional position of the selection.
     mutating func insert(_ fingerprint: PassageFingerprint) {
+        shown.insert(fingerprint, at: 0)
+        exclude(fingerprint)
+    }
+
+    /// Rules out a match without counting it as a newly displayed preview.
+    ///
+    /// - Parameter fingerprint: The current exercise or a reserved history match.
+    mutating func exclude(_ fingerprint: PassageFingerprint) {
         digests.insert(fingerprint.digest)
         if let position = fingerprint.position {
             positions.append(position)

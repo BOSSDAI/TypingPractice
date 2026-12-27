@@ -152,20 +152,17 @@ struct WikiPassageProvider: PassageProvider {
 
         // Keep the least recent match in reserve while searching the remaining pages.
         // Rechecking a volume can then select another passage without repeating this one.
-        mutating func isNew(_ passage: Passage) -> Bool {
-            guard !exclusions.recent.isEmpty else {
-                return true
-            }
+        mutating func preferenceIfNew(_ passage: Passage) -> (source: Int, author: Int)? {
             let fingerprint = passage.fingerprint
             guard let index = exclusions.recentIndex(of: fingerprint) else {
-                return true
+                return exclusions.preference(for: fingerprint)
             }
-            exclusions.insert(fingerprint)
+            exclusions.exclude(fingerprint)
             if index > oldestIndex {
                 oldestIndex = index
                 oldestMatch = passage
             }
-            return false
+            return nil
         }
 
         func canRequest(reserving reserve: Int) -> Bool {
@@ -199,6 +196,8 @@ struct WikiPassageProvider: PassageProvider {
     ) async throws -> Passage? {
         while context.canRequest(reserving: reserve) {
             let before = context.remaining
+            var bestMatch: Passage?
+            var bestPreference = (source: -1, author: -1)
             for category in searchOrder(in: group) where context.canRequest(reserving: reserve) {
                 let site = Self.site(for: category)
                 guard !context.failedSites.contains(site), var directory = directories[category],
@@ -226,9 +225,21 @@ struct WikiPassageProvider: PassageProvider {
                     request, batch: batch, category: category, length: length,
                     excluding: context.exclusions)
                 directories[category] = directory
-                for match in matches.values.shuffled() where context.isNew(match) {
-                    return match
+                for match in matches.values.shuffled() {
+                    guard let preference = context.preferenceIfNew(match) else { continue }
+                    if preference == (.max, .max) {
+                        return match
+                    }
+                    if preference > bestPreference {
+                        bestPreference = preference
+                        bestMatch = match
+                    }
                 }
+            }
+            // Give other selected categories one chance before repeating a source or author.
+            // Never lose a fresh excerpt to a fallback category or another round of paging.
+            if let bestMatch {
+                return bestMatch
             }
             // Switch before spending the remaining requests on another wiki's continuation.
             if before == context.remaining || canSwitchSource(in: group, context: context) {
@@ -261,7 +272,7 @@ struct WikiPassageProvider: PassageProvider {
                     if let passage = try await alternative?.findNextPassage(
                         in: category, length: length, excluding: context.exclusions,
                         remaining: &budget),
-                        context.isNew(passage)
+                        context.preferenceIfNew(passage) != nil
                     {
                         try Task.checkCancellation()
                         return passage

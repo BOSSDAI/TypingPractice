@@ -5,7 +5,8 @@ import Testing
 
 @MainActor
 struct RecentSelectionTests {
-    @Test("Prefer unseen work, then relax history oldest first without repeating the current text",
+    @Test(
+        "Prefer unseen work, then relax history oldest first without repeating the current text",
         arguments: [(true, "新。"), (false, "旧。")])
     func preferNewWork(includeNew: Bool, expected: String) async throws {
         let client = CatalogStub()
@@ -29,6 +30,109 @@ struct RecentSelectionTests {
             return
         }
         #expect(match.text == expected)
+    }
+
+    @Test(
+        "Rotate authors after both a preview and a confirmed selection", arguments: [true, false])
+    func preferAnotherAuthor(preview: Bool) async throws {
+        let client = CatalogStub()
+        client.responseHandler = { _, _ in
+            WikiBatch(pages: [
+                makeProseRevision("甲", "春。"), makeProseRevision("乙", "夏。", author: "李四"),
+            ])
+        }
+        var provider = WikiPassageProvider(
+            client: client, roots: [.classicalProse: [.category("文")]], requestLimit: 1)
+        let length = try #require(PassageLengthSelection(upperBound: 50))
+        let previous = PassageFingerprint("冬。", author: "张三")
+        var exclusions = PassageExclusions(currentText: "", recent: preview ? [] : [previous])
+        if preview {
+            exclusions.insert(previous)
+        }
+
+        let result = try await provider.findPassage(
+            preferredCategories: [], length: length, excluding: exclusions)
+
+        guard case .found(let passage) = result else {
+            Issue.record("Missing work by the other author")
+            return
+        }
+        #expect(passage.metadata?.author == "李四")
+    }
+
+    @Test(
+        "Prefer a different work but keep another excerpt when only one work fits",
+        arguments: [true, false])
+    func preferAnotherWork(includeOtherWork: Bool) async throws {
+        let client = CatalogStub()
+        let length = try #require(PassageLengthSelection(upperBound: 50))
+        let first = String(repeating: "春", count: 30) + "。"
+        let second = String(repeating: "秋", count: 29) + "。"
+        let work = makeProseRevision("甲", first + second)
+        let edition = try #require(WikisourceEdition(work))
+        let previous = try #require(
+            edition.selectPassage(in: .classicalProse, length: length, excluding: []))
+        var exclusions: PassageExclusions = []
+        exclusions.insert(previous.fingerprint)
+        client.responseHandler = { _, _ in
+            WikiBatch(pages: includeOtherWork ? [work, makeProseRevision("乙", "冬。")] : [work])
+        }
+        var provider = WikiPassageProvider(
+            client: client, roots: [.classicalProse: [.category("文")]], requestLimit: 1)
+
+        let result = try await provider.findPassage(
+            preferredCategories: [], length: length, excluding: exclusions)
+
+        guard case .found(let passage) = result else {
+            Issue.record("Missing fresh excerpt")
+            return
+        }
+        #expect(previous.text == first)
+        #expect(passage.text == (includeOtherWork ? "冬。" : second))
+    }
+
+    @Test(
+        "Try other selected categories before repeating an author within the request limit",
+        arguments: [(1, "張三"), (2, "李四")])
+    func rotateAcrossCategories(limit: Int, expectedAuthor: String) async throws {
+        let client = CatalogStub()
+        var isFirstRequest = true
+        client.responseHandler = { _, _ in
+            let author = isFirstRequest ? "張三" : "李四"
+            isFirstRequest = false
+            let page = makeProseRevision("甲", "先生曰：「雨將至。歸乎？」", author: author)
+            return WikiBatch(pages: [page])
+        }
+        var provider = WikiPassageProvider(
+            client: client,
+            roots: [.classicalProse: [.category("文")], .quotation: [.search("曰")]],
+            requestLimit: limit)
+        let length = try #require(PassageLengthSelection(upperBound: 50))
+        let exclusions = PassageExclusions(
+            currentText: "", recent: [PassageFingerprint("冬。", author: "張三")])
+
+        let result = try await provider.findPassage(
+            preferredCategories: [], length: length, excluding: exclusions)
+
+        guard case .found(let passage) = result else {
+            Issue.record("Missing eligible selection")
+            return
+        }
+        #expect(passage.metadata?.author == expectedAuthor)
+        #expect(client.requestedQueries.count == limit)
+    }
+
+    @Test("Existing history without author digests still excludes the current text")
+    func readLegacyFingerprint() throws {
+        let digest = PassageFingerprint("春。").digest.base64EncodedString()
+        let data = Data(#"{"digest":"\#(digest)"}"#.utf8)
+
+        let previous = try JSONDecoder().decode(PassageFingerprint.self, from: data)
+        let exclusions = PassageExclusions(currentText: "春。", recent: [previous])
+
+        #expect(previous.authorDigest == nil)
+        #expect(exclusions.contains("春。"))
+        #expect(exclusions.recentIndex(of: PassageFingerprint("春。", author: "張三")) == 0)
     }
 
     @Test("A new work on a later page outranks the first page's recent match")

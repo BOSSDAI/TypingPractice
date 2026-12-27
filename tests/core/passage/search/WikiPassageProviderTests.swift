@@ -339,11 +339,13 @@ final class CatalogStub: MediaWikiClient {
     }
 }
 
-func makeProseRevision(_ title: String, _ text: String, id revisionID: Int = 31) -> WikiRevision {
+func makeProseRevision(
+    _ title: String, _ text: String, id revisionID: Int = 31, author: String = "張三"
+) -> WikiRevision {
     WikiRevision(
         site: .wikisource, title: title, id: revisionID,
         source: """
-            {{Header|title=\(title)|author=張三|year=1082|type=記}}
+            {{Header|title=\(title)|author=\(author)|year=1082|type=記}}
             <onlyinclude>\(text)</onlyinclude>{{北宋作品}}
             """)
 }

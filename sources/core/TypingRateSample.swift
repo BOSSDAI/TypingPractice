@@ -1,28 +1,50 @@
 /// One point on the trailing average curve, excluding paused time.
 struct TypingRateSample: Equatable {
-    // The IME can commit several characters at once, seconds after the first keystroke.
-    static let speedWindowSeconds = 5
-    static let keystrokeWindowSeconds = 3
-
     let elapsedTime: Duration
     let value: Double
 
+    /// Returns the speed chart's trailing window in whole seconds of active practice.
+    /// Allow at least five seconds for the IME to commit a phrase.
+    static func calculateSpeedWindowSeconds(for activeTime: Duration) -> Int {
+        calculateWindowSeconds(for: activeTime, fraction: 0.05, minimum: 5)
+    }
+
+    /// Returns the keystroke chart's trailing window in whole seconds of active practice.
+    static func calculateKeystrokeWindowSeconds(for activeTime: Duration) -> Int {
+        calculateWindowSeconds(for: activeTime, fraction: 0.03, minimum: 3)
+    }
+
+    /// Limit smoothing to one minute so sustained changes still show on very long attempts.
+    private static func calculateWindowSeconds(
+        for activeTime: Duration, fraction: Double, minimum: Int
+    ) -> Int {
+        let seconds = activeTime / .seconds(1)
+        return min(60, max(minimum, Int((seconds * fraction).rounded())))
+    }
+
+    /// Samples net correct characters per minute at each second and at the final edit.
     static func speed(from progress: [TypingProgress]) -> [TypingRateSample] {
-        guard let finish = progress.last else { return [] }
+        guard let finish = progress.last else {
+            return []
+        }
         return makeSamples(
             from: progress.lazy.map { ($0.elapsedTime, $0.correctCharacterCount) },
-            through: finish.elapsedTime, windowSeconds: speedWindowSeconds,
+            through: finish.elapsedTime,
+            windowSeconds: calculateSpeedWindowSeconds(for: finish.elapsedTime),
             calculateRate: PracticeStatistics.calculateSpeed)
     }
 
-    /// The IME may commit the final text well after the last key was pressed.
+    /// Samples keystrokes per second through the final commit, which can follow the last key.
     static func keystrokes(from times: [Duration], through finishTime: Duration)
         -> [TypingRateSample]
     {
-        guard !times.isEmpty else { return [] }
+        guard !times.isEmpty else {
+            return []
+        }
         return makeSamples(
             from: times.indices.lazy.map { (times[$0], $0 + 1) },
-            through: finishTime, windowSeconds: keystrokeWindowSeconds,
+            through: finishTime,
+            windowSeconds: calculateKeystrokeWindowSeconds(for: finishTime),
             calculateRate: PracticeStatistics.calculateKeystrokeRate)
     }
 

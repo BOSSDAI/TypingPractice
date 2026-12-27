@@ -17,7 +17,8 @@ struct TypingRateChart: View {
         axisLabel = metric.title
         if metric == .keystrokesPerSecond {
             title = "击键趋势"
-            windowSeconds = TypingRateSample.keystrokeWindowSeconds
+            windowSeconds = TypingRateSample.calculateKeystrokeWindowSeconds(
+                for: statistics.elapsedTime)
             overallAverage = statistics.keystrokesPerSecond
             averageLabel = "整篇平均：\(formattedAverage) 次/秒"
             samples = TypingRateSample.keystrokes(
@@ -27,7 +28,8 @@ struct TypingRateChart: View {
                 ? "用时为零，无法计算击键频率" : "本次练习未记录击键"
         } else {
             title = "速度趋势"
-            windowSeconds = TypingRateSample.speedWindowSeconds
+            windowSeconds = TypingRateSample.calculateSpeedWindowSeconds(
+                for: statistics.elapsedTime)
             overallAverage = statistics.correctCharactersPerMinute
             averageLabel = "整篇平均：\(formattedAverage) 字/分"
             samples = TypingRateSample.speed(from: session.typingProgress)

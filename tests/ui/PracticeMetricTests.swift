@@ -46,38 +46,4 @@ struct PracticeMetricTests {
         #expect(accuracyText == 0.75.formatted(percent))
         #expect(errorRateText == 0.25.formatted(percent))
     }
-
-    @Test("Saved visibility bits restore speed and error count")
-    func readSavedSelection() {
-        // A previously saved selection with speed and error count enabled.
-        let savedMask = 257
-
-        let isSpeedVisible = PracticeMetric.correctCharactersPerMinute.isVisible(in: savedMask)
-        let isErrorCountVisible = PracticeMetric.errorCount.isVisible(in: savedMask)
-
-        #expect(isSpeedVisible)
-        #expect(isErrorCountVisible)
-    }
-
-    @Test("Toggling a metric preserves every other selection and can be reversed")
-    func toggleMetricVisibility() {
-        let savedMask = 257
-
-        for metric in PracticeMetric.allCases {
-            let isSelected = metric.isVisible(in: savedMask)
-
-            let updatedMask = metric.setVisibility(!isSelected, in: savedMask)
-
-            #expect(metric.isVisible(in: updatedMask) != isSelected)
-            for otherMetric in PracticeMetric.allCases where otherMetric != metric {
-                #expect(
-                    otherMetric.isVisible(in: updatedMask) == otherMetric.isVisible(in: savedMask))
-            }
-
-            // Changing the setting back must restore the original saved value.
-            let restoredMask = metric.setVisibility(isSelected, in: updatedMask)
-
-            #expect(restoredMask == savedMask)
-        }
-    }
 }

@@ -4,16 +4,20 @@ import SwiftUI
 struct StatisticsPanel: View {
     @Environment(\.practicePanelSpacing) private var panelSpacing
     let session: PracticeSession
-    @AppStorage("practice.visibleMetrics") private var visibleMetricMask =
+    @AppStorage("practice.visibleMetrics") private var legacyVisibilityMask =
         PracticeMetric.defaultVisibilityMask
+    @AppStorage("practice.metricOrder") private var savedSelection: MetricSelection?
+
+    private var selection: Binding<MetricSelection> {
+        Binding(
+            get: { savedSelection ?? MetricSelection(visibilityMask: legacyVisibilityMask) },
+            set: { savedSelection = $0 })
+    }
 
     var body: some View {
-        let metrics = PracticeMetric.allCases.filter {
-            $0.isVisible(in: visibleMetricMask)
-        }
+        let metrics = selection.wrappedValue.visible
         VStack(alignment: .leading, spacing: min(12, panelSpacing)) {
-            StatisticsHeader(
-                isCompleted: session.isCompleted, visibleMetricMask: $visibleMetricMask)
+            StatisticsHeader(isCompleted: session.isCompleted, selection: selection)
             if !metrics.isEmpty {
                 MetricGrid(session: session, metrics: metrics)
                 Divider()
@@ -29,7 +33,7 @@ struct StatisticsPanel: View {
 /// Keeps the metric picker available even when all metrics are hidden.
 private struct StatisticsHeader: View {
     let isCompleted: Bool
-    @Binding var visibleMetricMask: Int
+    @Binding var selection: MetricSelection
     @State private var showsOptions = false
 
     var body: some View {
@@ -46,30 +50,10 @@ private struct StatisticsHeader: View {
             .buttonStyle(PanelActionStyle())
             .fixedSize()
             .popover(isPresented: $showsOptions, arrowEdge: .bottom) {
-                VStack(alignment: .leading, spacing: 10) {
-                    ForEach(PracticeMetric.allCases, id: \.self) { metric in
-                        Toggle(isOn: bindVisibility(of: metric)) {
-                            Text(metric.title)
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(Color.primary)
-                        }
-                    }
-                }
-                .padding()
+                MetricPicker(selection: $selection)
             }
         }
         .font(.subheadline.weight(.medium))
-    }
-
-    private func bindVisibility(of metric: PracticeMetric) -> Binding<Bool> {
-        Binding(
-            get: {
-                metric.isVisible(in: visibleMetricMask)
-            },
-            set: { enabled in
-                visibleMetricMask = metric.setVisibility(enabled, in: visibleMetricMask)
-            }
-        )
     }
 }
 

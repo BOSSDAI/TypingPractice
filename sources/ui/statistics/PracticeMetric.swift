@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Keep each metric's bit position fixed so saved choices still work after an update.
+/// Keep raw values stable for saved metric order and legacy visibility bits.
 enum PracticeMetric: Int, CaseIterable {
     case correctCharactersPerMinute = 0
     case elapsedTime = 1
@@ -45,10 +45,6 @@ enum PracticeMetric: Int, CaseIterable {
 
     func isVisible(in mask: Int) -> Bool {
         mask & bit != 0
-    }
-
-    func setVisibility(_ isVisible: Bool, in mask: Int) -> Int {
-        isVisible ? mask | bit : mask & ~bit
     }
 
     /// Only typing speed and keystrokes per second show a graph button after practice.

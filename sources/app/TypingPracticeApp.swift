@@ -4,6 +4,13 @@ import SwiftUI
     var body: some Scene {
         WindowGroup {
             PracticeView()
+                #if os(macOS)
+            .toolbar {
+                // Use the native toolbar inset for the three window controls.
+                ToolbarSpacer(.flexible)
+            }
+            .padding(.top, -20)  // Absorb the extra toolbar height in the top margin.
+                #endif
         }
         #if os(macOS)
         .windowStyle(.hiddenTitleBar)

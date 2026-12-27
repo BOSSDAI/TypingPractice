@@ -282,6 +282,8 @@ struct PracticeSessionTests {
         let reset = session.makeStatisticsSnapshot()
 
         #expect(reset.elapsedTime == .zero)
+        #expect(reset.committedCharacterCount == 0)
+        #expect(reset.correctCharacterCount == 0)
         #expect(reset.totalKeystrokeCount == 0)
         #expect(reset.backspaceCount == 0)
         #expect(reset.effectiveKeystrokeCount == 0)
@@ -337,7 +339,11 @@ struct PracticeSessionTests {
         let session = PracticeSession(passageText: "中国")
 
         session.updateCommittedText("中国人民")
+        let statistics = session.makeStatisticsSnapshot()
 
+        #expect(statistics.committedCharacterCount == 4)
+        #expect(statistics.correctCharacterCount == 2)
+        #expect(statistics.errorCount == 2)
         #expect(session.isCompleted)
         #expect(session.characterAccuracy == 0.5)
     }

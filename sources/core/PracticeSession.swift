@@ -13,9 +13,16 @@ final class PracticeSession {
 
     /// The passage and its source stay the same across attempts.
     let passage: Passage
+    let passageCharacterCount: Int
 
     /// Text the user has confirmed. This leaves out any text still being edited in the IME.
     private(set) var committedText = ""
+
+    /// Include extra characters in the final commit, even beyond the passage.
+    private(set) var committedCharacterCount = 0
+
+    /// Number of characters that match the passage at the same position.
+    private(set) var correctCharacterCount = 0
 
     /// Each entry is `true` if the typed character matches the passage at that position.
     private(set) var currentCorrectnessByPosition: [Bool] = []
@@ -53,21 +60,15 @@ final class PracticeSession {
 
     /// Whether the input has reached the length of a nonempty passage, even with errors.
     var isCompleted: Bool {
-        !passage.text.isEmpty && committedText.count >= passage.characterCount
-    }
-
-    /// Number of characters that match the passage at the same position.
-    var correctCharacterCount: Int {
-        currentCorrectnessByPosition.count {
-            $0
-        }
+        passageCharacterCount > 0 && committedCharacterCount >= passageCharacterCount
     }
 
     /// The fraction of correct characters, or `nil` when the input is empty.
     ///
     /// Extra characters in the final commit count as errors.
     var characterAccuracy: Double? {
-        committedText.isEmpty ? nil : Double(correctCharacterCount) / Double(committedText.count)
+        committedCharacterCount > 0
+            ? Double(correctCharacterCount) / Double(committedCharacterCount) : nil
     }
 
     // MARK: - Initialization
@@ -77,6 +78,7 @@ final class PracticeSession {
     /// - Parameter passage: The text and source details to use for every attempt.
     init(passage: Passage) {
         self.passage = passage
+        passageCharacterCount = passage.characterCount
     }
 
     /// Prepares plain text from the clipboard, editor, or built-in collection for practice.
@@ -112,6 +114,8 @@ final class PracticeSession {
         effectiveKeystrokeCount = 0
         backspaceCount = 0
         committedText = ""
+        committedCharacterCount = 0
+        correctCharacterCount = 0
         currentCorrectnessByPosition = []
         positionsEverIncorrect.removeAll()
         typingProgress.removeAll()
@@ -199,6 +203,8 @@ final class PracticeSession {
         let incorrectPositions = currentCorrectnessByPosition.indices.filter {
             !currentCorrectnessByPosition[$0]
         }
+        committedCharacterCount = committedText.count
+        correctCharacterCount = currentCorrectnessByPosition.count - incorrectPositions.count
         positionsEverIncorrect.formUnion(incorrectPositions)
     }
 
@@ -231,7 +237,7 @@ final class PracticeSession {
         let currentRemainder = committedText.dropFirst(prefixLength)
         let suffixLength = zip(previousRemainder.reversed(), currentRemainder.reversed())
             .prefix(while: ==).count
-        return prefixLength..<(committedText.count - suffixLength)
+        return prefixLength..<(committedCharacterCount - suffixLength)
     }
 
     // MARK: - Statistics
@@ -246,7 +252,7 @@ final class PracticeSession {
             totalKeystrokeCount: keystrokeTimes.count,
             effectiveKeystrokeCount: effectiveKeystrokeCount,
             backspaceCount: backspaceCount,
-            committedCharacterCount: committedText.count,
+            committedCharacterCount: committedCharacterCount,
             correctCharacterCount: correctCharacterCount
         )
     }

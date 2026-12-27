@@ -8,23 +8,17 @@ struct BuiltInPassageSheet: View {
     @State private var previewPassage: Passage?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Label("内置文章", systemImage: "books.vertical")
-                .font(.title2.bold())
-                .foregroundStyle(.primary, Color.accentColor)
-            Text("常用汉字")
-                .font(.headline)
-            Picker("常用汉字", selection: $selectedExercise) {
-                ForEach(CommonCharacterExercise.allCases, id: \.self) { exercise in
-                    Text("\(exercise.rawValue)字").tag(exercise)
-                }
+        VStack(spacing: 16) {
+            HStack(spacing: 0) {
+                exerciseList
+                Divider()
+                preview
             }
-            .labelsHidden()
-            .pickerStyle(.segmented)
-            .onChange(of: selectedExercise, initial: true) {
-                previewPassage = selectedExercise.loadPassage()
+            .background(.background)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .overlay {
+                RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.08))
             }
-            preview
             HStack {
                 Button("取消", role: .cancel) {
                     dismiss()
@@ -45,22 +39,30 @@ struct BuiltInPassageSheet: View {
         }
         .padding(24)
         #if os(macOS)
-        .frame(minWidth: 420, idealWidth: 560, minHeight: 340, idealHeight: 440)
+        .frame(minWidth: 490, idealWidth: 640, minHeight: 340, idealHeight: 440)
         #endif
     }
 
+    private var exerciseList: some View {
+        List(CommonCharacterExercise.allCases, id: \.self, selection: $selectedExercise) {
+            exercise in
+            Text("\(exercise.rawValue)字")
+                .monospacedDigit()
+                .listRowSeparator(.hidden)
+        }
+        .listStyle(.inset)
+        .scrollContentBackground(.hidden)
+        .environment(\.defaultMinListRowHeight, 32)
+        .onChange(of: selectedExercise, initial: true) {
+            previewPassage = selectedExercise.loadPassage()
+        }
+        .frame(width: 132)
+        .background(.primary.opacity(0.03))
+    }
+
     private var preview: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        Group {
             if let previewPassage {
-                HStack {
-                    Text("原文预览")
-                        .font(.headline)
-                    Spacer()
-                    Text("\(previewPassage.characterCount) 字")
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
-                }
-                Divider()
                 ScrollView {
                     Text(previewPassage.text)
                         .lineSpacing(4)
@@ -74,10 +76,6 @@ struct BuiltInPassageSheet: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(16)
-        .background(.background, in: RoundedRectangle(cornerRadius: 12))
-        .overlay {
-            RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.08))
-        }
     }
 }
 

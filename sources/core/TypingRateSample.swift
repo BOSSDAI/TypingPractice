@@ -1,6 +1,8 @@
 /// One point on the trailing average curve, excluding paused time.
 struct TypingRateSample: Equatable {
-    static let windowSeconds = 3
+    // The IME can commit several characters at once, seconds after the first keystroke.
+    static let speedWindowSeconds = 5
+    static let keystrokeWindowSeconds = 3
 
     let elapsedTime: Duration
     let value: Double
@@ -9,7 +11,8 @@ struct TypingRateSample: Equatable {
         guard let finish = progress.last else { return [] }
         return makeSamples(
             from: progress.lazy.map { ($0.elapsedTime, $0.correctCharacterCount) },
-            through: finish.elapsedTime, calculateRate: PracticeStatistics.calculateSpeed)
+            through: finish.elapsedTime, windowSeconds: speedWindowSeconds,
+            calculateRate: PracticeStatistics.calculateSpeed)
     }
 
     /// The IME may commit the final text well after the last key was pressed.
@@ -19,13 +22,14 @@ struct TypingRateSample: Equatable {
         guard !times.isEmpty else { return [] }
         return makeSamples(
             from: times.indices.lazy.map { (times[$0], $0 + 1) },
-            through: finishTime, calculateRate: PracticeStatistics.calculateKeystrokeRate)
+            through: finishTime, windowSeconds: keystrokeWindowSeconds,
+            calculateRate: PracticeStatistics.calculateKeystrokeRate)
     }
 
     /// Each cursor advances once through the cumulative counts, including at a fractional finish.
     private static func makeSamples(
         from events: some Collection<(Duration, Int)>, through finishTime: Duration,
-        calculateRate: (Int, Duration) -> Double?
+        windowSeconds: Int, calculateRate: (Int, Duration) -> Double?
     ) -> [TypingRateSample] {
         let window = Duration.seconds(windowSeconds)
         var samples: [TypingRateSample] = []

@@ -398,6 +398,60 @@ struct PracticeSessionTests {
         #expect(session.cursorPosition == 2)
     }
 
+    @Test(
+        "A suffix edit scores the same as replacing the whole input",
+        arguments: [
+            ("清城", 0, "阳光"),
+            ("清城", 1, ""),
+            ("清城羊", 2, "晨羊"),
+            ("清阳光", 2, "晨阳光"),
+            ("清晨晨阳", 3, "晨阳"),
+            ("清晨", 0, "阳光。多"),
+            ("清晨", 1, "晨"),
+        ])
+    func scoreSuffixEdit(initial: String, removed: Int, replacement: String) {
+        let session = PracticeSession(passageText: "清晨阳光。")
+        let reference = PracticeSession(passage: session.passage)
+        let start = ContinuousClock.now
+        session.updateCommittedText(initial, at: start)
+        reference.updateCommittedText(initial, at: start)
+        session.recordKeystroke(at: start)
+        reference.recordKeystroke(at: start)
+        let finish = start + .seconds(1)
+
+        session.replaceCommittedSuffix(removing: removed, with: replacement, at: finish)
+        reference.updateCommittedText(String(initial.dropLast(removed)) + replacement, at: finish)
+
+        #expect(session.committedText == reference.committedText)
+        #expect(session.currentCorrectnessByPosition == reference.currentCorrectnessByPosition)
+        #expect(session.positionsEverIncorrect == reference.positionsEverIncorrect)
+        #expect(session.cursorPosition == reference.cursorPosition)
+        #expect(session.typingProgress == reference.typingProgress)
+        #expect(session.committedCharacterCount == reference.committedCharacterCount)
+        #expect(
+            session.makeStatisticsSnapshot(at: finish).effectiveKeystrokeCount
+                == reference.makeStatisticsSnapshot(at: finish).effectiveKeystrokeCount)
+    }
+
+    @Test(
+        "An appended modifier can change the preceding character without adding a position",
+        arguments: [("e", "\u{301}", "é"), ("👩", "\u{200D}💻", "👩‍💻")])
+    func mergeAppendedScalars(base: String, modifier: String, expected: String) {
+        let session = PracticeSession(passageText: "清" + expected + "晨")
+        session.updateCommittedText("清" + base)
+        session.recordKeystroke()
+
+        session.replaceCommittedSuffix(removing: 0, with: modifier)
+
+        #expect(session.committedText == "清" + expected)
+        #expect(session.currentCorrectnessByPosition == [true, true])
+        #expect(session.positionsEverIncorrect == [1])
+        #expect(session.cursorPosition == 2)
+        #expect(session.correctCharacterCount == 2)
+        #expect(!session.isCompleted)
+        #expect(session.makeStatisticsSnapshot().effectiveKeystrokeCount == 1)
+    }
+
     @Test("Moving the cursor leaves the score unchanged")
     func preserveScoreOnCursorMove() {
         let session = PracticeSession(passageText: "清晨，阳光")

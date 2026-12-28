@@ -1,12 +1,55 @@
 import Charts
 import SwiftUI
 
+/// Coordinates the two markers so hovering over a pinned point never duplicates it.
+struct TypingRateSelection {
+    private(set) var hovered: TypingRateSample?
+    private(set) var pinned: TypingRateSample?
+
+    /// Shows a temporary marker until the pointer leaves the chart or reaches the pinned point.
+    mutating func hover(over sample: TypingRateSample?) {
+        hovered = sample == pinned ? nil : sample
+    }
+
+    /// Keeps the clicked point visible when the pointer moves away.
+    mutating func pin(_ sample: TypingRateSample) {
+        pinned = sample
+        hovered = nil
+    }
+
+    /// Looks up the closest sample by elapsed time, preferring the earlier point on a tie.
+    ///
+    /// - Parameters:
+    ///   - seconds: The pointer's time on the chart axis.
+    ///   - samples: Samples in time order. The final time can be a fractional second.
+    /// - Returns: The closest point, or nil for an empty series.
+    static func nearestSample(to seconds: Double, in samples: [TypingRateSample])
+        -> TypingRateSample?
+    {
+        var lower = samples.startIndex
+        var upper = samples.endIndex
+        while lower < upper {
+            let middle = lower + (upper - lower) / 2
+            if samples[middle].elapsedTime / .seconds(1) < seconds {
+                lower = middle + 1
+            } else {
+                upper = middle
+            }
+        }
+        guard lower > samples.startIndex else { return samples.first }
+        guard lower < samples.endIndex else { return samples.last }
+        let earlier = samples[lower - 1]
+        let later = samples[lower]
+        let midpoint = (earlier.elapsedTime + later.elapsedTime) / .seconds(2)
+        return seconds <= midpoint ? earlier : later
+    }
+}
+
 /// Uses the same chart coordinates for clicks and mouse movement.
 struct RateSelectionOverlay: View {
     let samples: [TypingRateSample]
     let chartProxy: ChartProxy
-    @Binding var hoveredSample: TypingRateSample?
-    @Binding var pinnedSample: TypingRateSample?
+    @Binding var selection: TypingRateSelection
 
     var body: some View {
         GeometryReader { geometry in
@@ -17,17 +60,14 @@ struct RateSelectionOverlay: View {
                     .contentShape(Rectangle())
                     .onContinuousHover { phase in
                         if case .active(let location) = phase {
-                            // Show only the pinned marker when both point to the same sample.
-                            let sample = nearestSample(at: location.x)
-                            hoveredSample = sample == pinnedSample ? nil : sample
+                            selection.hover(over: nearestSample(at: location.x))
                         } else {
-                            hoveredSample = nil
+                            selection.hover(over: nil)
                         }
                     }
                     .onTapGesture { location in
                         if let sample = nearestSample(at: location.x) {
-                            pinnedSample = sample
-                            hoveredSample = nil
+                            selection.pin(sample)
                         }
                     }
                     .position(x: plotFrame.midX, y: plotFrame.midY)
@@ -40,10 +80,7 @@ struct RateSelectionOverlay: View {
         guard let targetSeconds = chartProxy.value(atX: x, as: Double.self) else {
             return nil
         }
-        return samples.min {
-            abs($0.elapsedTime / .seconds(1) - targetSeconds)
-                < abs($1.elapsedTime / .seconds(1) - targetSeconds)
-        }
+        return TypingRateSelection.nearestSample(to: targetSeconds, in: samples)
     }
 }
 

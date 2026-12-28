@@ -68,10 +68,11 @@ private struct TypingRatePlot: View {
     let axisLabel: LocalizedStringKey
     let samples: [TypingRateSample]
     let overallAverage: Double
-    @State private var hoveredSample: TypingRateSample?
-    @State private var pinnedSample: TypingRateSample?
+    @State private var selection = TypingRateSelection()
 
     var body: some View {
+        let hoveredSample = selection.hovered
+        let pinnedSample = selection.pinned
         if let finalSample = samples.last {
             Chart {
                 RuleMark(y: .value("整篇平均", overallAverage))
@@ -103,8 +104,7 @@ private struct TypingRatePlot: View {
             }
             .chartOverlay { chartProxy in
                 RateSelectionOverlay(
-                    samples: samples, chartProxy: chartProxy, hoveredSample: $hoveredSample,
-                    pinnedSample: $pinnedSample)
+                    samples: samples, chartProxy: chartProxy, selection: $selection)
             }
             .chartXScale(
                 domain: 0...(finalSample.elapsedTime / .seconds(1)),

@@ -6,7 +6,7 @@ import Testing
 @MainActor
 final class OnlinePassagePickerTests {
     private let suiteName = "OnlinePassagePickerTests.\(UUID().uuidString)"
-    private let provider = PreviewProvider()
+    private let provider = PassageProviderStub()
 
     deinit {
         UserDefaults(suiteName: suiteName)?.removePersistentDomain(forName: suiteName)
@@ -220,7 +220,7 @@ final class OnlinePassagePickerTests {
 }
 
 @MainActor
-private final class PreviewProvider: PassageProvider {
+private final class PassageProviderStub: PassageProvider {
     let categories: Set<PassageCategory> = [.classicalPoetry, .classicalProse]
     var poemText = "山静。\n水清。"
     var requestedCategories: [Set<PassageCategory>] = []

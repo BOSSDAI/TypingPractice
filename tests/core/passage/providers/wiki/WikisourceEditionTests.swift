@@ -75,7 +75,7 @@ struct WikisourceEditionTests {
     func nextPageAndChangedTranslation() async throws {
         let title = UUID().uuidString
         defer { UserDefaults.standard.removePersistentDomain(forName: title) }
-        let client = CatalogStub()
+        let client = MediaWikiClientStub()
         var eligible = true
         client.responseHandler = { _, cursor in
             if cursor == WikiCursor() {
@@ -140,7 +140,7 @@ struct WikisourceEditionTests {
         let chapter = WikiRevision(
             site: .wikisource, title: "某書/第一回", id: 72,
             source: "{{Novel|某書|第一回}}山中有泉。{{Novel-f||}}")
-        let client = CatalogStub()
+        let client = MediaWikiClientStub()
         client.responseHandler = { query, _ in
             if case .titles = query { return WikiBatch(pages: [parent, chapter]) }
             return WikiBatch(pages: [parent, parent, chapter])

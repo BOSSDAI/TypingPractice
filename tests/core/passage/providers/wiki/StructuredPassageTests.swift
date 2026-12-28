@@ -41,7 +41,7 @@ struct StructuredPassageTests {
 
     @Test("An encyclopedia preview uses a complete introductory paragraph")
     func keepStandaloneLeadParagraph() async throws {
-        let client = CatalogStub()
+        let client = MediaWikiClientStub()
         let page = WikiRevision(site: .wikipedia, title: "山谷", id: 18, source: """
             {{其他用途}}
             '''山谷'''由[[山地]]包圍。這是[[地形學|地形]]的一種。<ref>注</ref>

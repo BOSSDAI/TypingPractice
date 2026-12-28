@@ -31,13 +31,13 @@ struct OnlinePassagePreviewData {
         self.passage = passage
         picker = OnlinePassagePicker(
             currentPassageText: "", userDefaults: previewSettings,
-            provider: PreviewProvider(passage: passage))
+            provider: SamplePassageProvider(passage: passage))
         picker.selectLength(characterLimit)
         picker.prepareForPreview(with: passage)
     }
 }
 
-private struct PreviewProvider: PassageProvider {
+private struct SamplePassageProvider: PassageProvider {
     let passage: Passage
     let categories = Set(WikiPassageCatalog.queriesByCategory.keys)
 

@@ -9,7 +9,7 @@ struct RecentSelectionTests {
         "Prefer unseen work, then relax history oldest first without repeating the current text",
         arguments: [(true, "新。"), (false, "旧。")])
     func preferNewWork(includeNew: Bool, expected: String) async throws {
-        let client = CatalogStub()
+        let client = MediaWikiClientStub()
         let previous = [
             makeProseRevision("甲", "近。"), makeProseRevision("乙", "舊。"),
             makeProseRevision("丙", "當前。"),
@@ -35,7 +35,7 @@ struct RecentSelectionTests {
     @Test(
         "Rotate authors after both a preview and a confirmed selection", arguments: [true, false])
     func preferAnotherAuthor(preview: Bool) async throws {
-        let client = CatalogStub()
+        let client = MediaWikiClientStub()
         client.responseHandler = { _, _ in
             WikiBatch(pages: [
                 makeProseRevision("甲", "春。"), makeProseRevision("乙", "夏。", author: "李四"),
@@ -64,7 +64,7 @@ struct RecentSelectionTests {
         "Prefer a different work but keep another excerpt when only one work fits",
         arguments: [true, false])
     func preferAnotherWork(includeOtherWork: Bool) async throws {
-        let client = CatalogStub()
+        let client = MediaWikiClientStub()
         let length = try #require(PassageLengthSelection(upperBound: 50))
         let first = String(repeating: "春", count: 30) + "。"
         let second = String(repeating: "秋", count: 29) + "。"
@@ -95,7 +95,7 @@ struct RecentSelectionTests {
         "Try other selected categories before repeating an author within the request limit",
         arguments: [(1, "張三"), (2, "李四")])
     func rotateAcrossCategories(limit: Int, expectedAuthor: String) async throws {
-        let client = CatalogStub()
+        let client = MediaWikiClientStub()
         var isFirstRequest = true
         client.responseHandler = { _, _ in
             let author = isFirstRequest ? "張三" : "李四"
@@ -175,7 +175,7 @@ struct RecentSelectionTests {
 
     @Test("A new work on a later page outranks the first page's recent match")
     func keepLookingPastRecentMatch() async throws {
-        let client = CatalogStub()
+        let client = MediaWikiClientStub()
         client.responseHandler = { _, cursor in
             if cursor.continuationParameters.isEmpty {
                 return WikiBatch(

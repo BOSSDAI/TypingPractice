@@ -4,7 +4,7 @@ import Testing
 @testable import TypingPractice
 
 @MainActor
-struct OnlineCatalogTests {
+struct LiveWikiDiscoveryTests {
     // To run live discovery, prefix xcodebuild test with TEST_RUNNER_VERIFY_ONLINE_PASSAGES=1.
     @Test(
         "Discover live editions without supplying any work titles",

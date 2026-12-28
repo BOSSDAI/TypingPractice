@@ -72,7 +72,7 @@ struct IndependentPassageSearchTests {
         "Prefer a new author when the budget permits, keeping the first match if a later read fails",
         arguments: [(4, false, "甲"), (5, false, "乙"), (5, true, "甲")])
     func rotateAuthors(requestLimit: Int, failSecond: Bool, expectedAuthor: String) async throws {
-        let wiki = CatalogStub()
+        let wiki = MediaWikiClientStub()
         wiki.responseHandler = { _, _ in throw URLError(.timedOut) }
         let downloads = Mutex<[String]>([])
         let alternative = IndependentPassageSearch { url in
@@ -101,7 +101,7 @@ struct IndependentPassageSearchTests {
 
     @Test("Wikipedia alone can fail over to a versioned Chinese definition")
     func switchEncyclopedia() async throws {
-        let wiki = CatalogStub()
+        let wiki = MediaWikiClientStub()
         wiki.responseHandler = { _, _ in throw URLError(.timedOut) }
         var provider = WikiPassageProvider(
             client: wiki, alternative: IndependentPassageSearch(download: glossaryFixture))
@@ -124,7 +124,7 @@ struct IndependentPassageSearchTests {
         "Both translated categories use the same credited catalog and preserve their genre",
         arguments: [PassageCategory.foreignFiction, .foreignProse])
     func translate(_ category: PassageCategory) async throws {
-        let wiki = CatalogStub()
+        let wiki = MediaWikiClientStub()
         wiki.responseHandler = { _, _ in throw URLError(.timedOut) }
         let alternative = IndependentPassageSearch { url in
             switch url.lastPathComponent {

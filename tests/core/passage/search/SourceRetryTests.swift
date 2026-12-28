@@ -7,7 +7,7 @@ import Testing
 struct SourceRetryTests {
     @Test("Failures skip the rest of a host's categories but leave another site usable")
     func searchReachableSite() async throws {
-        let client = CatalogStub()
+        let client = MediaWikiClientStub()
         client.responseHandler = { query, _ in
             guard query != .category("百科") else {
                 throw URLError(.timedOut)
@@ -35,7 +35,7 @@ struct SourceRetryTests {
 
     @Test("An outage tries each site once and never reports exhaustion")
     func skipOtherCategoriesOnFailedSite() async throws {
-        let client = CatalogStub()
+        let client = MediaWikiClientStub()
         client.responseHandler = { _, _ in throw URLError(.timedOut) }
         var provider = WikiPassageProvider(client: client)
         let length = try #require(PassageLengthSelection(upperBound: 500))
@@ -49,7 +49,7 @@ struct SourceRetryTests {
 
     @Test("Cancellation is never a reason to switch sources")
     func cancelWithoutFallback() async throws {
-        let client = CatalogStub()
+        let client = MediaWikiClientStub()
         client.responseHandler = { _, _ in throw CancellationError() }
         var provider = WikiPassageProvider(client: client)
         let length = try #require(PassageLengthSelection(upperBound: 500))

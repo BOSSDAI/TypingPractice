@@ -25,7 +25,7 @@ struct WikiPassageProviderTests {
 
     @Test("The picker previews a newly discovered work with its original credits")
     func discoverUnlistedEdition() async throws {
-        let client = CatalogStub()
+        let client = MediaWikiClientStub()
         let title = UUID().uuidString
         let page = makeProseRevision(title, "風<!--略-->起<ref>注</ref>了。<br/>雲散。")
         client.responseHandler = { _, _ in
@@ -69,7 +69,7 @@ struct WikiPassageProviderTests {
 
     @Test("Sample the full search first, then page from the beginning without skipping titles")
     func sampleBeforePaging() async throws {
-        let client = CatalogStub()
+        let client = MediaWikiClientStub()
         let query = WikiQuery.search("雜文")
         let token = ["gsroffset": "12"]
         var cursors: [WikiCursor] = []
@@ -106,7 +106,7 @@ struct WikiPassageProviderTests {
 
     @Test("Cancelling a search before it starts prevents network requests")
     func cancelBeforeFirstRequest() async throws {
-        let client = CatalogStub()
+        let client = MediaWikiClientStub()
         let length = try #require(PassageLengthSelection(upperBound: 50))
 
         let searchTask = Task {
@@ -125,7 +125,7 @@ struct WikiPassageProviderTests {
         let suiteName = UUID().uuidString
         let settings = try #require(UserDefaults(suiteName: suiteName))
         defer { settings.removePersistentDomain(forName: suiteName) }
-        let client = CatalogStub()
+        let client = MediaWikiClientStub()
         client.responseHandler = { _, cursor in
             if cursor == WikiCursor() {
                 return WikiBatch(
@@ -158,7 +158,7 @@ struct WikiPassageProviderTests {
         let suiteName = UUID().uuidString
         let settings = try #require(UserDefaults(suiteName: suiteName))
         defer { settings.removePersistentDomain(forName: suiteName) }
-        let client = CatalogStub()
+        let client = MediaWikiClientStub()
         let proseText = String(repeating: "山", count: 59) + "。"
         client.responseHandler = { _, cursor in
             #expect(cursor == WikiCursor())
@@ -189,7 +189,7 @@ struct WikiPassageProviderTests {
     func continuePastAnEmptyBatchAndRetryTheSameCursor() async throws {
         let suite = UUID().uuidString
         defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
-        let client = CatalogStub()
+        let client = MediaWikiClientStub()
         let next = ["continue": "gcmcontinue||", "gcmcontinue": "a+b"]
         var offline = false
         client.responseHandler = { query, cursor in
@@ -233,7 +233,7 @@ struct WikiPassageProviderTests {
 
     @Test("Category cycles and repeated cursors eventually exhaust the search")
     func stopCategoryCyclesAndRepeatedCursors() async throws {
-        let client = CatalogStub()
+        let client = MediaWikiClientStub()
         client.responseHandler = { _, _ in
             WikiBatch(subcategories: ["一", "二"], continuationParameters: ["gcmcontinue": "same"])
         }
@@ -253,7 +253,7 @@ struct WikiPassageProviderTests {
 
     @Test("Fallback categories keep the requested length range")
     func reserveFallbackWithinOriginalRange() async throws {
-        let client = CatalogStub()
+        let client = MediaWikiClientStub()
         client.responseHandler = { query, _ in
             if query == .category("甲") {
                 return WikiBatch(
@@ -284,7 +284,7 @@ struct WikiPassageProviderTests {
 
     @Test("A randomized category search wraps once and stops at its starting point")
     func wrapOnceAndPreserveEndBound() async throws {
-        let client = CatalogStub()
+        let client = MediaWikiClientStub()
         var pivot: String?
         var steps = 0
         client.responseHandler = { _, cursor in
@@ -322,30 +322,4 @@ struct WikiPassageProviderTests {
         #expect(steps == 4)
         #expect(passage.text == "新文。")
     }
-}
-
-// MARK: - Shared Test Fixtures
-
-@MainActor
-final class CatalogStub: MediaWikiClient {
-    var requestedQueries: [WikiQuery] = []
-    var responseHandler: (WikiQuery, WikiCursor) throws -> WikiBatch = { _, _ in WikiBatch() }
-
-    func fetchBatch(
-        _ query: WikiQuery, on site: WikiSite, after cursor: WikiCursor
-    ) async throws -> WikiBatch {
-        requestedQueries.append(query)
-        return try responseHandler(query, cursor)
-    }
-}
-
-func makeProseRevision(
-    _ title: String, _ text: String, id revisionID: Int = 31, author: String = "張三"
-) -> WikiRevision {
-    WikiRevision(
-        site: .wikisource, title: title, id: revisionID,
-        source: """
-            {{Header|title=\(title)|author=\(author)|year=1082|type=記}}
-            <onlyinclude>\(text)</onlyinclude>{{北宋作品}}
-            """)
 }

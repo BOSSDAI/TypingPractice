@@ -15,7 +15,7 @@ struct OnlineFailoverTests {
         let suite = UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let wiki = CatalogStub()
+        let wiki = MediaWikiClientStub()
         wiki.responseHandler = { _, _ in throw URLError(.timedOut) }
         let provider = WikiPassageProvider(
             client: wiki,
@@ -44,7 +44,7 @@ struct OnlineFailoverTests {
 
     @Test("A redraw tries the wikis again when the independent volume has no new text")
     func recoverPrimarySource() async throws {
-        let wiki = CatalogStub()
+        let wiki = MediaWikiClientStub()
         wiki.responseHandler = { _, _ in throw URLError(.timedOut) }
         let download = chinesePoetryFixture(
             contents: """
@@ -75,7 +75,7 @@ struct OnlineFailoverTests {
 
     @Test("An empty but paginated wiki leaves room to switch the other source")
     func switchBeforePagingReachableWiki() async throws {
-        let wiki = CatalogStub()
+        let wiki = MediaWikiClientStub()
         var page = 0
         wiki.responseHandler = { query, _ in
             if query == .category("文") {
@@ -113,7 +113,7 @@ struct OnlineFailoverTests {
         let suite = UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let wiki = CatalogStub()
+        let wiki = MediaWikiClientStub()
         wiki.responseHandler = { _, _ in throw URLError(.notConnectedToInternet) }
         let provider = WikiPassageProvider(
             client: wiki,
@@ -162,7 +162,7 @@ struct OnlineFailoverTests {
         let suite = UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let wiki = CatalogStub()
+        let wiki = MediaWikiClientStub()
         wiki.responseHandler = { _, _ in throw URLError(.timedOut) }
         let provider = WikiPassageProvider(
             client: wiki, roots: [category: [.category("目录")]],

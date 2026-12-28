@@ -4,8 +4,8 @@ import Foundation
 struct PassageSearchContext {
     var remaining: Int
     var exclusions: PassageExclusions
-    private(set) var oldestMatch: Passage?
-    private var oldestIndex = -1
+    private(set) var leastRecentlyLoadedMatch: Passage?
+    private var leastRecentLoadIndex = -1
     let deadline = PassageSearchDeadline.after(.seconds(12))
     var failedSites: Set<WikiSite> = []
     var failure: Error?
@@ -19,7 +19,8 @@ struct PassageSearchContext {
         self.exclusions = exclusions
     }
 
-    var hasUnseenSourceAndAuthor: Bool {
+    /// No later candidate can improve on this work and author ranking.
+    var hasBestPossibleMatch: Bool {
         bestPreference == (.max, .max)
     }
 
@@ -30,9 +31,9 @@ struct PassageSearchContext {
         let fingerprint = passage.fingerprint
         if let index = exclusions.recentIndex(of: fingerprint) {
             exclusions.exclude(fingerprint)
-            if index > oldestIndex {
-                oldestIndex = index
-                oldestMatch = passage
+            if index > leastRecentLoadIndex {
+                leastRecentLoadIndex = index
+                leastRecentlyLoadedMatch = passage
             }
             return
         }

@@ -128,7 +128,7 @@ final class OnlinePassagePicker {
             case .exhausted:
                 searchState = .exhausted
             case .found(let matchingPassage):
-                exclusions.insert(matchingPassage.fingerprint)
+                exclusions.markAsShown(matchingPassage.fingerprint)
                 previewPassage = matchingPassage
                 searchState = .foundMatch
             }

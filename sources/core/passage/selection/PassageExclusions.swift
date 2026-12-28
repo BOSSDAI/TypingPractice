@@ -48,25 +48,25 @@ nonisolated struct PassageFingerprint: Equatable, Codable {
 
 /// Exact repeats across sources and overlapping selections from the same chapter.
 nonisolated struct PassageExclusions: ExpressibleByArrayLiteral {
-    private var recent: [PassageFingerprint] = []
-    private var shown: [PassageFingerprint] = []
-    private var digests: Set<Data> = []
-    private var positions: [ExcerptPosition] = []
+    private var recentlyLoaded: [PassageFingerprint] = []
+    private var loadedOrPreviewed: [PassageFingerprint] = []
+    private var excludedTextDigests: Set<Data> = []
+    private var excludedPositions: [ExcerptPosition] = []
 
     /// Keeps the current exercise strictly excluded even when recent matches are needed.
     ///
     /// - Parameter currentText: The passage open in the practice window.
     /// - Parameter recent: Previously loaded selections, newest first.
     init(currentText: String, recent: [PassageFingerprint]) {
-        self.recent = recent
-        shown = recent
+        recentlyLoaded = recent
+        loadedOrPreviewed = recent
         let current = PassageFingerprint(currentText)
         exclude(recent.first { $0.digest == current.digest } ?? current)
     }
 
     init(arrayLiteral elements: String...) {
         for text in elements {
-            insert(PassageFingerprint(text))
+            markAsShown(PassageFingerprint(text))
         }
     }
 
@@ -75,7 +75,7 @@ nonisolated struct PassageExclusions: ExpressibleByArrayLiteral {
     /// - Parameter candidate: A match that already passed the mandatory exclusions.
     /// - Returns: Zero for the most recent exercise, or nil for a new selection.
     func recentIndex(of candidate: PassageFingerprint) -> Int? {
-        recent.firstIndex { previous in
+        recentlyLoaded.firstIndex { previous in
             if let position = candidate.position, let other = previous.position,
                 position.overlapsMost(of: other)
             {
@@ -88,20 +88,20 @@ nonisolated struct PassageExclusions: ExpressibleByArrayLiteral {
     /// Ranks new sources first, then authors seen least recently, including previews.
     ///
     /// - Parameter candidate: A fresh selection that passed the mandatory exclusions.
-    /// - Returns: Larger values are preferred. An unseen source or author ranks highest.
+    /// - Returns: Larger values are preferred. An unknown author ranks like an unseen one.
     func preference(for candidate: PassageFingerprint) -> (source: Int, author: Int) {
-        let source = shown.firstIndex { $0.sourceDigest == candidate.sourceDigest }
+        let source = loadedOrPreviewed.firstIndex { $0.sourceDigest == candidate.sourceDigest }
         let author = candidate.authorDigest.flatMap { digest in
-            shown.firstIndex { $0.authorDigest == digest }
+            loadedOrPreviewed.firstIndex { $0.authorDigest == digest }
         }
         return (source ?? .max, author ?? .max)
     }
 
-    /// Excludes a confirmed or previewed selection from subsequent draws.
+    /// Excludes the selection and counts its work and author as seen for future draws.
     ///
     /// - Parameter fingerprint: Text digest and optional position of the selection.
-    mutating func insert(_ fingerprint: PassageFingerprint) {
-        shown.insert(fingerprint, at: 0)
+    mutating func markAsShown(_ fingerprint: PassageFingerprint) {
+        loadedOrPreviewed.insert(fingerprint, at: 0)
         exclude(fingerprint)
     }
 
@@ -109,9 +109,9 @@ nonisolated struct PassageExclusions: ExpressibleByArrayLiteral {
     ///
     /// - Parameter fingerprint: The current exercise or a reserved history match.
     mutating func exclude(_ fingerprint: PassageFingerprint) {
-        digests.insert(fingerprint.digest)
+        excludedTextDigests.insert(fingerprint.digest)
         if let position = fingerprint.position {
-            positions.append(position)
+            excludedPositions.append(position)
         }
     }
 
@@ -121,9 +121,10 @@ nonisolated struct PassageExclusions: ExpressibleByArrayLiteral {
     /// - Parameter position: Candidate range within a longer work.
     /// - Returns: Whether a previous selection rules out this candidate.
     func contains(_ text: @autoclosure () -> String, at position: ExcerptPosition? = nil) -> Bool {
-        if let position, positions.contains(where: { position.overlapsMost(of: $0) }) {
+        if let position, excludedPositions.contains(where: { position.overlapsMost(of: $0) }) {
             return true
         }
-        return !digests.isEmpty && digests.contains(PassageFingerprint(text()).digest)
+        return !excludedTextDigests.isEmpty
+            && excludedTextDigests.contains(PassageFingerprint(text()).digest)
     }
 }

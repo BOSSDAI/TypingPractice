@@ -55,7 +55,7 @@ struct PassageSelectionTests {
         let source = try makePassage(text)
         let first = try #require(source.selectPassage(for: length))
         var exclusions: PassageExclusions = []
-        exclusions.insert(first.fingerprint)
+        exclusions.markAsShown(first.fingerprint)
 
         let second = source.selectPassage(for: length, excluding: exclusions)
 
@@ -207,7 +207,7 @@ struct PassageSelectionTests {
         let shorter = sentence(48)
         let source = try makePassage(([shorter] + longest).joined(separator: "\n"))
         let exclusions = longest.prefix(excludedCount).reduce(into: PassageExclusions()) {
-            $0.insert(PassageFingerprint($1))
+            $0.markAsShown(PassageFingerprint($1))
         }
 
         let selection = try #require(source.selectPassage(for: length, excluding: exclusions))

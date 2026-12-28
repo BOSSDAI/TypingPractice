@@ -122,7 +122,7 @@ struct WikiPassageProvider: PassageProvider {
             }
         }
 
-        if let previous = context.oldestMatch {
+        if let previous = context.leastRecentlyLoadedMatch {
             return .found(previous)
         }
         if directories.contains(where: { category, directory in
@@ -196,7 +196,7 @@ struct WikiPassageProvider: PassageProvider {
                 directories[category] = directory
                 for match in matches.values.shuffled() {
                     context.consider(match)
-                    if context.hasUnseenSourceAndAuthor {
+                    if context.hasBestPossibleMatch {
                         return context.bestMatch
                     }
                 }
@@ -245,7 +245,7 @@ struct WikiPassageProvider: PassageProvider {
                     try Task.checkCancellation()
                     requeued[category, default: 0] += 1
                     context.consider(passage)
-                    if context.hasUnseenSourceAndAuthor {
+                    if context.hasBestPossibleMatch {
                         return context.bestMatch
                     }
                 }

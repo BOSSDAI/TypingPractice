@@ -47,7 +47,7 @@ struct RecentSelectionTests {
         let previous = PassageFingerprint("冬。", author: "张三")
         var exclusions = PassageExclusions(currentText: "", recent: preview ? [] : [previous])
         if preview {
-            exclusions.insert(previous)
+            exclusions.markAsShown(previous)
         }
 
         let result = try await provider.findPassage(
@@ -73,7 +73,7 @@ struct RecentSelectionTests {
         let previous = try #require(
             edition.selectPassage(in: .classicalProse, length: length, excluding: []))
         var exclusions: PassageExclusions = []
-        exclusions.insert(previous.fingerprint)
+        exclusions.markAsShown(previous.fingerprint)
         client.responseHandler = { _, _ in
             WikiBatch(pages: includeOtherWork ? [work, makeProseRevision("乙", "冬。")] : [work])
         }
@@ -120,6 +120,17 @@ struct RecentSelectionTests {
         }
         #expect(passage.metadata?.author == expectedAuthor)
         #expect(client.requestedQueries.count == limit)
+    }
+
+    @Test("An unseen work can rank highest even when its author is unknown")
+    func rankWorkWithoutAuthor() {
+        var context = PassageSearchContext(remaining: 1, exclusions: [])
+        let passage = Passage(text: "春。")
+
+        context.consider(passage)
+
+        #expect(context.hasBestPossibleMatch)
+        #expect(context.bestMatch == passage)
     }
 
     @Test("Existing history without author digests still excludes the current text")

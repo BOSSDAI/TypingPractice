@@ -68,6 +68,37 @@ struct IndependentPassageSearchTests {
         #expect(remaining == 3)
     }
 
+    @Test(
+        "Prefer a new author when the budget permits, keeping the first match if a later read fails",
+        arguments: [(4, false, "甲"), (5, false, "乙"), (5, true, "甲")])
+    func rotateAuthors(requestLimit: Int, failSecond: Bool, expectedAuthor: String) async throws {
+        let wiki = CatalogStub()
+        wiki.responseHandler = { _, _ in throw URLError(.timedOut) }
+        let downloads = Mutex<[String]>([])
+        let alternative = IndependentPassageSearch { url in
+            let file = url.lastPathComponent
+            downloads.withLock { $0.append(file) }
+            if file == "second" && failSecond { throw URLError(.timedOut) }
+            return try translatedProseFixture(file)
+        }
+        var provider = WikiPassageProvider(
+            client: wiki, roots: [.foreignProse: [.category("散文")]],
+            requestLimit: requestLimit, alternative: alternative)
+        let length = try #require(PassageLengthSelection(upperBound: 50))
+        let exclusions = PassageExclusions(
+            currentText: "旧作。", recent: [PassageFingerprint("旧作。", author: "甲")])
+
+        let result = try await provider.findPassage(
+            preferredCategories: [.foreignProse], length: length, excluding: exclusions)
+
+        guard case .found(let passage) = result else {
+            Issue.record("Expected a translated work")
+            return
+        }
+        #expect(passage.metadata?.author == expectedAuthor)
+        #expect(downloads.withLock { $0.count } + wiki.requestedQueries.count == requestLimit)
+    }
+
     @Test("Wikipedia alone can fail over to a versioned Chinese definition")
     func switchEncyclopedia() async throws {
         let wiki = CatalogStub()
@@ -175,6 +206,44 @@ private nonisolated func glossaryFixture(_ url: URL) async throws -> Data {
             """
             {"path":"files/zh-cn/glossary/test/index.md","encoding":"base64","content":"\(body)"}
             """.utf8)
+    default:
+        throw URLError(.badURL)
+    }
+}
+
+// The prose title hint puts the recent author first regardless of the shuffled directory.
+private nonisolated func translatedProseFixture(_ file: String) throws -> Data {
+    switch file {
+    case "HEAD":
+        return Data(
+            """
+            {"sha":"root","truncated":false,"tree":[
+            {"type":"blob","path":"zh/1234_行程.md","sha":"second","size":240},
+            {"type":"blob","path":"zh/4567_我的旅行.md","sha":"first","size":240},
+            {"type":"blob","path":"zh/README.md","sha":"index"}]}
+            """.utf8)
+    case "index":
+        return blob(
+            file,
+            """
+            1234 | 行程 | HTML | [CC-BY](https://creativecommons.org/licenses/by/3.0/)
+            4567 | 我的旅行 | HTML | [CC-BY](https://creativecommons.org/licenses/by/3.0/)
+            """)
+    case "first", "second":
+        let (title, author, body) =
+            file == "first" ? ("我的旅行", "甲", "我在海边长大。") : ("行程", "乙", "我在山谷长大。")
+        return blob(
+            file,
+            """
+            # \(title)
+            ##
+            \(body)
+            ##
+            * License: [CC-BY]
+            * Text: \(author)
+            * Translation: 丙
+            * Language: zh
+            """)
     default:
         throw URLError(.badURL)
     }

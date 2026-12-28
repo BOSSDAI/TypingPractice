@@ -139,37 +139,6 @@ struct WikiPassageProvider: PassageProvider {
         return .exhausted
     }
 
-    /// Shares request limits and source failures across all passes of one `findPassage` call.
-    private struct PassageSearchContext {
-        var remaining: Int
-        var exclusions: PassageExclusions
-        private(set) var oldestMatch: Passage?
-        private(set) var oldestIndex = -1
-        let deadline = PassageSearchDeadline.after(.seconds(12))
-        var failedSites: Set<WikiSite> = []
-        var failure: Error?
-        var alternativeFailed = false
-
-        // Keep the least recent match in reserve while searching the remaining pages.
-        // Rechecking a volume can then select another passage without repeating this one.
-        mutating func preferenceIfNew(_ passage: Passage) -> (source: Int, author: Int)? {
-            let fingerprint = passage.fingerprint
-            guard let index = exclusions.recentIndex(of: fingerprint) else {
-                return exclusions.preference(for: fingerprint)
-            }
-            exclusions.exclude(fingerprint)
-            if index > oldestIndex {
-                oldestIndex = index
-                oldestMatch = passage
-            }
-            return nil
-        }
-
-        func canRequest(reserving reserve: Int) -> Bool {
-            remaining > reserve && !deadline.hasExpired()
-        }
-    }
-
     private func canSwitchSource(
         in group: Set<PassageCategory>, context: PassageSearchContext
     ) -> Bool {
@@ -196,8 +165,6 @@ struct WikiPassageProvider: PassageProvider {
     ) async throws -> Passage? {
         while context.canRequest(reserving: reserve) {
             let before = context.remaining
-            var bestMatch: Passage?
-            var bestPreference = (source: -1, author: -1)
             for category in searchOrder(in: group) where context.canRequest(reserving: reserve) {
                 let site = Self.site(for: category)
                 guard !context.failedSites.contains(site), var directory = directories[category],
@@ -228,19 +195,15 @@ struct WikiPassageProvider: PassageProvider {
                     excluding: context.exclusions)
                 directories[category] = directory
                 for match in matches.values.shuffled() {
-                    guard let preference = context.preferenceIfNew(match) else { continue }
-                    if preference == (.max, .max) {
-                        return match
-                    }
-                    if preference > bestPreference {
-                        bestPreference = preference
-                        bestMatch = match
+                    context.consider(match)
+                    if context.hasUnseenSourceAndAuthor {
+                        return context.bestMatch
                     }
                 }
             }
             // Give other selected categories one chance before repeating a source or author.
             // Never lose a fresh excerpt to a fallback category or another round of paging.
-            if let bestMatch {
+            if let bestMatch = context.bestMatch {
                 return bestMatch
             }
             // Switch before spending the remaining requests on another wiki's continuation.
@@ -259,6 +222,9 @@ struct WikiPassageProvider: PassageProvider {
             context.failedSites.isEmpty || context.failedSites.contains(Self.site(for: $0))
         }
         let order = alternative?.searchOrder(searchOrder(in: affected), length: length) ?? []
+        // A successful read goes to the back of its queue. Do not download it again
+        // just to improve the author ranking during the same draw.
+        var requeued: [PassageCategory: Int] = [:]
         var budget = context.remaining - reserve
         defer { context.remaining = budget + reserve }
         do {
@@ -268,16 +234,19 @@ struct WikiPassageProvider: PassageProvider {
                     guard !context.deadline.hasExpired() else {
                         break
                     }
-                    guard alternative?.hasMore(in: [category]) == true else {
-                        continue
-                    }
-                    if let passage = try await alternative?.findNextPassage(
-                        in: category, length: length, excluding: context.exclusions,
-                        remaining: &budget, deadline: context.deadline),
-                        context.preferenceIfNew(passage) != nil
-                    {
-                        try Task.checkCancellation()
-                        return passage
+                    let skipped = context.bestMatch == nil ? 0 : requeued[category, default: 0]
+                    guard
+                        let passage = try await alternative?.findNextPassage(
+                            in: category, length: length, excluding: context.exclusions,
+                            remaining: &budget, deadline: context.deadline,
+                            skippingRequeued: skipped)
+                    else { continue }
+
+                    try Task.checkCancellation()
+                    requeued[category, default: 0] += 1
+                    context.consider(passage)
+                    if context.hasUnseenSourceAndAuthor {
+                        return context.bestMatch
                     }
                 }
                 if budget == before {
@@ -292,6 +261,6 @@ struct WikiPassageProvider: PassageProvider {
             context.alternativeFailed = true
             context.failure = error
         }
-        return nil
+        return context.bestMatch
     }
 }

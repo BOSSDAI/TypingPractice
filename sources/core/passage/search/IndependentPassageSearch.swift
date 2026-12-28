@@ -64,11 +64,13 @@ struct IndependentPassageSearch {
     ///   - excluding: Selections already displayed or in use.
     ///   - remaining: Requests left for this pass.
     ///   - deadline: The time limit shared with the primary source and earlier candidates.
+    ///   - skippingRequeued: Successful reads already compared in this pass.
     /// - Returns: One eligible selection or nil if another candidate is required.
     /// - Throws: Network, decoding and cancellation errors.
     mutating func findNextPassage(
         in category: PassageCategory, length: PassageLengthSelection,
-        excluding: PassageExclusions, remaining: inout Int, deadline: PassageSearchDeadline
+        excluding: PassageExclusions, remaining: inout Int, deadline: PassageSearchDeadline,
+        skippingRequeued: Int = 0
     ) async throws -> Passage? {
         let fetch: GitHubCollection.Download = { [download] url in
             try await deadline.perform { try await download(url) }
@@ -84,7 +86,9 @@ struct IndependentPassageSearch {
             let discovered = try await source.discover(length: length, using: fetch)
             queues.merge(discovered) { existing, _ in existing }
         }
-        guard let candidate = queues[category]?.last, remaining >= candidate.readCost else {
+        guard let queue = queues[category], queue.count > skippingRequeued,
+            let candidate = queue.last, remaining >= candidate.readCost
+        else {
             return nil
         }
         remaining -= candidate.readCost

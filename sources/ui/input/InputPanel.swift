@@ -11,7 +11,8 @@ struct InputPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: min(10, panelSpacing)) {
             HStack(alignment: .firstTextBaseline) {
-                Label("输入区", systemImage: "keyboard")
+                Label("输入", systemImage: "keyboard")
+                    .font(AppTheme.panelTitleFont)
                     .foregroundStyle(Color.accentColor)
                 Spacer()
                 #if os(macOS)

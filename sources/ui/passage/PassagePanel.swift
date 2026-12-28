@@ -12,6 +12,7 @@ struct PassagePanel: View {
         VStack(alignment: .leading, spacing: min(10, panelSpacing)) {
             HStack(alignment: .firstTextBaseline) {
                 Label("原文", systemImage: "book")
+                    .font(AppTheme.panelTitleFont)
                     .foregroundStyle(.secondary)
                 PassageSourceButton(passage: session.passage)
                 Spacer()

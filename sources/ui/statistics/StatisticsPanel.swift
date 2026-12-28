@@ -38,11 +38,13 @@ private struct StatisticsHeader: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Label(
-                isCompleted ? "跟打完成" : "跟打统计",
-                systemImage: isCompleted ? "checkmark.circle" : "chart.bar"
-            )
-            .foregroundStyle(.secondary)
+            Label("统计", systemImage: "chart.bar")
+                .font(AppTheme.panelTitleFont)
+                .foregroundStyle(.secondary)
+            if isCompleted {
+                Label("跟打完成", systemImage: "checkmark.circle")
+                    .foregroundStyle(.secondary)
+            }
             Spacer()
             Button("数据", systemImage: "slider.horizontal.3") {
                 showsOptions.toggle()

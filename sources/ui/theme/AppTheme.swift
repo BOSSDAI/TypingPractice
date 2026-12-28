@@ -1,6 +1,7 @@
 import SwiftUI
 
 enum AppTheme {
+    static let panelTitleFont = Font.subheadline.weight(.semibold)
     static let panelSpacing: CGFloat = 20
     static let minimumHorizontalMargin: CGFloat = 20
     static let panelHorizontalPadding: CGFloat = 32
@@ -65,7 +66,7 @@ private struct PracticePanel: ViewModifier {
             .padding(.vertical, panelSpacing)
             .background {
                 shape.fill(fill)
-                    .shadow(color: .black.opacity(0.055), radius: 5, y: 2)
+                    .shadow(color: .black.opacity(0.085), radius: 7, y: 3)
             }
             .overlay {
                 shape.strokeBorder(border).allowsHitTesting(false)

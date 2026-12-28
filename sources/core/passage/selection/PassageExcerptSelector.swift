@@ -23,7 +23,8 @@ nonisolated struct PassageExcerptSelector {
     func selectExcerpt(for length: PassageLengthSelection)
         -> (text: String, position: ExcerptPosition)?
     {
-        let range = findBestRange(in: findSegmentRanges(for: .paragraph), matching: length.range)
+        let range =
+            findBestRange(in: findSegmentRanges(for: .paragraph), matching: length.range)
             ?? findBestRange(in: findSegmentRanges(for: .sentence), matching: length.range)
         guard let range else {
             return nil
@@ -125,11 +126,10 @@ nonisolated struct PassageExcerptSelector {
             for last in (start..<end).reversed() {
                 let range = lowerBound..<segmentRanges[last].upperBound
                 guard range.count >= bestLength else { break }
-                let position = ExcerptPosition(source: source, range: range)
-                if excludedTexts.contains(String(characters[range]), at: position) {
-                    continue
-                }
-                if range.count > bestLength {
+                // Once one range qualifies, ties can wait until the random draw.
+                // Verify a longer range before giving up the shorter alternatives.
+                if candidates.isEmpty || range.count > bestLength {
+                    guard !isExcluded(range) else { continue }
                     candidates.removeAll(keepingCapacity: true)
                     bestLength = range.count
                 }
@@ -137,6 +137,13 @@ nonisolated struct PassageExcerptSelector {
                 break
             }
         }
-        return candidates.randomElement()
+        guard let verified = candidates.first else { return nil }
+        candidates.shuffle()
+        return candidates.first { $0 == verified || !isExcluded($0) }
+    }
+
+    private func isExcluded(_ range: Range<Int>) -> Bool {
+        let position = ExcerptPosition(source: source, range: range)
+        return excludedTexts.contains(String(characters[range]), at: position)
     }
 }

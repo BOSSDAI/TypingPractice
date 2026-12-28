@@ -101,7 +101,8 @@ struct PassageSelectionTests {
     @Test("Sentences can span paragraphs without including an oversized neighbor")
     func crossParagraphBoundary() throws {
         let length = try #require(PassageLengthSelection(upperBound: 100))
-        let source = try makePassage(sentence(110) + sentence(45) + "\n" + sentence(54) + sentence(130))
+        let source = try makePassage(
+            sentence(110) + sentence(45) + "\n" + sentence(54) + sentence(130))
 
         let selection = try #require(source.selectPassage(for: length))
 
@@ -195,6 +196,24 @@ struct PassageSelectionTests {
         let selection = try #require(source.selectPassage(for: length))
 
         #expect([first, second].contains(selection.text))
+    }
+
+    @Test(
+        "Tied exclusions keep the best available length, even when every longest span is excluded",
+        arguments: [0, 1, 2, 3])
+    func skipExcludedTies(excludedCount: Int) throws {
+        let length = try #require(PassageLengthSelection(upperBound: 50))
+        let longest = ["甲", "乙", "丙"].map { $0 + sentence(49) }
+        let shorter = sentence(48)
+        let source = try makePassage(([shorter] + longest).joined(separator: "\n"))
+        let exclusions = longest.prefix(excludedCount).reduce(into: PassageExclusions()) {
+            $0.insert(PassageFingerprint($1))
+        }
+
+        let selection = try #require(source.selectPassage(for: length, excluding: exclusions))
+
+        let remaining = longest.dropFirst(excludedCount)
+        #expect(remaining.isEmpty ? selection.text == shorter : remaining.contains(selection.text))
     }
 
     @Test("Plain text stays available for manual practice but cannot supply a random work")

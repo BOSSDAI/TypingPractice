@@ -231,7 +231,7 @@ private final class PreviewProvider: PassageProvider {
 
     func findPassage(
         preferredCategories: Set<PassageCategory>, length: PassageLengthSelection,
-        excluding excludedTexts: PassageExclusions
+        excluding exclusions: PassageExclusions
     ) async throws -> PassageSearchResult {
         requestedCategories.append(preferredCategories)
         searchHandler?()
@@ -245,7 +245,7 @@ private final class PreviewProvider: PassageProvider {
         for category in Array(preferredCategories) + categories.subtracting(preferredCategories) {
             let text = category == .classicalPoetry ? poemText : proseText
             if let match = Passage(text: text, category: category, metadata: metadata)?
-                .selectPassage(for: length, excluding: excludedTexts)
+                .selectPassage(for: length, excluding: exclusions)
             {
                 return .found(match)
             }

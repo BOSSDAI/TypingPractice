@@ -3,15 +3,21 @@ import Foundation
 
 /// A normalized work or chapter and a half-open range of Swift characters within it.
 nonisolated struct ExcerptPosition: Equatable, Codable {
-    let source: Data
+    let sourceDigest: Data
     let range: Range<Int>
+
+    // Keep the original key so saved excerpts survive app updates.
+    private enum CodingKeys: String, CodingKey {
+        case sourceDigest = "source"
+        case range
+    }
 
     /// Rejects near-identical excerpts even if their starting sentences differ.
     ///
     /// - Parameter other: A previous selection in the same coordinate system.
     /// - Returns: Whether at least 80% of the longer selection is shared.
     func overlapsMost(of other: Self) -> Bool {
-        guard source == other.source, range.overlaps(other.range) else {
+        guard sourceDigest == other.sourceDigest, range.overlaps(other.range) else {
             return false
         }
         let shared = min(range.upperBound, other.range.upperBound)
@@ -27,7 +33,7 @@ nonisolated struct PassageFingerprint: Equatable, Codable {
 
     /// All excerpts of the same text share its digest, even when their ranges do not overlap.
     var sourceDigest: Data {
-        position?.source ?? digest
+        position?.sourceDigest ?? digest
     }
 
     /// Identifies text across editions without keeping a copy of the exercise.

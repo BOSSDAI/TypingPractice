@@ -17,12 +17,12 @@ protocol PassageProvider {
     ///
     /// - Parameter preferredCategories: Categories to try first. An empty set allows all categories.
     /// - Parameter length: The character count range to use even when trying other categories.
-    /// - Parameter excludedTexts: The current exercise and any previews already shown.
+    /// - Parameter exclusions: The current exercise and any previews already shown.
     /// - Returns: A match, `noMatchYet` if more pages remain, or `exhausted` if none remain.
     /// - Throws: A cancellation error or an error fetching or decoding a page.
     mutating func findPassage(
         preferredCategories: Set<PassageCategory>, length: PassageLengthSelection,
-        excluding excludedTexts: PassageExclusions
+        excluding exclusions: PassageExclusions
     ) async throws -> PassageSearchResult
 }
 
@@ -75,13 +75,13 @@ struct WikiPassageProvider: PassageProvider {
     /// - Parameter preferredCategories: Categories to search first. An empty set includes all
     ///   supported categories in the first pass.
     /// - Parameter length: The required character count range, including for fallback categories.
-    /// - Parameter excludedTexts: Texts to skip, including the current exercise and prior previews.
+    /// - Parameter exclusions: Texts to skip, including the current exercise and prior previews.
     /// - Returns: `found` with a matching passage, `noMatchYet` if the request or time limit
     ///   was reached with pages left to check, or `exhausted` if no pages remain.
     /// - Throws: A cancellation error or a source error if no reachable search can continue.
     mutating func findPassage(
         preferredCategories: Set<PassageCategory>, length: PassageLengthSelection,
-        excluding excludedTexts: PassageExclusions
+        excluding exclusions: PassageExclusions
     ) async throws -> PassageSearchResult {
         try Task.checkCancellation()
         let now = ContinuousClock.now
@@ -98,7 +98,7 @@ struct WikiPassageProvider: PassageProvider {
         // Allow two site attempts plus discovery and one volume in a mixed selection.
         let fallbackBudget = alternative?.hasMore(in: selected) == true ? 2 : 3
         let reserve = fallback.isEmpty ? 0 : min(fallbackBudget, requestLimit / 2)
-        var context = PassageSearchContext(remaining: requestLimit, exclusions: excludedTexts)
+        var context = PassageSearchContext(remaining: requestLimit, exclusions: exclusions)
         // After a successful switch, try another selection before waiting on either wiki.
         // A miss or a network change still allows the normal search in this same draw.
         if let preferAlternativeUntil, preferAlternativeUntil > now,

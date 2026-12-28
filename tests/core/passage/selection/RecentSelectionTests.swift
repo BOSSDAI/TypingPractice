@@ -146,6 +146,33 @@ struct RecentSelectionTests {
         #expect(exclusions.recentIndex(of: PassageFingerprint("春。", author: "張三")) == 0)
     }
 
+    @Test("Saved excerpts and whole passages survive a history round trip")
+    func preserveLegacyExcerptPositions() throws {
+        let sourceDigest = PassageFingerprint("春夏秋冬春夏秋冬春夏秋冬").digest
+        let source = sourceDigest.base64EncodedString()
+        let excerpt = PassageFingerprint("春夏秋冬春夏秋冬春夏").digest.base64EncodedString()
+        let whole = PassageFingerprint("冬。").digest.base64EncodedString()
+        let history = """
+            [
+                {"digest":"\(excerpt)","position":{"source":"\(source)","range":[0,10]}},
+                {"digest":"\(whole)"}
+            ]
+            """
+        let overlapping = ExcerptPosition(sourceDigest: sourceDigest, range: 2..<12)
+        let decoder = JSONDecoder()
+
+        let loaded = try decoder.decode([PassageFingerprint].self, from: Data(history.utf8))
+        let saved = try JSONEncoder().encode(loaded)
+        let restored = try decoder.decode([PassageFingerprint].self, from: saved)
+
+        let position = try #require(restored.first?.position)
+        #expect(position.sourceDigest == sourceDigest)
+        #expect(position.range == 0..<10)
+        #expect(position.overlapsMost(of: overlapping))
+        #expect(restored.count == 2)
+        #expect(restored.last == PassageFingerprint("冬。"))
+    }
+
     @Test("A new work on a later page outranks the first page's recent match")
     func keepLookingPastRecentMatch() async throws {
         let client = CatalogStub()

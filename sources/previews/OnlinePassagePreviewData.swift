@@ -45,9 +45,9 @@ private struct PreviewProvider: PassageProvider {
 
     func findPassage(
         preferredCategories: Set<PassageCategory>, length: PassageLengthSelection,
-        excluding excludedTexts: PassageExclusions
+        excluding exclusions: PassageExclusions
     ) async throws -> PassageSearchResult {
-        guard let match = passage.selectPassage(for: length, excluding: excludedTexts) else {
+        guard let match = passage.selectPassage(for: length, excluding: exclusions) else {
             return .exhausted
         }
         return .found(match)

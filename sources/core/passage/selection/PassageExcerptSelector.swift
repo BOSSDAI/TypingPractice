@@ -2,18 +2,18 @@ import Foundation
 
 /// Counts Swift characters in each excerpt the same way the practice session does.
 nonisolated struct PassageExcerptSelector {
-    private let source: Data
+    private let sourceDigest: Data
     private let characters: [Character]
-    private let excludedTexts: PassageExclusions
+    private let exclusions: PassageExclusions
 
     /// Keeps spaces and line breaks when preparing the text for selection.
     ///
     /// - Parameter text: The cleaned text of one work in Simplified Chinese.
-    /// - Parameter excludedTexts: Text already in use or shown in this preview window.
-    init(text: String, excluding excludedTexts: PassageExclusions = []) {
-        source = PassageFingerprint(text).digest
+    /// - Parameter exclusions: Texts and overlapping excerpts to skip during selection.
+    init(text: String, excluding exclusions: PassageExclusions = []) {
+        sourceDigest = PassageFingerprint(text).digest
         characters = Array(text)
-        self.excludedTexts = excludedTexts
+        self.exclusions = exclusions
     }
 
     /// Tries whole paragraphs first, then consecutive sentences, even across paragraphs.
@@ -29,7 +29,8 @@ nonisolated struct PassageExcerptSelector {
         guard let range else {
             return nil
         }
-        return (String(characters[range]), ExcerptPosition(source: source, range: range))
+        let position = ExcerptPosition(sourceDigest: sourceDigest, range: range)
+        return (String(characters[range]), position)
     }
 
     // MARK: - Paragraph and Sentence Boundaries
@@ -113,18 +114,19 @@ nonisolated struct PassageExcerptSelector {
     {
         var candidates: [Range<Int>] = []
         var bestLength = lengths.lowerBound
-        var end = 0
-        for start in segmentRanges.indices {
-            end = max(start, end)
-            let lowerBound = segmentRanges[start].lowerBound
-            while end < segmentRanges.count,
-                segmentRanges[end].upperBound - lowerBound <= lengths.upperBound
+        var endSegmentIndexExclusive = 0
+        for startSegmentIndex in segmentRanges.indices {
+            endSegmentIndexExclusive = max(startSegmentIndex, endSegmentIndexExclusive)
+            let startCharacterIndex = segmentRanges[startSegmentIndex].lowerBound
+            while endSegmentIndexExclusive < segmentRanges.count,
+                segmentRanges[endSegmentIndexExclusive].upperBound - startCharacterIndex
+                    <= lengths.upperBound
             {
-                end += 1
+                endSegmentIndexExclusive += 1
             }
             // If the user has seen this excerpt, try a shorter one with the same start.
-            for last in (start..<end).reversed() {
-                let range = lowerBound..<segmentRanges[last].upperBound
+            for lastSegmentIndex in (startSegmentIndex..<endSegmentIndexExclusive).reversed() {
+                let range = startCharacterIndex..<segmentRanges[lastSegmentIndex].upperBound
                 guard range.count >= bestLength else { break }
                 // Once one range qualifies, ties can wait until the random draw.
                 // Verify a longer range before giving up the shorter alternatives.
@@ -137,13 +139,13 @@ nonisolated struct PassageExcerptSelector {
                 break
             }
         }
-        guard let verified = candidates.first else { return nil }
+        guard let firstEligibleRange = candidates.first else { return nil }
         candidates.shuffle()
-        return candidates.first { $0 == verified || !isExcluded($0) }
+        return candidates.first { $0 == firstEligibleRange || !isExcluded($0) }
     }
 
     private func isExcluded(_ range: Range<Int>) -> Bool {
-        let position = ExcerptPosition(source: source, range: range)
-        return excludedTexts.contains(String(characters[range]), at: position)
+        let position = ExcerptPosition(sourceDigest: sourceDigest, range: range)
+        return exclusions.contains(String(characters[range]), at: position)
     }
 }

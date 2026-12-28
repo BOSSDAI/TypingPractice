@@ -85,20 +85,7 @@ struct PassageTextView: View {
 
     /// Shows which characters match and hides the cursor when practice ends.
     private var highlightedPassageText: Text {
-        var attributedPassageText = AttributedString(session.passage.text)
-        var characterStartIndex = attributedPassageText.startIndex
-        let highlightOpacity = colorScheme == .dark ? 0.36 : 0.26
-        let afterCorrectionBackground = Color.indigo.opacity(colorScheme == .dark ? 0.43 : 0.26)
-        for (characterPosition, isCorrect) in session.currentCorrectnessByPosition.enumerated() {
-            let characterEndIndex = attributedPassageText.characters.index(
-                after: characterStartIndex)
-            let matchingCharacterBackground =
-                session.positionsEverIncorrect.contains(characterPosition)
-                ? afterCorrectionBackground : Color.green.opacity(highlightOpacity)
-            attributedPassageText[characterStartIndex..<characterEndIndex].backgroundColor =
-                isCorrect ? matchingCharacterBackground : Color.red.opacity(highlightOpacity)
-            characterStartIndex = characterEndIndex
-        }
+        let attributedPassageText = PassageHighlighter(colorScheme: colorScheme).highlight(session)
         guard !session.isCompleted else {
             return Text(attributedPassageText)
         }

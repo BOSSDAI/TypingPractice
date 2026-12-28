@@ -145,7 +145,7 @@ struct WikiPassageProvider: PassageProvider {
         var exclusions: PassageExclusions
         private(set) var oldestMatch: Passage?
         private(set) var oldestIndex = -1
-        let deadline = ContinuousClock.now + .seconds(12)
+        let deadline = PassageSearchDeadline.after(.seconds(12))
         var failedSites: Set<WikiSite> = []
         var failure: Error?
         var alternativeFailed = false
@@ -166,7 +166,7 @@ struct WikiPassageProvider: PassageProvider {
         }
 
         func canRequest(reserving reserve: Int) -> Bool {
-            remaining > reserve && ContinuousClock.now < deadline
+            remaining > reserve && !deadline.hasExpired()
         }
     }
 
@@ -209,7 +209,9 @@ struct WikiPassageProvider: PassageProvider {
                 context.remaining -= 1
                 let batch: WikiBatch
                 do {
-                    batch = try await client.fetchBatch(request.query, on: site, after: request.cursor)
+                    batch = try await context.deadline.perform { [client] in
+                        try await client.fetchBatch(request.query, on: site, after: request.cursor)
+                    }
                 } catch {
                     try Task.checkCancellation()
                     if error is CancellationError || (error as? URLError)?.code == .cancelled {
@@ -260,10 +262,10 @@ struct WikiPassageProvider: PassageProvider {
         var budget = context.remaining - reserve
         defer { context.remaining = budget + reserve }
         do {
-            while budget > 0 && ContinuousClock.now < context.deadline {
+            while budget > 0 && !context.deadline.hasExpired() {
                 let before = budget
                 for category in order where budget > 0 {
-                    guard ContinuousClock.now < context.deadline else {
+                    guard !context.deadline.hasExpired() else {
                         break
                     }
                     guard alternative?.hasMore(in: [category]) == true else {
@@ -271,7 +273,7 @@ struct WikiPassageProvider: PassageProvider {
                     }
                     if let passage = try await alternative?.findNextPassage(
                         in: category, length: length, excluding: context.exclusions,
-                        remaining: &budget),
+                        remaining: &budget, deadline: context.deadline),
                         context.preferenceIfNew(passage) != nil
                     {
                         try Task.checkCancellation()

@@ -1,10 +1,73 @@
 import Foundation
+import Synchronization
 import Testing
 
 @testable import TypingPractice
 
 @MainActor
 struct IndependentPassageSearchTests {
+    @Test("Expiry during discovery prevents the next download")
+    func expireDuringDiscovery() async throws {
+        let requests = Mutex<[String]>([])
+        let deadline = PassageSearchDeadline(
+            hasExpired: { requests.withLock { $0.count >= 2 } },
+            waitUntilExpiry: { try await Task.sleep(for: .seconds(60)) })
+        var search = IndependentPassageSearch { url in
+            requests.withLock { $0.append(url.lastPathComponent) }
+            return try await glossaryFixture(url)
+        }
+        let length = try #require(PassageLengthSelection(upperBound: 50))
+        var remaining = 8
+
+        await #expect(throws: URLError(.timedOut)) {
+            try await search.findNextPassage(
+                in: .encyclopedia, length: length, excluding: [],
+                remaining: &remaining, deadline: deadline)
+        }
+
+        #expect(requests.withLock { $0 } == ["HEAD", "notice"])
+    }
+
+    @Test("A timeout interrupts an active download and keeps that candidate available for retry")
+    func retryTimedOutCandidate() async throws {
+        let attempts = Mutex(0)
+        let deadline = PassageSearchDeadline(
+            hasExpired: { false },
+            waitUntilExpiry: {
+                while attempts.withLock({ $0 }) == 0 {
+                    try Task.checkCancellation()
+                    await Task.yield()
+                }
+            })
+        var search = IndependentPassageSearch { url in
+            if url.lastPathComponent == "index.md" {
+                let attempt = attempts.withLock { count in
+                    count += 1
+                    return count
+                }
+                if attempt == 1 {
+                    try await Task.sleep(for: .seconds(60))
+                    Issue.record("The deadline did not cancel the download")
+                }
+            }
+            return try await glossaryFixture(url)
+        }
+        let length = try #require(PassageLengthSelection(upperBound: 50))
+        var remaining = 8
+
+        await #expect(throws: URLError(.timedOut)) {
+            try await search.findNextPassage(
+                in: .encyclopedia, length: length, excluding: [],
+                remaining: &remaining, deadline: deadline)
+        }
+        let result = try await search.findNextPassage(
+            in: .encyclopedia, length: length, excluding: [],
+            remaining: &remaining, deadline: .after(.seconds(12)))
+
+        #expect(result?.text == "测试用于验证行为。")
+        #expect(remaining == 3)
+    }
+
     @Test("Wikipedia alone can fail over to a versioned Chinese definition")
     func switchEncyclopedia() async throws {
         let wiki = CatalogStub()

@@ -87,7 +87,7 @@ nonisolated struct WikiCursor: Hashable {
     }
 }
 
-protocol MediaWikiClient {
+protocol MediaWikiClient: Sendable {
     /// Fetches one batch of revisions from a MediaWiki site.
     ///
     /// - Parameter query: A category, search expression, or list of page titles.

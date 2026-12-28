@@ -4,6 +4,13 @@ import Testing
 
 @testable import TypingPractice
 
+// Exercise the requested content size even when the display is shorter than the test window.
+private final class ResizablePracticeTestWindow: NSWindow {
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
+        frameRect
+    }
+}
+
 @Suite(.serialized)
 @MainActor
 struct LongPassageTests {
@@ -171,7 +178,8 @@ struct LongPassageTests {
             } action: { _, rect in
                 viewport = rect
             }
-        let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+        let window = ResizablePracticeTestWindow(
+            contentViewController: NSHostingController(rootView: view))
         let narrowSize = WindowConfiguration.minimumSize
         let wideSize = CGSize(
             width: WindowConfiguration.defaultSize.width, height: narrowSize.height)
@@ -223,7 +231,8 @@ struct LongPassageTests {
             } action: { _, rect in
                 viewport = rect
             }
-        let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+        let window = ResizablePracticeTestWindow(
+            contentViewController: NSHostingController(rootView: view))
         let defaultSize = WindowConfiguration.defaultSize
         window.setContentSize(WindowConfiguration.minimumSize)
         window.orderBack(nil)

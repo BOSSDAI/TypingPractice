@@ -64,6 +64,15 @@ struct PracticeStatistics {
         committedCharacterCount - correctCharacterCount
     }
 
+    /// Returns the share of correct characters, including extra input in the denominator.
+    ///
+    /// - Parameter scale: Units for a perfect score. Scale before division to preserve rounding ties.
+    /// - Returns: The unrounded score, or nil before the first confirmed character.
+    func calculateAccuracy(outOf scale: Double = 1) -> Double? {
+        guard committedCharacterCount > 0 else { return nil }
+        return Double(correctCharacterCount) * scale / Double(committedCharacterCount)
+    }
+
     /// 错误率
     ///
     /// The number of wrong characters divided by the number of characters typed.

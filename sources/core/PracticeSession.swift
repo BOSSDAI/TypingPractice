@@ -68,14 +68,6 @@ final class PracticeSession {
         passageCharacterCount > 0 && committedCharacterCount >= passageCharacterCount
     }
 
-    /// The fraction of correct characters, or `nil` when the input is empty.
-    ///
-    /// Extra characters in the final commit count as errors.
-    var characterAccuracy: Double? {
-        committedCharacterCount > 0
-            ? Double(correctCharacterCount) / Double(committedCharacterCount) : nil
-    }
-
     // MARK: - Initialization
 
     /// Keeps the same passage and source on retry. The timer starts when the user types.

@@ -33,17 +33,27 @@ struct PracticeMetricTests {
         #expect(errorCountText == 0.formatted())
     }
 
-    @Test("Accuracy and error rate display complementary percentages")
-    func formatAccuracyAndErrors() {
-        let session = PracticeSession(passageText: "清晨阳光")
-        session.updateCommittedText("清城阳光")
+    @Test(
+        "Accuracy and error rate display complementary percentages",
+        arguments: [
+            (353, 400, 0.882, 0.118), (347, 400, 0.868, 0.132),
+            (3, 4, 0.75, 0.25), (4, 4, 1.0, 0.0), (0, 4, 0.0, 1.0),
+            (400, 401, 0.998, 0.002),
+        ])
+    func formatAccuracyAndErrors(
+        correct: Int, typed: Int, expectedAccuracy: Double, expectedErrorRate: Double
+    ) {
+        let session = PracticeSession(passageText: String(repeating: "字", count: 400))
+        let text =
+            String(repeating: "字", count: correct) + String(repeating: "错", count: typed - correct)
+        session.updateCommittedText(text)
         let statistics = session.makeStatisticsSnapshot()
         let percent = FloatingPointFormatStyle<Double>.Percent.percent.precision(.fractionLength(1))
 
         let accuracyText = PracticeMetric.accuracy.formatValue(statistics)
         let errorRateText = PracticeMetric.errorRate.formatValue(statistics)
 
-        #expect(accuracyText == 0.75.formatted(percent))
-        #expect(errorRateText == 0.25.formatted(percent))
+        #expect(accuracyText == expectedAccuracy.formatted(percent))
+        #expect(errorRateText == expectedErrorRate.formatted(percent))
     }
 }

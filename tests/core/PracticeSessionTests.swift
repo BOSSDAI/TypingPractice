@@ -114,7 +114,7 @@ struct PracticeSessionTests {
         session.updateCommittedText("清晨，")
 
         #expect(session.positionsEverIncorrect == [1])
-        #expect(session.characterAccuracy == 1)
+        #expect(session.makeStatisticsSnapshot().calculateAccuracy() == 1)
 
         // A later correction adds a second position without losing the first.
         session.updateCommittedText("清晨，洋")
@@ -314,18 +314,18 @@ struct PracticeSessionTests {
     func rescoreEditedText() {
         let session = PracticeSession(passageText: "中国人")
 
-        let initialAccuracy = session.characterAccuracy
+        let initialAccuracy = session.makeStatisticsSnapshot().calculateAccuracy()
 
         #expect(initialAccuracy == nil)
 
         // Removing the mismatch restores accuracy before the passage is complete.
         session.updateCommittedText("中果")
 
-        #expect(session.characterAccuracy == 0.5)
+        #expect(session.makeStatisticsSnapshot().calculateAccuracy() == 0.5)
 
         session.updateCommittedText("中")
 
-        #expect(session.characterAccuracy == 1)
+        #expect(session.makeStatisticsSnapshot().calculateAccuracy() == 1)
         #expect(!session.isCompleted)
 
         session.updateCommittedText("中国人")
@@ -345,7 +345,7 @@ struct PracticeSessionTests {
         #expect(statistics.correctCharacterCount == 2)
         #expect(statistics.errorCount == 2)
         #expect(session.isCompleted)
-        #expect(session.characterAccuracy == 0.5)
+        #expect(statistics.calculateAccuracy() == 0.5)
     }
 
     @Test("Editing a completed attempt cannot change its score")
@@ -355,7 +355,7 @@ struct PracticeSessionTests {
         session.updateCommittedText("你号")
         session.updateCommittedText("你好")
 
-        #expect(session.characterAccuracy == 0.5)
+        #expect(session.makeStatisticsSnapshot().calculateAccuracy() == 0.5)
     }
 
     @Test("Restarting clears the input and score while keeping the passage")

@@ -68,12 +68,13 @@ enum PracticeMetric: Int, CaseIterable {
             return stats.keystrokesPerSecond?.formatted(decimal) ?? "—"
         case .keystrokesPerCharacter:
             return stats.keystrokesPerCharacter?.formatted(decimal) ?? "—"
-        case .errorRate:
-            return stats.errorRate?.formatted(percent) ?? "—"
-        case .accuracy:
-            return stats.errorRate.map {
-                (1 - $0).formatted(percent)
-            } ?? "—"
+        case .accuracy, .errorRate:
+            // One unit is 0.1%. Round once so both displayed percentages add up to 100%.
+            let units = 1_000.0
+            guard let accuracy = stats.calculateAccuracy(outOf: units) else { return "—" }
+            let roundedAccuracy = accuracy.rounded(.toNearestOrEven)
+            let value = self == .accuracy ? roundedAccuracy : units - roundedAccuracy
+            return (value / units).formatted(percent)
         case .totalKeystrokeCount:
             return stats.totalKeystrokeCount.formatted()
         case .effectiveKeystrokeCount:

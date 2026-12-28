@@ -4,7 +4,7 @@ import Testing
 @testable import TypingPractice
 
 @MainActor
-struct WikiPassageProviderTests {
+struct OnlinePassageProviderTests {
     // Keep pagination deterministic even when the production catalog adds starting queries.
     private let singleCategoryRoots: [PassageCategory: [WikiQuery]] = [
         .classicalProse: [.category("記")]
@@ -15,7 +15,7 @@ struct WikiPassageProviderTests {
     #if DEBUG
     @Test("Offline previews offer the same categories as the default online provider")
     func matchPreviewCategoriesToCatalog() throws {
-        let provider = WikiPassageProvider()
+        let provider = OnlinePassageProvider()
 
         let preview = try #require(OnlinePassagePreviewData())
 
@@ -33,7 +33,7 @@ struct WikiPassageProviderTests {
         }
         let picker = OnlinePassagePicker(
             currentPassageText: "", userDefaults: UserDefaults(suiteName: title)!,
-            provider: WikiPassageProvider(
+            provider: OnlinePassageProvider(
                 client: client, roots: singleCategoryRoots))
         defer { UserDefaults.standard.removePersistentDomain(forName: title) }
         picker.selectLength(50)
@@ -77,7 +77,7 @@ struct WikiPassageProviderTests {
             cursors.append(cursor)
             return WikiBatch(continuationParameters: cursor.continuationParameters.isEmpty ? token : nil)
         }
-        var provider = WikiPassageProvider(client: client, roots: [.chineseProse: [query]])
+        var provider = OnlinePassageProvider(client: client, roots: [.chineseProse: [query]])
         let length = try #require(PassageLengthSelection(upperBound: 500))
 
         let result = try await provider.findPassage(
@@ -110,7 +110,7 @@ struct WikiPassageProviderTests {
         let length = try #require(PassageLengthSelection(upperBound: 50))
 
         let searchTask = Task {
-            var provider = WikiPassageProvider(client: client)
+            var provider = OnlinePassageProvider(client: client)
             return try await provider.findPassage(
                 preferredCategories: [], length: length, excluding: [])
         }
@@ -136,7 +136,7 @@ struct WikiPassageProviderTests {
         }
         let picker = OnlinePassagePicker(
             currentPassageText: "", userDefaults: settings,
-            provider: WikiPassageProvider(
+            provider: OnlinePassageProvider(
                 client: client, roots: singleCategoryRoots, requestLimit: 1,
                 randomStart: false))
         picker.selectLength(50)
@@ -168,7 +168,7 @@ struct WikiPassageProviderTests {
         }
         let picker = OnlinePassagePicker(
             currentPassageText: "", userDefaults: settings,
-            provider: WikiPassageProvider(
+            provider: OnlinePassageProvider(
                 client: client, roots: singleCategoryRoots, requestLimit: 1,
                 randomStart: false))
 
@@ -203,7 +203,7 @@ struct WikiPassageProviderTests {
         }
         let picker = OnlinePassagePicker(
             currentPassageText: "旧文。", userDefaults: UserDefaults(suiteName: suite)!,
-            provider: WikiPassageProvider(
+            provider: OnlinePassageProvider(
                 client: client, roots: singleCategoryRoots, requestLimit: 1,
                 randomStart: false))
         picker.selectLength(50)
@@ -237,7 +237,7 @@ struct WikiPassageProviderTests {
         client.responseHandler = { _, _ in
             WikiBatch(subcategories: ["一", "二"], continuationParameters: ["gcmcontinue": "same"])
         }
-        var provider = WikiPassageProvider(
+        var provider = OnlinePassageProvider(
             client: client, roots: [.classicalProse: [.category("一")]], randomStart: false)
         let length = try #require(PassageLengthSelection(upperBound: 100))
 
@@ -264,7 +264,7 @@ struct WikiPassageProviderTests {
                 makeProseRevision("長", String(repeating: "山", count: 2950) + "。")
             ])
         }
-        var provider = WikiPassageProvider(
+        var provider = OnlinePassageProvider(
             client: client,
             roots: [.classicalPoetry: [.category("甲")], .classicalProse: [.category("乙")]],
             requestLimit: 2)
@@ -308,7 +308,7 @@ struct WikiPassageProviderTests {
                 return WikiBatch(pages: [makeProseRevision("新作", "新文。")])
             }
         }
-        var provider = WikiPassageProvider(
+        var provider = OnlinePassageProvider(
             client: client, roots: singleCategoryRoots)
         let length = try #require(PassageLengthSelection(upperBound: 50))
 

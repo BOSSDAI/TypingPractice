@@ -22,8 +22,8 @@ struct LiveWikiDiscoveryTests {
             (.encyclopedia, 150),
         ])
     func discover(category: PassageCategory, upperBound: Int) async throws {
-        let roots = try #require(WikiPassageCatalog.queriesByCategory[category])
-        var provider = WikiPassageProvider(roots: [category: roots])
+        let roots = try #require(WikiSearchRules.queriesByCategory[category])
+        var provider = OnlinePassageProvider(roots: [category: roots])
         let length = try #require(PassageLengthSelection(upperBound: upperBound))
 
         var result = try await provider.findPassage(

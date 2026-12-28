@@ -17,10 +17,10 @@ struct OnlineFailoverTests {
         defer { defaults.removePersistentDomain(forName: suite) }
         let wiki = MediaWikiClientStub()
         wiki.responseHandler = { _, _ in throw URLError(.timedOut) }
-        let provider = WikiPassageProvider(
+        let provider = OnlinePassageProvider(
             client: wiki,
             roots: [.classicalPoetry: [.category("诗")], .encyclopedia: [.category("地理")]],
-            alternative: IndependentPassageSearch(download: download))
+            backupSearch: GitHubPassageSearch(download: download))
         let picker = OnlinePassagePicker(
             currentPassageText: "", userDefaults: defaults, provider: provider)
         picker.selectLength(50)
@@ -50,9 +50,9 @@ struct OnlineFailoverTests {
             contents: """
                 {"chapter":"甲","paragraphs":["風。"]}
                 """)
-        var provider = WikiPassageProvider(
+        var provider = OnlinePassageProvider(
             client: wiki, roots: [.classicalProse: [.category("文")]],
-            alternative: IndependentPassageSearch(download: download))
+            backupSearch: GitHubPassageSearch(download: download))
         let length = try #require(PassageLengthSelection(upperBound: 50))
         let first = try await provider.findPassage(
             preferredCategories: [], length: length, excluding: [])
@@ -88,13 +88,13 @@ struct OnlineFailoverTests {
             contents: """
                 {"chapter":"甲","paragraphs":["風。"]}
                 """)
-        var provider = WikiPassageProvider(
+        var provider = OnlinePassageProvider(
             client: wiki,
             roots: [
                 .classicalProse: [.category("文")], .encyclopedia: [.category("百科")],
                 .chineseFiction: [.category("小说")],
             ],
-            alternative: IndependentPassageSearch(download: download))
+            backupSearch: GitHubPassageSearch(download: download))
         let length = try #require(PassageLengthSelection(upperBound: 50))
 
         let result = try await provider.findPassage(
@@ -115,9 +115,9 @@ struct OnlineFailoverTests {
         defer { defaults.removePersistentDomain(forName: suite) }
         let wiki = MediaWikiClientStub()
         wiki.responseHandler = { _, _ in throw URLError(.notConnectedToInternet) }
-        let provider = WikiPassageProvider(
+        let provider = OnlinePassageProvider(
             client: wiki,
-            alternative: IndependentPassageSearch(download: { _ in throw URLError(.timedOut) }))
+            backupSearch: GitHubPassageSearch(download: { _ in throw URLError(.timedOut) }))
         let picker = OnlinePassagePicker(
             currentPassageText: "", userDefaults: defaults, provider: provider)
         picker.selectCategories([.classicalProse])
@@ -149,7 +149,7 @@ struct OnlineFailoverTests {
         if let name = environment["VERIFY_BACKUP_CATEGORY"] {
             return cases.filter { $0.0.rawValue == name }
         }
-        return cases.filter { WikiPassageCatalog.classicalCategories.contains($0.0) }
+        return cases.filter { WikiSearchRules.classicalCategories.contains($0.0) }
     }
 
     @Test(
@@ -164,9 +164,9 @@ struct OnlineFailoverTests {
         defer { defaults.removePersistentDomain(forName: suite) }
         let wiki = MediaWikiClientStub()
         wiki.responseHandler = { _, _ in throw URLError(.timedOut) }
-        let provider = WikiPassageProvider(
+        let provider = OnlinePassageProvider(
             client: wiki, roots: [category: [.category("目录")]],
-            alternative: IndependentPassageSearch())
+            backupSearch: GitHubPassageSearch())
         let picker = OnlinePassagePicker(
             currentPassageText: "", userDefaults: defaults, provider: provider)
         let length = try #require(PassageLengthSelection(upperBound: upperBound))

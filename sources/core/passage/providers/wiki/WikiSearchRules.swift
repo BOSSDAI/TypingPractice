@@ -1,5 +1,5 @@
 /// Search categories and entry points for online practice.
-nonisolated enum WikiPassageCatalog {
+nonisolated enum WikiSearchRules {
     static let classicalCategories: Set<PassageCategory> = [.classicalPoetry, .classicalProse]
 
     /// Categories that can supply practice text through linked chapters.

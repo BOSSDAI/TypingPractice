@@ -16,7 +16,7 @@ struct RecentSelectionTests {
         ]
         let pages = includeNew ? previous + [makeProseRevision("丁", "新。")] : previous
         client.responseHandler = { _, _ in WikiBatch(pages: pages) }
-        var provider = WikiPassageProvider(
+        var provider = OnlinePassageProvider(
             client: client, roots: [.classicalProse: [.category("文")]], requestLimit: 1)
         let length = try #require(PassageLengthSelection(upperBound: 50))
         let exclusions = PassageExclusions(
@@ -41,7 +41,7 @@ struct RecentSelectionTests {
                 makeProseRevision("甲", "春。"), makeProseRevision("乙", "夏。", author: "李四"),
             ])
         }
-        var provider = WikiPassageProvider(
+        var provider = OnlinePassageProvider(
             client: client, roots: [.classicalProse: [.category("文")]], requestLimit: 1)
         let length = try #require(PassageLengthSelection(upperBound: 50))
         let previous = PassageFingerprint("冬。", author: "张三")
@@ -77,7 +77,7 @@ struct RecentSelectionTests {
         client.responseHandler = { _, _ in
             WikiBatch(pages: includeOtherWork ? [work, makeProseRevision("乙", "冬。")] : [work])
         }
-        var provider = WikiPassageProvider(
+        var provider = OnlinePassageProvider(
             client: client, roots: [.classicalProse: [.category("文")]], requestLimit: 1)
 
         let result = try await provider.findPassage(
@@ -103,7 +103,7 @@ struct RecentSelectionTests {
             let page = makeProseRevision("甲", "先生曰：「雨將至。歸乎？」", author: author)
             return WikiBatch(pages: [page])
         }
-        var provider = WikiPassageProvider(
+        var provider = OnlinePassageProvider(
             client: client,
             roots: [.classicalProse: [.category("文")], .quotation: [.search("曰")]],
             requestLimit: limit)
@@ -124,7 +124,7 @@ struct RecentSelectionTests {
 
     @Test("An unseen work can rank highest even when its author is unknown")
     func rankWorkWithoutAuthor() {
-        var context = PassageSearchContext(remaining: 1, exclusions: [])
+        var context = PassageSearchContext(remainingRequests: 1, exclusions: [])
         let passage = Passage(text: "春。")
 
         context.consider(passage)
@@ -184,7 +184,7 @@ struct RecentSelectionTests {
             }
             return WikiBatch(pages: [makeProseRevision("乙", "新。")])
         }
-        var provider = WikiPassageProvider(
+        var provider = OnlinePassageProvider(
             client: client, roots: [.classicalProse: [.category("文")]], requestLimit: 2)
         let length = try #require(PassageLengthSelection(upperBound: 50))
         let exclusions = PassageExclusions(currentText: "", recent: [PassageFingerprint("近。")])

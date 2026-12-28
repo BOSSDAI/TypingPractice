@@ -5,24 +5,24 @@ import Testing
 @testable import TypingPractice
 
 @MainActor
-struct IndependentPassageSearchTests {
+struct GitHubPassageSearchTests {
     @Test("Expiry during discovery prevents the next download")
     func expireDuringDiscovery() async throws {
         let requests = Mutex<[String]>([])
         let deadline = PassageSearchDeadline(
             hasExpired: { requests.withLock { $0.count >= 2 } },
             waitUntilExpiry: { try await Task.sleep(for: .seconds(60)) })
-        var search = IndependentPassageSearch { url in
+        var search = GitHubPassageSearch { url in
             requests.withLock { $0.append(url.lastPathComponent) }
             return try await glossaryFixture(url)
         }
         let length = try #require(PassageLengthSelection(upperBound: 50))
-        var remaining = 8
+        var remainingRequests = 8
 
         await #expect(throws: URLError(.timedOut)) {
             try await search.findNextPassage(
                 in: .encyclopedia, length: length, excluding: [],
-                remaining: &remaining, deadline: deadline)
+                remainingRequests: &remainingRequests, deadline: deadline)
         }
 
         #expect(requests.withLock { $0 } == ["HEAD", "notice"])
@@ -39,7 +39,7 @@ struct IndependentPassageSearchTests {
                     await Task.yield()
                 }
             })
-        var search = IndependentPassageSearch { url in
+        var search = GitHubPassageSearch { url in
             if url.lastPathComponent == "index.md" {
                 let attempt = attempts.withLock { count in
                     count += 1
@@ -53,19 +53,19 @@ struct IndependentPassageSearchTests {
             return try await glossaryFixture(url)
         }
         let length = try #require(PassageLengthSelection(upperBound: 50))
-        var remaining = 8
+        var remainingRequests = 8
 
         await #expect(throws: URLError(.timedOut)) {
             try await search.findNextPassage(
                 in: .encyclopedia, length: length, excluding: [],
-                remaining: &remaining, deadline: deadline)
+                remainingRequests: &remainingRequests, deadline: deadline)
         }
         let result = try await search.findNextPassage(
             in: .encyclopedia, length: length, excluding: [],
-            remaining: &remaining, deadline: .after(.seconds(12)))
+            remainingRequests: &remainingRequests, deadline: .after(.seconds(12)))
 
         #expect(result?.text == "测试用于验证行为。")
-        #expect(remaining == 3)
+        #expect(remainingRequests == 3)
     }
 
     @Test(
@@ -75,15 +75,15 @@ struct IndependentPassageSearchTests {
         let wiki = MediaWikiClientStub()
         wiki.responseHandler = { _, _ in throw URLError(.timedOut) }
         let downloads = Mutex<[String]>([])
-        let alternative = IndependentPassageSearch { url in
+        let backupSearch = GitHubPassageSearch { url in
             let file = url.lastPathComponent
             downloads.withLock { $0.append(file) }
             if file == "second" && failSecond { throw URLError(.timedOut) }
             return try translatedProseFixture(file)
         }
-        var provider = WikiPassageProvider(
+        var provider = OnlinePassageProvider(
             client: wiki, roots: [.foreignProse: [.category("散文")]],
-            requestLimit: requestLimit, alternative: alternative)
+            requestLimit: requestLimit, backupSearch: backupSearch)
         let length = try #require(PassageLengthSelection(upperBound: 50))
         let exclusions = PassageExclusions(
             currentText: "旧作。", recent: [PassageFingerprint("旧作。", author: "甲")])
@@ -103,8 +103,8 @@ struct IndependentPassageSearchTests {
     func switchEncyclopedia() async throws {
         let wiki = MediaWikiClientStub()
         wiki.responseHandler = { _, _ in throw URLError(.timedOut) }
-        var provider = WikiPassageProvider(
-            client: wiki, alternative: IndependentPassageSearch(download: glossaryFixture))
+        var provider = OnlinePassageProvider(
+            client: wiki, backupSearch: GitHubPassageSearch(download: glossaryFixture))
         let length = try #require(PassageLengthSelection(upperBound: 50))
 
         let result = try await provider.findPassage(
@@ -126,7 +126,7 @@ struct IndependentPassageSearchTests {
     func translate(_ category: PassageCategory) async throws {
         let wiki = MediaWikiClientStub()
         wiki.responseHandler = { _, _ in throw URLError(.timedOut) }
-        let alternative = IndependentPassageSearch { url in
+        let backupSearch = GitHubPassageSearch { url in
             switch url.lastPathComponent {
             case "HEAD":
                 return Data(
@@ -149,7 +149,7 @@ struct IndependentPassageSearchTests {
                 throw URLError(.badURL)
             }
         }
-        var provider = WikiPassageProvider(client: wiki, alternative: alternative)
+        var provider = OnlinePassageProvider(client: wiki, backupSearch: backupSearch)
         let length = try #require(PassageLengthSelection(upperBound: 50))
 
         let result = try await provider.findPassage(

@@ -14,7 +14,7 @@ struct SourceRetryTests {
             }
             return WikiBatch(pages: [makeProseRevision("遊記", "風起。")])
         }
-        var provider = WikiPassageProvider(
+        var provider = OnlinePassageProvider(
             client: client,
             roots: [
                 .encyclopedia: [.category("百科")],
@@ -37,7 +37,7 @@ struct SourceRetryTests {
     func skipOtherCategoriesOnFailedSite() async throws {
         let client = MediaWikiClientStub()
         client.responseHandler = { _, _ in throw URLError(.timedOut) }
-        var provider = WikiPassageProvider(client: client)
+        var provider = OnlinePassageProvider(client: client)
         let length = try #require(PassageLengthSelection(upperBound: 500))
 
         await #expect(throws: URLError(.timedOut)) {
@@ -51,7 +51,7 @@ struct SourceRetryTests {
     func cancelWithoutFallback() async throws {
         let client = MediaWikiClientStub()
         client.responseHandler = { _, _ in throw CancellationError() }
-        var provider = WikiPassageProvider(client: client)
+        var provider = OnlinePassageProvider(client: client)
         let length = try #require(PassageLengthSelection(upperBound: 500))
 
         await #expect(throws: CancellationError.self) {

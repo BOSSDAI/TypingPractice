@@ -122,7 +122,7 @@ nonisolated struct WikiDirectory {
                 continue
             }
 
-            guard WikiPassageCatalog.chapterCategories.contains(category) else { continue }
+            guard WikiSearchRules.chapterCategories.contains(category) else { continue }
             let chapterTitles = edition.chapters.shuffled()
             guard !chapterTitles.isEmpty else { continue }
             chapterRequests.append(

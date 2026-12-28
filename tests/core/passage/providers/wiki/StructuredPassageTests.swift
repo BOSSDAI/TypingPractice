@@ -50,7 +50,8 @@ struct StructuredPassageTests {
             路。
             """)
         client.responseHandler = { _, _ in WikiBatch(pages: [page]) }
-        var provider = WikiPassageProvider(client: client, roots: [.encyclopedia: [.category("地形")]])
+        var provider = OnlinePassageProvider(
+            client: client, roots: [.encyclopedia: [.category("地形")]])
         let length = try #require(PassageLengthSelection(upperBound: 50))
 
         let result = try await provider.findPassage(

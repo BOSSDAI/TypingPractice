@@ -26,17 +26,17 @@ protocol PassageProvider {
     ) async throws -> PassageSearchResult
 }
 
-/// A value snapshot belongs to one set of filters in one picker. Keep only directory
-/// positions and titles between draws. Revalidate the revision even on a revisit.
-struct WikiPassageProvider: PassageProvider {
+/// Searches wiki sites and optional backup sources for one picker's filters.
+/// Keeps directory positions between draws and revalidates revisited revisions.
+struct OnlinePassageProvider: PassageProvider {
     let client: any MediaWikiClient
     let roots: [PassageCategory: [WikiQuery]]
     let requestLimit: Int
     let randomStart: Bool
     var categories: Set<PassageCategory> { Set(roots.keys) }
 
-    private var alternative: IndependentPassageSearch?
-    private var preferAlternativeUntil: ContinuousClock.Instant?
+    private var backupSearch: GitHubPassageSearch?
+    private var preferBackupUntil: ContinuousClock.Instant?
     private var directories: [PassageCategory: WikiDirectory] = [:]
     private var searchStartTime: ContinuousClock.Instant?
 
@@ -46,35 +46,35 @@ struct WikiPassageProvider: PassageProvider {
     /// - Parameter roots: The starting queries for each supported category.
     /// - Parameter requestLimit: The maximum number of requests per call to `findPassage`.
     /// - Parameter randomStart: Randomizes the initial category position or search sample.
-    /// - Parameter alternative: Category-specific catalogs for unavailable wiki sites.
+    /// - Parameter backupSearch: Searches GitHub repositories when a wiki is unavailable.
     init(
         client: any MediaWikiClient = MediaWikiAPIClient(),
-        roots: [PassageCategory: [WikiQuery]] = WikiPassageCatalog.queriesByCategory,
+        roots: [PassageCategory: [WikiQuery]] = WikiSearchRules.queriesByCategory,
         requestLimit: Int = 8,
         randomStart: Bool = true,
-        alternative: IndependentPassageSearch? = nil
+        backupSearch: GitHubPassageSearch? = nil
     ) {
         self.client = client
         self.roots = roots
         self.requestLimit = requestLimit
         self.randomStart = randomStart
-        self.alternative = alternative
+        self.backupSearch = backupSearch
     }
 
-    /// Clears saved cursors, visited titles, and the search timer while keeping the catalog.
+    /// Restarts discovery on the next draw with the same category queries.
     mutating func resetSearch() {
         directories.removeAll()
         searchStartTime = nil
     }
 
-    /// Resumes the search, reserving some requests for fallback categories.
+    /// Resumes the search, reserving some requests for other categories.
     ///
     /// Call again after `noMatchYet` to continue. A failed request leaves its page
     /// available for retry. Search progress expires ten minutes after the search starts.
     ///
     /// - Parameter preferredCategories: Categories to search first. An empty set includes all
     ///   supported categories in the first pass.
-    /// - Parameter length: The required character count range, including for fallback categories.
+    /// - Parameter length: The required character count range, including for other categories.
     /// - Parameter exclusions: Texts to skip, including the current exercise and prior previews.
     /// - Returns: `found` with a matching passage, `noMatchYet` if the request or time limit
     ///   was reached with pages left to check, or `exhausted` if no pages remain.
@@ -86,38 +86,49 @@ struct WikiPassageProvider: PassageProvider {
         try Task.checkCancellation()
         let now = ContinuousClock.now
         if searchStartTime == nil || now - (searchStartTime ?? now) > .seconds(600) {
-            preferAlternativeUntil = nil
-            alternative?.reset()
+            preferBackupUntil = nil
+            backupSearch?.reset()
             searchStartTime = now
             directories = roots.mapValues { WikiDirectory(roots: $0, randomStart: randomStart) }
         }
 
-        let selected =
+        let selectedCategories =
             preferredCategories.isEmpty ? categories : preferredCategories.intersection(categories)
-        let fallback = categories.subtracting(selected)
+        let otherCategories = categories.subtracting(selectedCategories)
         // Allow two site attempts plus discovery and one volume in a mixed selection.
-        let fallbackBudget = alternative?.hasMore(in: selected) == true ? 2 : 3
-        let reserve = fallback.isEmpty ? 0 : min(fallbackBudget, requestLimit / 2)
-        var context = PassageSearchContext(remaining: requestLimit, exclusions: exclusions)
+        let otherCategoryBudget = backupSearch?.hasMore(in: selectedCategories) == true ? 2 : 3
+        let requestsForOtherCategories =
+            otherCategories.isEmpty ? 0 : min(otherCategoryBudget, requestLimit / 2)
+        var context = PassageSearchContext(remainingRequests: requestLimit, exclusions: exclusions)
+
         // After a successful switch, try another selection before waiting on either wiki.
         // A miss or a network change still allows the normal search in this same draw.
-        if let preferAlternativeUntil, preferAlternativeUntil > now,
-            let passage = try await searchAlternative(
-                in: selected, length: length, context: &context, reserve: max(0, requestLimit - 2))
+        if let preferBackupUntil, preferBackupUntil > now,
+            let passage = try await searchBackupSources(
+                in: selectedCategories, length: length, context: &context,
+                reserving: max(0, requestLimit - 2))
         {
             return .found(passage)
         }
-        for (group, floor) in [(selected, reserve), (fallback, 0), (selected, 0)] {
+
+        let passes = [
+            (selectedCategories, requestsForOtherCategories),
+            (otherCategories, 0),
+            (selectedCategories, 0),
+        ]
+        for (categoriesToSearch, reservedRequests) in passes {
             if let passage = try await searchWikis(
-                in: group, length: length, context: &context, reserve: floor)
+                in: categoriesToSearch, length: length, context: &context,
+                reserving: reservedRequests)
             {
                 return .found(passage)
             }
-            if canSwitchSource(in: group, context: context),
-                let passage = try await searchAlternative(
-                    in: group, length: length, context: &context, reserve: floor)
+            if canSwitchSource(in: categoriesToSearch, context: context),
+                let passage = try await searchBackupSources(
+                    in: categoriesToSearch, length: length, context: &context,
+                    reserving: reservedRequests)
             {
-                preferAlternativeUntil = ContinuousClock.now + .seconds(30)
+                preferBackupUntil = ContinuousClock.now + .seconds(30)
                 return .found(passage)
             }
         }
@@ -140,32 +151,35 @@ struct WikiPassageProvider: PassageProvider {
     }
 
     private func canSwitchSource(
-        in group: Set<PassageCategory>, context: PassageSearchContext
+        in categoriesToSearch: Set<PassageCategory>, context: PassageSearchContext
     ) -> Bool {
-        let affected = group.filter { context.failedSites.contains(Self.site(for: $0)) }
-        return !context.alternativeFailed && alternative?.hasMore(in: affected) == true
+        let affected = categoriesToSearch.filter {
+            context.failedSites.contains(Self.site(for: $0))
+        }
+        return !context.backupSearchFailed && backupSearch?.hasMore(in: affected) == true
     }
 
     private static func site(for category: PassageCategory) -> WikiSite {
         category == .encyclopedia ? .wikipedia : .wikisource
     }
 
-    private func searchOrder(in group: Set<PassageCategory>) -> [PassageCategory] {
-        let order = group.shuffled()
-        guard group == categories && Bool.random() else {
+    private func searchOrder(in categoriesToSearch: Set<PassageCategory>) -> [PassageCategory] {
+        let order = categoriesToSearch.shuffled()
+        guard categoriesToSearch == categories && Bool.random() else {
             return order
         }
-        let classical = WikiPassageCatalog.classicalCategories
+        let classical = WikiSearchRules.classicalCategories
         return order.filter { !classical.contains($0) } + order.filter { classical.contains($0) }
     }
 
     private mutating func searchWikis(
-        in group: Set<PassageCategory>, length: PassageLengthSelection,
-        context: inout PassageSearchContext, reserve: Int
+        in categoriesToSearch: Set<PassageCategory>, length: PassageLengthSelection,
+        context: inout PassageSearchContext, reserving reservedRequests: Int
     ) async throws -> Passage? {
-        while context.canRequest(reserving: reserve) {
-            let before = context.remaining
-            for category in searchOrder(in: group) where context.canRequest(reserving: reserve) {
+        while context.canRequest(reserving: reservedRequests) {
+            let requestsBeforePass = context.remainingRequests
+            let order = searchOrder(in: categoriesToSearch)
+            for category in order where context.canRequest(reserving: reservedRequests) {
                 let site = Self.site(for: category)
                 guard !context.failedSites.contains(site), var directory = directories[category],
                     let request = directory.dequeueRequest()
@@ -173,7 +187,7 @@ struct WikiPassageProvider: PassageProvider {
                     continue
                 }
                 try Task.checkCancellation()
-                context.remaining -= 1
+                context.remainingRequests -= 1
                 let batch: WikiBatch
                 do {
                     batch = try await context.deadline.perform { [client] in
@@ -207,49 +221,52 @@ struct WikiPassageProvider: PassageProvider {
                 return bestMatch
             }
             // Switch before spending the remaining requests on another wiki's continuation.
-            if before == context.remaining || canSwitchSource(in: group, context: context) {
+            if requestsBeforePass == context.remainingRequests
+                || canSwitchSource(in: categoriesToSearch, context: context)
+            {
                 break
             }
         }
         return nil
     }
 
-    private mutating func searchAlternative(
-        in group: Set<PassageCategory>, length: PassageLengthSelection,
-        context: inout PassageSearchContext, reserve: Int
+    private mutating func searchBackupSources(
+        in categoriesToSearch: Set<PassageCategory>, length: PassageLengthSelection,
+        context: inout PassageSearchContext, reserving reservedRequests: Int
     ) async throws -> Passage? {
-        let affected = group.filter {
+        let affected = categoriesToSearch.filter {
             context.failedSites.isEmpty || context.failedSites.contains(Self.site(for: $0))
         }
-        let order = alternative?.searchOrder(searchOrder(in: affected), length: length) ?? []
+        let order = backupSearch?.searchOrder(searchOrder(in: affected), length: length) ?? []
         // A successful read goes to the back of its queue. Do not download it again
         // just to improve the author ranking during the same draw.
-        var requeued: [PassageCategory: Int] = [:]
-        var budget = context.remaining - reserve
-        defer { context.remaining = budget + reserve }
+        var requeuedByCategory: [PassageCategory: Int] = [:]
+        var availableRequests = context.remainingRequests - reservedRequests
+        defer { context.remainingRequests = availableRequests + reservedRequests }
         do {
-            while budget > 0 && !context.deadline.hasExpired() {
-                let before = budget
-                for category in order where budget > 0 {
+            while availableRequests > 0 && !context.deadline.hasExpired() {
+                let requestsBeforePass = availableRequests
+                for category in order where availableRequests > 0 {
                     guard !context.deadline.hasExpired() else {
                         break
                     }
-                    let skipped = context.bestMatch == nil ? 0 : requeued[category, default: 0]
+                    let requeuedCount =
+                        context.bestMatch == nil ? 0 : requeuedByCategory[category, default: 0]
                     guard
-                        let passage = try await alternative?.findNextPassage(
+                        let passage = try await backupSearch?.findNextPassage(
                             in: category, length: length, excluding: context.exclusions,
-                            remaining: &budget, deadline: context.deadline,
-                            skippingRequeued: skipped)
+                            remainingRequests: &availableRequests, deadline: context.deadline,
+                            skippingRequeued: requeuedCount)
                     else { continue }
 
                     try Task.checkCancellation()
-                    requeued[category, default: 0] += 1
+                    requeuedByCategory[category, default: 0] += 1
                     context.consider(passage)
                     if context.hasBestPossibleMatch {
                         return context.bestMatch
                     }
                 }
-                if budget == before {
+                if availableRequests == requestsBeforePass {
                     break
                 }
             }
@@ -258,7 +275,7 @@ struct WikiPassageProvider: PassageProvider {
             if error is CancellationError || (error as? URLError)?.code == .cancelled {
                 throw error
             }
-            context.alternativeFailed = true
+            context.backupSearchFailed = true
             context.failure = error
         }
         return context.bestMatch

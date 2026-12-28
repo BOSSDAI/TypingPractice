@@ -2,20 +2,20 @@ import Foundation
 
 /// Shares request limits and source failures across all passes of one `findPassage` call.
 struct PassageSearchContext {
-    var remaining: Int
+    var remainingRequests: Int
     var exclusions: PassageExclusions
     private(set) var leastRecentlyLoadedMatch: Passage?
     private var leastRecentLoadIndex = -1
     let deadline = PassageSearchDeadline.after(.seconds(12))
     var failedSites: Set<WikiSite> = []
     var failure: Error?
-    var alternativeFailed = false
+    var backupSearchFailed = false
 
     private(set) var bestMatch: Passage?
     private var bestPreference = (source: -1, author: -1)
 
-    init(remaining: Int, exclusions: PassageExclusions) {
-        self.remaining = remaining
+    init(remainingRequests: Int, exclusions: PassageExclusions) {
+        self.remainingRequests = remainingRequests
         self.exclusions = exclusions
     }
 
@@ -45,7 +45,7 @@ struct PassageSearchContext {
     }
 
     /// Checks both the time limit and the requests reserved for fallback categories.
-    func canRequest(reserving reserve: Int) -> Bool {
-        remaining > reserve && !deadline.hasExpired()
+    func canRequest(reserving reservedRequests: Int) -> Bool {
+        remainingRequests > reservedRequests && !deadline.hasExpired()
     }
 }

@@ -88,7 +88,7 @@ struct WikisourceEditionTests {
         }
         let picker = OnlinePassagePicker(
             currentPassageText: "", userDefaults: UserDefaults(suiteName: title)!,
-            provider: WikiPassageProvider(
+            provider: OnlinePassageProvider(
                 client: client, roots: [.foreignFiction: [.search("小說")]], randomStart: false)
         )
 
@@ -145,7 +145,7 @@ struct WikisourceEditionTests {
             if case .titles = query { return WikiBatch(pages: [parent, chapter]) }
             return WikiBatch(pages: [parent, parent, chapter])
         }
-        var provider = WikiPassageProvider(
+        var provider = OnlinePassageProvider(
             client: client, roots: [.chineseFiction: [.category("明朝小說")]])
 
         let result = try await provider.findPassage(

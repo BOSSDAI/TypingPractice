@@ -2,7 +2,7 @@ import Foundation
 
 /// Keep directory references only. A failed read never consumes a candidate, and a
 /// successful one returns to the end of its own category's queue for a later excerpt.
-struct IndependentPassageSearch {
+struct GitHubPassageSearch {
     private let download: GitHubCollection.Download
     private var queues: [PassageCategory: [PassageCandidate]] = [:]
 
@@ -11,7 +11,7 @@ struct IndependentPassageSearch {
         download = { try await client.fetch($0) }
     }
 
-    /// Creates an independent search using an injected GitHub transport.
+    /// Searches the backup repositories using the supplied GitHub transport.
     ///
     /// - Parameter download: Loads a tree, a directory or a versioned file.
     init(download: @escaping GitHubCollection.Download) {
@@ -62,15 +62,15 @@ struct IndependentPassageSearch {
     ///   - category: Selected or fallback category.
     ///   - length: Character interval shared by all sources.
     ///   - excluding: Selections already displayed or in use.
-    ///   - remaining: Requests left for this pass.
+    ///   - remainingRequests: Requests left for this pass.
     ///   - deadline: The time limit shared with the primary source and earlier candidates.
     ///   - skippingRequeued: Successful reads already compared in this pass.
     /// - Returns: One eligible selection or nil if another candidate is required.
     /// - Throws: Network, decoding and cancellation errors.
     mutating func findNextPassage(
         in category: PassageCategory, length: PassageLengthSelection,
-        excluding: PassageExclusions, remaining: inout Int, deadline: PassageSearchDeadline,
-        skippingRequeued: Int = 0
+        excluding: PassageExclusions, remainingRequests: inout Int,
+        deadline: PassageSearchDeadline, skippingRequeued: Int = 0
     ) async throws -> Passage? {
         let fetch: GitHubCollection.Download = { [download] url in
             try await deadline.perform { try await download(url) }
@@ -79,19 +79,19 @@ struct IndependentPassageSearch {
             let source = PassageCollection(category)
             // Do not spend the last requests opening a directory we cannot read.
             let firstReadCost = source == .wenshuoge ? 2 : 1
-            guard remaining >= source.discoveryCost + firstReadCost else {
+            guard remainingRequests >= source.discoveryCost + firstReadCost else {
                 return nil
             }
-            remaining -= source.discoveryCost
+            remainingRequests -= source.discoveryCost
             let discovered = try await source.discover(length: length, using: fetch)
             queues.merge(discovered) { existing, _ in existing }
         }
         guard let queue = queues[category], queue.count > skippingRequeued,
-            let candidate = queue.last, remaining >= candidate.readCost
+            let candidate = queue.last, remainingRequests >= candidate.readCost
         else {
             return nil
         }
-        remaining -= candidate.readCost
+        remainingRequests -= candidate.readCost
         let passage = try await candidate.select(
             in: category, length: length,
             excluding: excluding, using: fetch)

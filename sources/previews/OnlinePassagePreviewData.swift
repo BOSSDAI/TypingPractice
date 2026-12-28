@@ -39,7 +39,7 @@ struct OnlinePassagePreviewData {
 
 private struct SamplePassageProvider: PassageProvider {
     let passage: Passage
-    let categories = Set(WikiPassageCatalog.queriesByCategory.keys)
+    let categories = Set(WikiSearchRules.queriesByCategory.keys)
 
     func resetSearch() {}
 

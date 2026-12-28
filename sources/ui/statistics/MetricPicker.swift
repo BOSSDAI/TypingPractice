@@ -3,7 +3,7 @@ import SwiftUI
 /// Separates the draggable rows on the panel from the available metrics below them.
 struct MetricPicker: View {
     @Binding var selection: MetricSelection
-    @GestureState private var drag: RowDrag?
+    @GestureState private var drag: MetricRowDrag?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -46,7 +46,7 @@ struct MetricPicker: View {
                     .font(.body)
                     .foregroundStyle(position == nil ? .secondary : .primary)
             }
-            .frame(maxWidth: .infinity, minHeight: RowDrag.rowHeight, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: MetricRowDrag.rowHeight, alignment: .leading)
             .contentShape(Rectangle())
             .gesture(position.map { moveGesture(for: metric, from: $0) }, isEnabled: canMove)
             #if os(macOS)
@@ -83,11 +83,11 @@ struct MetricPicker: View {
         let lastIndex = selection.visible.count - 1
         return DragGesture(minimumDistance: 3, coordinateSpace: .global)
             .updating($drag) { value, drag, _ in
-                drag = RowDrag(
+                drag = MetricRowDrag(
                     source: index, translation: value.translation.height, last: lastIndex)
             }
             .onEnded { value in
-                let drop = RowDrag(
+                let drop = MetricRowDrag(
                     source: index, translation: value.translation.height, last: lastIndex)
                 selection.move(metric, to: drop.destination)
             }
@@ -95,7 +95,7 @@ struct MetricPicker: View {
 }
 
 /// Keep the dragged row inside the displayed section and open a gap at the drop position.
-private struct RowDrag {
+struct MetricRowDrag {
     static let rowHeight: CGFloat = 30
     let source: Int
     let translation: CGFloat

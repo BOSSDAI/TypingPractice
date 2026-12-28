@@ -97,7 +97,7 @@ struct PassageTextView: View {
             isLineBreak ? attributedPassageText.characters.index(before: cursorIndex) : cursorIndex
         let beforeTarget = Text(AttributedString(attributedPassageText[..<targetIndex]))
         let fromTarget = Text(AttributedString(attributedPassageText[targetIndex...]))
-            .customAttribute(CursorTarget(isLineBreak: isLineBreak))
+            .customAttribute(PassageCursorTarget(isLineBreak: isLineBreak))
         return Text("\(beforeTarget)\(fromTarget)")
     }
 
@@ -151,7 +151,7 @@ struct PassageTextView: View {
         let layout = anchoredLayout.layout
         let cursorIndex =
             layout.firstIndex { line in
-                line.contains { $0[CursorTarget.self] != nil }
+                line.contains { $0[PassageCursorTarget.self] != nil }
             } ?? (layout.endIndex - 1)
         let origin = scrollGeometry[anchoredLayout.origin]
 
@@ -186,7 +186,7 @@ struct PassageTextView: View {
         var typedGlyphs = 0
         var remainingGlyphs = 0
         for run in line {
-            if run[CursorTarget.self] == nil {
+            if run[PassageCursorTarget.self] == nil {
                 typedGlyphs += run.count
             } else {
                 remainingGlyphs += run.count
@@ -209,131 +209,6 @@ struct PassagePageTurnHint: PreferenceKey {
 
     static func reduce(value: inout Bool, nextValue: () -> Bool) {
         value = value || nextValue()
-    }
-}
-
-/// Bounds of the cursor and adjacent visual lines, including soft wraps.
-struct PassageScroll: Equatable {
-    static let cursorClearance: CGFloat = 8
-    let previousLine: CGRect?
-    let cursorLine: CGRect
-    let nextLine: CGRect?
-    let secondLineAhead: CGRect?
-
-    /// Starts a new page one line above the cursor on the penultimate visible line.
-    ///
-    /// - Parameter viewport: The visible rectangle in passage content coordinates.
-    /// - Returns: The new top edge, or `nil` if the page should stay in place.
-    private func calculateForwardPageOffset(in viewport: CGRect) -> CGFloat? {
-        guard let previousLine, let nextLine,
-            nextLine.maxY - previousLine.minY <= viewport.height
-        else {
-            return nil
-        }
-        // Even a partially visible row counts when deciding which line is penultimate.
-        if let secondLineAhead {
-            guard secondLineAhead.minY >= viewport.maxY else {
-                return nil
-            }
-        } else if nextLine.maxY <= viewport.maxY {
-            return nil
-        }
-        // In a three-line viewport the second line is already in place.
-        let pageTop = previousLine.minY.rounded(.down)
-        return pageTop > viewport.minY ? pageTop : nil
-    }
-
-    /// Turns the page or restores the surrounding lines after a correction.
-    ///
-    /// - Parameter visibleRect: The current viewport in passage content coordinates.
-    /// - Returns: The new vertical offset, or `nil` when no scrolling is needed.
-    func calculateOffset(in visibleRect: CGRect) -> CGFloat? {
-        guard visibleRect.height > 0, cursorLine.height > 0 else {
-            return nil
-        }
-
-        if let pageTop = calculateForwardPageOffset(in: visibleRect) {
-            return pageTop
-        }
-
-        var top = cursorLine.minY
-        var bottom = cursorLine.maxY + Self.cursorClearance
-        // In a cramped viewport, prioritize the cursor, then the upcoming line.
-        if let nextLine, nextLine.maxY - top <= visibleRect.height {
-            bottom = max(bottom, nextLine.maxY)
-        }
-        if let previousLine, bottom - previousLine.minY <= visibleRect.height {
-            top = previousLine.minY
-        }
-        if top < visibleRect.minY {
-            return max(0, top.rounded(.down))
-        }
-        if bottom > visibleRect.maxY {
-            // Scroll positions are pixel-aligned. Rounding down could clip the last row.
-            return max(0, min(top, (bottom - visibleRect.height).rounded(.up)))
-        }
-        return nil
-    }
-}
-
-/// Marks the text from the cursor onward without adding characters to the passage.
-private struct CursorTarget: TextAttribute {
-    let isLineBreak: Bool
-}
-
-extension Text.Layout.Line {
-    fileprivate var firstCharacterIndex: Text.Layout.CharacterIndex? {
-        first?.first?.characterIndices.first
-    }
-}
-
-extension Text.Layout {
-    /// Visual lines followed by an explicit return, excluding soft wraps and the final line.
-    var linesEndingInNewline: [Int] {
-        // SwiftUI restarts character indices at each paragraph, even when the text is styled.
-        guard let start = first?.firstCharacterIndex else { return [] }
-        return indices.dropFirst().compactMap { index in
-            self[index].firstCharacterIndex == start ? index - 1 : nil
-        }
-    }
-}
-
-/// Draws the cursor and explicit line breaks without inserting extra characters.
-private struct PassageRenderer: TextRenderer {
-    func draw(layout textLayout: Text.Layout, in context: inout GraphicsContext) {
-        var isCursorDrawn = false
-        for line in textLayout {
-            context.draw(line)
-            // Use the first marked part so the pointer follows the cursor as lines wrap.
-            guard !isCursorDrawn,
-                let cursorRun = line.first(where: {
-                    $0[CursorTarget.self] != nil
-                })
-            else {
-                continue
-            }
-            let bounds = cursorRun.typographicBounds.rect
-            let cursorTipX =
-                cursorRun[CursorTarget.self]?.isLineBreak == true ? bounds.maxX : bounds.minX
-            let cursorTipY = line.typographicBounds.rect.maxY
-            var cursorPath = Path()
-            cursorPath.move(to: CGPoint(x: cursorTipX, y: cursorTipY))
-            cursorPath.addLine(to: CGPoint(x: cursorTipX - 4, y: cursorTipY + 6))
-            cursorPath.addLine(to: CGPoint(x: cursorTipX + 4, y: cursorTipY + 6))
-            cursorPath.closeSubpath()
-            context.fill(cursorPath, with: .color(.blue))
-            isCursorDrawn = true
-        }
-
-        let breaks = textLayout.linesEndingInNewline
-        guard !breaks.isEmpty else { return }
-        let mark = context.resolve(
-            Text(Image(systemName: "return")).font(.system(size: 12))
-                .foregroundStyle(.secondary.opacity(0.6)))
-        for index in breaks {
-            let bounds = textLayout[index].typographicBounds.rect
-            context.draw(mark, at: CGPoint(x: bounds.maxX + 3, y: bounds.midY), anchor: .leading)
-        }
     }
 }
 

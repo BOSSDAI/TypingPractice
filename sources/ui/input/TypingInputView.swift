@@ -45,7 +45,7 @@ struct TypingInputView: NSViewRepresentable {
     final class Coordinator: NSObject, NSTextViewDelegate, NSTextStorageDelegate {
         let session: PracticeSession
         private var committedUTF16Length: Int
-        private var firstEditedLocation: Int?
+        private var firstEditedUTF16Offset: Int?
 
         init(session: PracticeSession) {
             self.session = session
@@ -60,8 +60,8 @@ struct TypingInputView: NSViewRepresentable {
             guard editedMask.contains(.editedCharacters) else {
                 return
             }
-            firstEditedLocation = min(
-                firstEditedLocation ?? committedUTF16Length, editedRange.location)
+            firstEditedUTF16Offset = min(
+                firstEditedUTF16Offset ?? committedUTF16Length, editedRange.location)
         }
 
         /// Score all changes since the last confirmed edit in a single update.
@@ -72,29 +72,33 @@ struct TypingInputView: NSViewRepresentable {
             else {
                 return
             }
-            if let storage = editor.textStorage, let start = firstEditedLocation,
-                start <= storage.length, let removedCount = removedCharacterCount(from: start)
+            if let storage = editor.textStorage, let firstEditedUTF16Offset,
+                firstEditedUTF16Offset <= storage.length,
+                let removedCount = removedCharacterCount(fromUTF16Offset: firstEditedUTF16Offset)
             {
-                let replacement = storage.mutableString.substring(from: start)
+                let replacement = storage.mutableString.substring(from: firstEditedUTF16Offset)
                 session.replaceCommittedSuffix(removing: removedCount, with: replacement)
             } else {
                 // A change without a range, or inside a grapheme, needs the full string.
                 session.updateCommittedText(editor.string)
             }
-            firstEditedLocation = nil
+            firstEditedUTF16Offset = nil
             committedUTF16Length = editor.textStorage?.length ?? session.committedText.utf16.count
             updateCursor(in: editor)
         }
 
-        /// Walk backwards only through the removed suffix. AppKit reports lengths in UTF-16.
-        private func removedCharacterCount(from start: Int) -> Int? {
-            if start == committedUTF16Length {
+        /// Counts Swift characters removed from the last committed input.
+        ///
+        /// - Parameter offset: The first edited UTF-16 offset reported by AppKit.
+        /// - Returns: The suffix length, or nil if the edit starts inside a character.
+        private func removedCharacterCount(fromUTF16Offset offset: Int) -> Int? {
+            if offset == committedUTF16Length {
                 return 0
             }
             let text = session.committedText
             guard
                 let index = text.utf16.index(
-                    text.utf16.endIndex, offsetBy: start - committedUTF16Length,
+                    text.utf16.endIndex, offsetBy: offset - committedUTF16Length,
                     limitedBy: text.utf16.startIndex),
                 let boundary = index.samePosition(in: text)
             else {
@@ -107,7 +111,7 @@ struct TypingInputView: NSViewRepresentable {
         func textViewDidChangeSelection(_ notification: Notification) {
             guard let editor = notification.object as? NSTextView,
                 !editor.hasMarkedText(), editor.textStorage?.length == committedUTF16Length,
-                firstEditedLocation == nil || editor.string == session.committedText
+                firstEditedUTF16Offset == nil || editor.string == session.committedText
             else {
                 return
             }

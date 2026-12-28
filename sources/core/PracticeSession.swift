@@ -161,39 +161,41 @@ final class PracticeSession {
     /// Scores a confirmed edit without scanning the untouched prefix.
     ///
     /// - Parameters:
-    ///   - count: Number of Swift characters removed from the end of the previous input.
+    ///   - removedCharacterCount: Swift characters to remove from the end of the input.
     ///   - replacement: Confirmed text after the unchanged prefix, empty for a deletion.
     ///   - timestamp: When the edit was confirmed.
     func replaceCommittedSuffix(
-        removing count: Int, with replacement: String, at timestamp: ContinuousClock.Instant = .now
+        removing removedCharacterCount: Int, with replacement: String,
+        at timestamp: ContinuousClock.Instant = .now
     ) {
         guard !isCompleted, !isPaused else {
             return
         }
-        precondition((0...committedCharacterCount).contains(count))
+        precondition((0...committedCharacterCount).contains(removedCharacterCount))
         // An appended accent or emoji modifier can join the character before the edit.
-        let previous = Array(committedText.suffix(count + 1))
-        let prefixCount = committedCharacterCount - previous.count
-        let updated: [Character]
-        if count == committedCharacterCount {
+        let previousSuffix = Array(committedText.suffix(removedCharacterCount + 1))
+        let prefixCount = committedCharacterCount - previousSuffix.count
+        let updatedSuffix: [Character]
+        if removedCharacterCount == committedCharacterCount {
             committedText = replacement
-            updated = Array(replacement)
+            updatedSuffix = Array(replacement)
         } else {
-            updated = Array(String(previous[0]) + replacement)
-            committedText.removeLast(count)
+            updatedSuffix = Array(String(previousSuffix[0]) + replacement)
+            committedText.removeLast(removedCharacterCount)
             committedText.append(contentsOf: replacement)
         }
-        guard previous != updated else {
+        guard previousSuffix != updatedSuffix else {
             cursorPosition = currentCorrectnessByPosition.count
             return
         }
         if adjustedStartTime == nil {
             adjustedStartTime = timestamp
         }
-        committedCharacterCount = prefixCount + updated.count
-        updateCharacterCorrectness(from: prefixCount, with: updated)
+        committedCharacterCount = prefixCount + updatedSuffix.count
+        updateCharacterCorrectness(from: prefixCount, with: updatedSuffix)
         cursorPosition = currentCorrectnessByPosition.count
-        scorePendingKeystrokes(replacing: previous, with: updated, at: prefixCount)
+        scorePendingKeystrokes(
+            replacing: previousSuffix, with: updatedSuffix, at: prefixCount)
         if let adjustedStartTime {
             let progress = TypingProgress(
                 elapsedTime: adjustedStartTime.duration(to: timestamp),
@@ -231,14 +233,14 @@ final class PracticeSession {
 
     /// Credit only the changed characters, excluding any unchanged text on either side.
     private func scorePendingKeystrokes(
-        replacing previous: [Character], with updated: [Character], at start: Int
+        replacing previousSuffix: [Character], with updatedSuffix: [Character], at start: Int
     ) {
         guard pendingKeystrokeCount > 0 else {
             return
         }
-        let prefixLength = zip(previous, updated).prefix(while: ==).count
-        let oldEnd = previous.dropFirst(prefixLength).reversed()
-        let newEnd = updated.dropFirst(prefixLength).reversed()
+        let prefixLength = zip(previousSuffix, updatedSuffix).prefix(while: ==).count
+        let oldEnd = previousSuffix.dropFirst(prefixLength).reversed()
+        let newEnd = updatedSuffix.dropFirst(prefixLength).reversed()
         let suffixLength = zip(oldEnd, newEnd).prefix(while: ==).count
         let changedRange = (start + prefixLength)..<(committedCharacterCount - suffixLength)
         if !changedRange.isEmpty,

@@ -100,19 +100,3 @@ nonisolated extension WenshuogeBook {
         }
     }
 }
-nonisolated
-
-    extension String
-{
-    fileprivate func matches(of pattern: String) -> [String] {
-        guard let regex = try? NSRegularExpression(pattern: pattern) else {
-            return []
-        }
-        return regex.matches(in: self, range: NSRange(startIndex..., in: self)).compactMap {
-            guard let range = Range($0.range, in: self) else {
-                return nil
-            }
-            return String(self[range])
-        }
-    }
-}

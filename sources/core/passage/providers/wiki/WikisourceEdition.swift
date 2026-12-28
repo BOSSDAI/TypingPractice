@@ -76,7 +76,7 @@ nonisolated struct WikisourceEdition {
             WikisourceMarkupPattern.templateBrace, with: ""
         )
         .replaceMarkup(WikisourceMarkupPattern.originalLabel, with: "原作 ")
-            .replaceMarkup(WikisourceMarkupPattern.translationLabel, with: "，译本 ")
+        .replaceMarkup(WikisourceMarkupPattern.translationLabel, with: "，译本 ")
         copyrightNotice = evidence.replacingOccurrences(of: "|", with: " · ")
         body = includedText ?? bodyMarkup
         marked = includedText != nil
@@ -161,7 +161,8 @@ nonisolated struct WikisourceEdition {
     /// - Parameter chapter: A linked chapter revision, or `nil` to use the edition's own body.
     /// - Returns: A credited passage, or `nil` if the category, chapter, or text is unsuitable.
     func makePassage(in category: PassageCategory, chapter: WikiRevision? = nil) -> Passage? {
-        guard category != .quotation, category != .dailyConversation, isCandidate(for: category) else {
+        guard category != .quotation, category != .dailyConversation, isCandidate(for: category)
+        else {
             return nil
         }
         let raw: String
@@ -263,28 +264,6 @@ nonisolated extension PassageMetadata {
 }
 
 nonisolated extension String {
-    /// The text without leading or trailing whitespace and newlines.
-    var trimmedText: String {
-        trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    /// Replaces every match of a wiki markup pattern.
-    ///
-    /// - Parameter pattern: The regular expression to match.
-    /// - Parameter replacement: The replacement template, which may reference captures such as `$1`.
-    /// - Returns: The resulting text, unchanged if the pattern has no matches.
-    func replaceMarkup(_ pattern: String, with replacement: String) -> String {
-        replacingOccurrences(of: pattern, with: replacement, options: .regularExpression)
-    }
-
-    /// Checks the text for wiki markup.
-    ///
-    /// - Parameter pattern: The regular expression to match.
-    /// - Returns: `true` if the pattern matches anywhere in the text.
-    func containsMarkup(_ pattern: String) -> Bool {
-        range(of: pattern, options: .regularExpression) != nil
-    }
-
     /// Combines the primary and optional second credit from a Wikisource header.
     ///
     /// - Parameter key: The base field name, such as `author` or `translator`.
@@ -293,7 +272,9 @@ nonisolated extension String {
         let names = [key, key + "2"]
         var credits: [String] = []
         for fieldName in names {
-            let marker = WikisourceMarkupPattern.headerFieldPrefix + fieldName + WikisourceMarkupPattern.fieldAssignment
+            let marker =
+                WikisourceMarkupPattern.headerFieldPrefix + fieldName
+                + WikisourceMarkupPattern.fieldAssignment
             guard let first = range(of: marker, options: .regularExpression) else {
                 continue
             }
@@ -321,7 +302,8 @@ nonisolated extension String {
     /// - Parameter fieldName: The field name without the leading pipe or equals sign.
     /// - Returns: The trimmed value, or `nil` for a missing, blank, or unsupported field.
     func extractHeaderField(_ fieldName: String) -> String? {
-        let pattern = WikisourceMarkupPattern.headerFieldPrefix + fieldName
+        let pattern =
+            WikisourceMarkupPattern.headerFieldPrefix + fieldName
             + WikisourceMarkupPattern.headerFieldValue
         guard let fieldRange = range(of: pattern, options: .regularExpression),
             let rawValue = self[fieldRange].split(separator: "=", omittingEmptySubsequences: false)
@@ -347,20 +329,6 @@ nonisolated extension String {
         return String(dropFirst(openingTag.count).dropLast(closingTag.count)).trimmedText
     }
 
-    /// Keep the attribution and the entire quoted utterance together.
-    var quotations: [String] {
-        let pattern = WikisourceMarkupPattern.attributedQuotation
-        guard let regex = try? NSRegularExpression(pattern: pattern) else {
-            return []
-        }
-        return regex.matches(in: self, range: NSRange(startIndex..., in: self)).compactMap {
-            guard let range = Range($0.range(at: 1), in: self) else {
-                return nil
-            }
-            return String(self[range])
-        }
-    }
-
     /// Practice text with line breaks preserved, or `nil` for empty text or unsupported markup.
     var cleanedText: String? {
         let text = replaceMarkup(WikisourceMarkupPattern.references, with: "")
@@ -376,11 +344,9 @@ nonisolated extension String {
 }
 
 nonisolated enum WikisourceMarkupPattern {
-    // Dialogue lessons and attributed quotations.
+    // Dialogue lessons.
     static let conversationTopic = "問答|應對|對話|會話|通話|问答|应对|对话|会话|通话"
     static let unsupportedConversationMarkup = #"(?i)\{\{|\}\}|<pages"#
-    static let attributedQuotation =
-        #"(?:^|[。！？\n])\s*((?:[\p{Han}]{1,10}|《[^《》\n]{1,15}》)(?:曰|云)[：:](?:「[^「」“”\n]+[。！？]」|“[^「」“”\n]+[。！？]”))"#
 
     // Wikipedia lead paragraphs and internal links.
     static let excludedArticleTitle = "列表|消歧|年表|一覽|一览"

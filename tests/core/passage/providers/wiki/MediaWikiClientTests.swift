@@ -28,7 +28,7 @@ struct MediaWikiClientTests {
     }
 
     @Test("Source size limits count UTF-8 bytes, including the exact 300,000-byte boundary")
-    func filterOversizedRevisions() throws {
+    func filterOversizedRevisions() async throws {
         let sourceAtLimit = String(repeating: "山", count: 100_000)
         let json = """
             {"query":{"rightsinfo":{"url":"https://creativecommons.org/licenses/by-sa/4.0/"},
@@ -39,12 +39,23 @@ struct MediaWikiClientTests {
                 "contentmodel":"wikitext","content":"\(sourceAtLimit)!"}}}]}
             ]}}
             """
-        let response = try JSONDecoder().decode(MediaWikiResponse.self, from: Data(json.utf8))
 
-        let batch = response.makeBatch(on: .wikipedia)
+        let batch = try await MediaWikiResponse.decodeBatch(from: Data(json.utf8), on: .wikipedia)
 
         #expect(batch.pages.map(\.title) == ["甲"])
         #expect(batch.pages.first?.permalink.host == "zh.wikipedia.org")
+    }
+
+    @Test("A superseded request stops before decoding a malformed response")
+    func cancelDecoding() async {
+        let request = Task {
+            try await MediaWikiResponse.decodeBatch(from: Data(), on: .wikisource)
+        }
+        request.cancel()
+
+        await #expect(throws: CancellationError.self) {
+            try await request.value
+        }
     }
 
     @Test("The start key applies once and the end key survives pagination after wrapping")
@@ -120,8 +131,9 @@ private final class MockMediaWikiURLProtocol: URLProtocol {
     }
 
     override func startLoading() {
-        guard let url = request.url, WikiSite(rawValue: url.host ?? "") != nil, url.path == "/w/api.php",
-            url.absoluteString.contains("a%2Bb"), request.httpMethod == "GET",
+        guard let url = request.url, WikiSite(rawValue: url.host ?? "") != nil,
+            url.path == "/w/api.php", url.absoluteString.contains("a%2Bb"),
+            request.httpMethod == "GET",
             request.value(forHTTPHeaderField: "User-Agent")?.contains(
                 "github.com/BOSSDAI/TypingPractice") == true,
             let queryItems = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,

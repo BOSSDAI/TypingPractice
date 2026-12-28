@@ -4,6 +4,7 @@ import Foundation
 nonisolated enum MediaWikiAPI {
     static let articleNamespace = 0
     static let categoryNamespace = 14
+    static let memberNamespaces = "\(articleNamespace)|\(categoryNamespace)"
     static let mainSlot = "main"
     static let siteInfo = "siteinfo"
     static let continuationKey = "continue"
@@ -30,7 +31,7 @@ nonisolated extension WikiQuery {
             return [
                 "generator": "categorymembers",
                 "gcmtitle": "Category:" + categoryName,
-                "gcmnamespace": "\(MediaWikiAPI.articleNamespace)|\(MediaWikiAPI.categoryNamespace)",
+                "gcmnamespace": MediaWikiAPI.memberNamespaces,
                 "gcmtype": "page|subcat",
                 "gcmlimit": String(MediaWikiAPI.batchSize),
             ]
@@ -108,8 +109,7 @@ struct MediaWikiAPIClient: MediaWikiClient {
     ) async throws -> WikiBatch {
         let url = try makeURL(for: query, on: site, after: cursor)
         let data = try await http.fetch(url)
-        let responseBody = try JSONDecoder().decode(MediaWikiResponse.self, from: data)
-        return responseBody.makeBatch(on: site)
+        return try await MediaWikiResponse.decodeBatch(from: data, on: site)
     }
 
     /// Builds a MediaWiki URL that preserves literal plus signs in query values.

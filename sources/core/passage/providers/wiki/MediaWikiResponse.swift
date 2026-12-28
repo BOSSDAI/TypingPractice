@@ -99,12 +99,27 @@ nonisolated struct MediaWikiResponse: Decodable {
         }
     }
 
+    /// Decodes revisions and filters unsupported pages away from the UI actor.
+    ///
+    /// - Parameters:
+    ///   - data: JSON returned by the Action API.
+    ///   - site: The source used to link each revision.
+    /// - Returns: A batch of eligible pages and continuation tokens.
+    /// - Throws: A cancellation or JSON decoding error.
+    @concurrent
+    static func decodeBatch(from data: Data, on site: WikiSite) async throws -> WikiBatch {
+        try Task.checkCancellation()
+        let response = try JSONDecoder().decode(Self.self, from: data)
+        try Task.checkCancellation()
+        return response.makeBatch(on: site)
+    }
+
     /// Converts the response into a batch without exposing the nested API types.
     ///
     /// - Parameter site: The wiki that supplied the revisions and hosts their permanent links.
     /// - Returns: Eligible revisions, subcategory names, and pagination parameters.
     ///   An unrecognized license yields an empty batch without a continuation.
-    func makeBatch(on site: WikiSite) -> WikiBatch {
+    private func makeBatch(on site: WikiSite) -> WikiBatch {
         guard WikiSite.acceptedLicenseURLs.contains(query.rightsInfo.url) else {
             return WikiBatch()
         }

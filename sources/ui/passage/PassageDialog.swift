@@ -42,7 +42,7 @@ struct PassageDialogPresenter: ViewModifier {
     private func dialog(_ selection: PassageDialog) -> some View {
         switch selection {
         case .editor:
-            PassageEditor { text in
+            PassageEditorSheet { text in
                 onStartSession(PracticeSession(passageText: text))
             }
         case .online:

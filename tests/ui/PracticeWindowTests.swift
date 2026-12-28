@@ -34,7 +34,7 @@ struct PracticeWindowTests {
             return NSHostingController(rootView: view).sizeThatFits(in: windowSize)
         }
 
-        let editor = measure(PassageEditor { _ in })
+        let editor = measure(PassageEditorSheet { _ in })
         let online = measure(OnlinePassageSheet(currentPassageText: "") { _ in })
         let builtIn = measure(BuiltInPassageSheet { _ in })
 
@@ -60,7 +60,7 @@ struct PracticeWindowTests {
         window.setContentSize(WindowConfiguration.defaultSize)
         window.orderBack(nil)
         defer { window.orderOut(nil) }
-        let editor = try #require(window.firstResponder as? PracticeEditor)
+        let editor = try #require(window.firstResponder as? TypingTextView)
 
         controller.rootView = workspace(showing: dialog)
         controller.view.layoutSubtreeIfNeeded()
@@ -98,7 +98,7 @@ struct PracticeWindowTests {
 
         #expect(minimumSize == WindowConfiguration.minimumSize)
         #expect(window.contentLayoutRect.size == minimumSize)
-        let editor = try #require(window.firstResponder as? PracticeEditor)
+        let editor = try #require(window.firstResponder as? TypingTextView)
         let input = try #require(editor.enclosingScrollView)
         let inputFrame = input.convert(input.bounds, to: nil)
         #expect(window.contentLayoutRect.contains(inputFrame))

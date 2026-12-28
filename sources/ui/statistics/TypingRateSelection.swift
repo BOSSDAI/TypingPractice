@@ -46,7 +46,7 @@ struct TypingRateSelection {
 }
 
 /// Uses the same chart coordinates for clicks and mouse movement.
-struct RateSelectionOverlay: View {
+struct TypingRateSelectionOverlay: View {
     let samples: [TypingRateSample]
     let chartProxy: ChartProxy
     @Binding var selection: TypingRateSelection
@@ -85,12 +85,12 @@ struct RateSelectionOverlay: View {
 }
 
 /// Shows which value the user pinned and which one is under the pointer.
-struct RateSelection: ChartContent {
+struct TypingRateMarker: ChartContent {
     let sample: TypingRateSample
     let axisLabel: LocalizedStringKey
     let isPinned: Bool
     let endTime: Duration
-    let otherValue: Double?
+    let otherMarkerValue: Double?
 
     var body: some ChartContent {
         let seconds = sample.elapsedTime / .seconds(1)
@@ -134,11 +134,11 @@ struct RateSelection: ChartContent {
     /// Put the higher value above its point and the lower one below to separate nearby labels.
     private var labelPosition: AnnotationPosition {
         let useTrailingSide = sample.elapsedTime < endTime / 2
-        guard let otherValue else {
+        guard let otherMarkerValue else {
             return useTrailingSide ? .trailing : .leading
         }
         let value = sample.value
-        if value > otherValue || (value == otherValue && isPinned) {
+        if value > otherMarkerValue || (value == otherMarkerValue && isPinned) {
             return useTrailingSide ? .topTrailing : .topLeading
         }
         return useTrailingSide ? .bottomTrailing : .bottomLeading

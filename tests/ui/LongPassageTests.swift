@@ -187,13 +187,13 @@ struct LongPassageTests {
         window.orderBack(nil)
         defer { window.orderOut(nil) }
         let passage = String(repeating: "字", count: 500)
-        let editor = try #require(window.firstResponder as? PracticeEditor)
+        let editor = try #require(window.firstResponder as? TypingTextView)
         editor.onLoad?(passage)
         try await waitUntil {
-            (window.firstResponder as? PracticeEditor)?.session?.passage.text == passage
+            (window.firstResponder as? TypingTextView)?.session?.passage.text == passage
                 && viewport.height > 0
         }
-        let session = try #require((window.firstResponder as? PracticeEditor)?.session)
+        let session = try #require((window.firstResponder as? TypingTextView)?.session)
         // At 680 pt the second line is halfway through after 41 characters.
         session.updateCommittedText(String(passage.prefix(41)))
 
@@ -238,13 +238,13 @@ struct LongPassageTests {
         window.orderBack(nil)
         defer { window.orderOut(nil) }
         let passage = String(repeating: "字", count: 1_000)
-        let editor = try #require(window.firstResponder as? PracticeEditor)
+        let editor = try #require(window.firstResponder as? TypingTextView)
         editor.onLoad?(passage)
         try await waitUntil {
-            (window.firstResponder as? PracticeEditor)?.session?.passage.text == passage
+            (window.firstResponder as? TypingTextView)?.session?.passage.text == passage
                 && viewport.height > 0
         }
-        let activeEditor = try #require(window.firstResponder as? PracticeEditor)
+        let activeEditor = try #require(window.firstResponder as? TypingTextView)
         let input = try #require(activeEditor.enclosingScrollView)
         let compactSize = viewport.size
         let compactInputHeight = input.bounds.height
@@ -285,7 +285,7 @@ struct LongPassageTests {
         arguments: [0, 1_500, 2_998])
     func correctComposedText(at position: Int) throws {
         let session = PracticeSession(passageText: text)
-        let editor = PracticeEditor()
+        let editor = TypingTextView()
         editor.session = session
         let prefix = String(text.prefix(position))
         editor.string = prefix

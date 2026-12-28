@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Changes the current passage only when the user loads the draft.
-struct PassageEditor: View {
+struct PassageEditorSheet: View {
     let onLoad: (String) -> Void
     @Environment(\.passageDialog) private var dialog
     @State private var draft = ""
@@ -55,5 +55,5 @@ struct PassageEditor: View {
 }
 
 #Preview("Passage Editor") {
-    PassageEditor { _ in }
+    PassageEditorSheet { _ in }
 }

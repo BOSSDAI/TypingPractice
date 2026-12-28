@@ -90,20 +90,20 @@ private struct TypingRatePlot: View {
                     }
                 }
                 if let pinnedSample {
-                    RateSelection(
+                    TypingRateMarker(
                         sample: pinnedSample, axisLabel: axisLabel, isPinned: true,
                         endTime: finalSample.elapsedTime,
-                        otherValue: hoveredSample?.value)
+                        otherMarkerValue: hoveredSample?.value)
                 }
                 if let hoveredSample {
-                    RateSelection(
+                    TypingRateMarker(
                         sample: hoveredSample, axisLabel: axisLabel, isPinned: false,
                         endTime: finalSample.elapsedTime,
-                        otherValue: pinnedSample?.value)
+                        otherMarkerValue: pinnedSample?.value)
                 }
             }
             .chartOverlay { chartProxy in
-                RateSelectionOverlay(
+                TypingRateSelectionOverlay(
                     samples: samples, chartProxy: chartProxy, selection: $selection)
             }
             .chartXScale(

@@ -4,7 +4,7 @@ import Testing
 @testable import TypingPractice
 
 @MainActor
-struct PracticeEditorTests {
+struct TypingTextViewTests {
     @Test("Letters, digits and punctuation resume typing", arguments: ["a", "7", "，", ".", "+"])
     func resumeOnTyping(_ key: String) throws {
         let (session, editor, event) = try preparePausedEditor(for: key)
@@ -48,7 +48,7 @@ struct PracticeEditorTests {
         defer {
             board.releaseGlobally()
         }
-        let editor = PracticeEditor()
+        let editor = TypingTextView()
         editor.string = "你"
         var loaded: String?
         editor.onLoad = {
@@ -65,7 +65,7 @@ struct PracticeEditorTests {
     @Test("A replacement after a multi-scalar emoji scores only the confirmed phrase")
     func replaceMarkedTextInMiddle() {
         let session = PracticeSession(passageText: "清👩‍💻晨阳光")
-        let editor = PracticeEditor()
+        let editor = TypingTextView()
         editor.string = "清👩‍💻城羊"
         session.updateCommittedText(editor.string)
         let coordinator = TypingInputView.Coordinator(session: session)
@@ -95,7 +95,7 @@ struct PracticeEditorTests {
     @Test("An edit inside a combined character keeps the rest of the input intact")
     func removeCombiningMark() throws {
         let session = PracticeSession(passageText: "清e晨")
-        let editor = PracticeEditor()
+        let editor = TypingTextView()
         editor.string = "清e\u{301}"
         session.updateCommittedText(editor.string)
         let coordinator = TypingInputView.Coordinator(session: session)
@@ -112,7 +112,7 @@ struct PracticeEditorTests {
 
     @Test("Return inserts a newline and counts as a typing key")
     func typeNewline() throws {
-        let editor = PracticeEditor()
+        let editor = TypingTextView()
         let session = PracticeSession(passageText: "你\n好")
         editor.session = session
         editor.string = "你"
@@ -140,7 +140,7 @@ struct PracticeEditorTests {
     @Test("Shift-Return toggles pause without inserting text or counting keystrokes",
         arguments: [UInt16(36), UInt16(76)])
     func togglePauseWithShiftReturn(_ keyCode: UInt16) throws {
-        let editor = PracticeEditor()
+        let editor = TypingTextView()
         let session = PracticeSession(passageText: "你好")
         editor.session = session
         session.recordKeystroke()
@@ -167,7 +167,7 @@ struct PracticeEditorTests {
 
     @Test("Shift-Space leaves the practice session running")
     func keepTypingWithShiftSpace() throws {
-        let editor = PracticeEditor()
+        let editor = TypingTextView()
         let session = PracticeSession(passageText: "你 好")
         editor.session = session
         session.recordKeystroke()
@@ -184,10 +184,10 @@ struct PracticeEditorTests {
     }
 
     private func preparePausedEditor(for key: String) throws -> (
-        PracticeSession, PracticeEditor, NSEvent
+        PracticeSession, TypingTextView, NSEvent
     ) {
         let session = PracticeSession(passageText: "测试")
-        let editor = PracticeEditor()
+        let editor = TypingTextView()
         editor.session = session
         session.recordKeystroke()
         session.togglePause()

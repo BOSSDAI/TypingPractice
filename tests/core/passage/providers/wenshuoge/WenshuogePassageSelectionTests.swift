@@ -2,7 +2,7 @@ import Testing
 
 @testable import TypingPractice
 
-struct WenshuogeEditionTests {
+struct WenshuogePassageSelectionTests {
     private let book = WenshuogeBook(
         id: "42", title: "新作", author: "张三",
         genre: .chineseFiction, revision: "abc", hasDialogue: true)

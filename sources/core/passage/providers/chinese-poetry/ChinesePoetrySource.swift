@@ -3,8 +3,8 @@ import Foundation
 /// One snapshot of Chinese Poetry. The Git tree identifies the edition even if the
 /// default branch changes between discovering a volume and reading its contents.
 nonisolated struct ChinesePoetrySource {
-    private static let repository = GitHubCollection(name: "chinese-poetry/chinese-poetry")
-    typealias DownloadData = GitHubCollection.Download
+    private static let repository = GitHubRepository(name: "chinese-poetry/chinese-poetry")
+    typealias DownloadData = GitHubRepository.Download
 
     struct VolumeReference: Equatable {
         let category: PassageCategory
@@ -20,7 +20,7 @@ nonisolated struct ChinesePoetrySource {
         /// - Returns: The original JSON bytes of the volume.
         /// - Throws: A transport or decoding error if the requested blob is unavailable or invalid.
         func fetchVolumeData(using download: DownloadData) async throws -> Data {
-            try await repository.blob(blobID, using: download)
+            try await repository.fetchBlob(blobID, using: download)
         }
     }
 
@@ -44,7 +44,7 @@ nonisolated struct ChinesePoetrySource {
         return titlesByFileName
     }
 
-    private static func passageCategory(for entry: GitHubCollection.Entry) -> PassageCategory? {
+    private static func passageCategory(for entry: GitHubRepository.Entry) -> PassageCategory? {
         let path = entry.path
         guard entry.type == "blob", path.hasSuffix(".json") else {
             return nil
@@ -79,7 +79,8 @@ nonisolated struct ChinesePoetrySource {
     /// - Throws: A transport or decoding error, including an incomplete directory.
     @concurrent
     static func discoverVolumes(using download: DownloadData) async throws -> [VolumeReference] {
-        let repositoryTree = try await repository.tree("master", recursive: true, using: download)
+        let repositoryTree = try await repository.fetchTree(
+            "master", recursive: true, using: download)
         guard
             let licenseFile = repositoryTree.tree.first(where: {
                 $0.path == "LICENSE" && $0.type == "blob"
@@ -87,7 +88,7 @@ nonisolated struct ChinesePoetrySource {
         else {
             return []
         }
-        let licenseAPIURL = repository.api.appending(path: "license")
+        let licenseAPIURL = repository.apiBaseURL.appending(path: "license")
             .appending(queryItems: [URLQueryItem(name: "ref", value: repositoryTree.sha)])
         let licenseResponse = try JSONDecoder().decode(
             GitHubLicenseResponse.self, from: await download(licenseAPIURL))
@@ -103,9 +104,9 @@ nonisolated struct ChinesePoetrySource {
             $0.path == "四书五经/README.md" && $0.type == "blob"
         }) {
             bookTitlesByFileName = try await parseBookTitles(
-                in: repository.blob(readmeFile.sha, using: download))
+                in: repository.fetchBlob(readmeFile.sha, using: download))
         }
-        let editionURL = repository.edition(repositoryTree.sha)
+        let editionURL = repository.makeEditionURL(at: repositoryTree.sha)
         return repositoryTree.tree.compactMap { entry in
             guard let category = passageCategory(for: entry) else {
                 return nil

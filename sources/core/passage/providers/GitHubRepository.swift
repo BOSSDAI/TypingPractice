@@ -1,7 +1,7 @@
 import Foundation
 
 /// Only accept identifiers from the configured repository. Never follow URLs supplied by a catalog.
-nonisolated struct GitHubCollection {
+nonisolated struct GitHubRepository {
     typealias Download = @Sendable (URL) async throws -> Data
 
     struct Tree: Decodable {
@@ -18,7 +18,7 @@ nonisolated struct GitHubCollection {
     }
 
     let name: String
-    var api: URL {
+    var apiBaseURL: URL {
         URL(string: "https://api.github.com/repos")!.appending(path: name)
     }
 
@@ -26,11 +26,11 @@ nonisolated struct GitHubCollection {
     ///
     /// - Parameter revision: Git tree or commit used during discovery.
     /// - Returns: Base URL for files at this revision.
-    func edition(_ revision: String) -> URL {
+    func makeEditionURL(at revision: String) -> URL {
         URL(string: "https://github.com")!.appending(path: name).appending(path: "blob/\(revision)")
     }
 
-    /// Reads the current collection without silently dropping the tail of a large tree.
+    /// Fetches a repository tree and rejects truncated listings.
     ///
     /// - Parameters:
     ///   - ref: Branch or current default branch.
@@ -38,10 +38,10 @@ nonisolated struct GitHubCollection {
     ///   - download: GitHub API transport.
     /// - Returns: A complete directory with its immutable tree ID.
     /// - Throws: A network or decoding error, including a truncated directory.
-    func tree(_ ref: String = "HEAD", recursive: Bool = false, using download: Download)
+    func fetchTree(_ ref: String = "HEAD", recursive: Bool = false, using download: Download)
         async throws -> Tree
     {
-        var url = api.appending(path: "git/trees/\(ref)")
+        var url = apiBaseURL.appending(path: "git/trees/\(ref)")
         if recursive {
             url.append(queryItems: [URLQueryItem(name: "recursive", value: "1")])
         }
@@ -59,13 +59,13 @@ nonisolated struct GitHubCollection {
     ///   - download: GitHub API transport.
     /// - Returns: Decoded file contents.
     /// - Throws: A transport error or an error decoding the requested blob.
-    func blob(_ id: String, using download: Download) async throws -> Data {
+    func fetchBlob(_ id: String, using download: Download) async throws -> Data {
         struct Blob: Decodable {
             let sha: String
             let encoding: String
             let content: String
         }
-        let data = try await download(api.appending(path: "git/blobs/\(id)"))
+        let data = try await download(apiBaseURL.appending(path: "git/blobs/\(id)"))
         let blob = try JSONDecoder().decode(Blob.self, from: data)
         guard blob.sha == id, blob.encoding == "base64",
             let contents = Data(base64Encoded: blob.content, options: .ignoreUnknownCharacters)
@@ -83,10 +83,10 @@ nonisolated struct GitHubCollection {
     ///   - download: GitHub API transport.
     /// - Returns: The requested contents response, or nil if the catalog lists a missing file.
     /// - Throws: A transport or decoding error.
-    func contents<T: Decodable>(_ path: String, at revision: String, using download: Download)
+    func fetchContents<T: Decodable>(_ path: String, at revision: String, using download: Download)
         async throws -> T?
     {
-        let url = api.appending(path: "contents/\(path)")
+        let url = apiBaseURL.appending(path: "contents/\(path)")
             .appending(queryItems: [URLQueryItem(name: "ref", value: revision)])
         do {
             return try JSONDecoder().decode(T.self, from: await download(url))

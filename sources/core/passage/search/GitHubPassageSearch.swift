@@ -3,7 +3,7 @@ import Foundation
 /// Keep directory references only. A failed read never consumes a candidate, and a
 /// successful one returns to the end of its own category's queue for a later excerpt.
 struct GitHubPassageSearch {
-    private let download: GitHubCollection.Download
+    private let download: GitHubRepository.Download
     private var queues: [PassageCategory: [PassageCandidate]] = [:]
 
     init() {
@@ -14,7 +14,7 @@ struct GitHubPassageSearch {
     /// Searches the backup repositories using the supplied GitHub transport.
     ///
     /// - Parameter download: Loads a tree, a directory or a versioned file.
-    init(download: @escaping GitHubCollection.Download) {
+    init(download: @escaping GitHubRepository.Download) {
         self.download = download
     }
 
@@ -72,7 +72,7 @@ struct GitHubPassageSearch {
         excluding: PassageExclusions, remainingRequests: inout Int,
         deadline: PassageSearchDeadline, skippingRequeued: Int = 0
     ) async throws -> Passage? {
-        let fetch: GitHubCollection.Download = { [download] url in
+        let fetch: GitHubRepository.Download = { [download] url in
             try await deadline.perform { try await download(url) }
         }
         if queues[category] == nil {

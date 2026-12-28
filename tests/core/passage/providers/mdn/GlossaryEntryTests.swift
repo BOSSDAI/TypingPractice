@@ -23,7 +23,7 @@ struct GlossaryEntryTests {
             测试不应包含导航。
             """
 
-        let definitions = entry.paragraphs(in: document)
+        let definitions = entry.extractParagraphs(from: document)
 
         #expect(definitions.map(\.text) == (topic == "test" ? ["测试用于验证程序的行为。"] : []))
     }

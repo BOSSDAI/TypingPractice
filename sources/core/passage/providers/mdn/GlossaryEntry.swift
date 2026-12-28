@@ -2,7 +2,7 @@ import Foundation
 
 /// An MDN technology definition tied to the revision of the Chinese translation.
 nonisolated struct GlossaryEntry {
-    private static let repository = GitHubCollection(name: "mdn/translated-content")
+    private static let repository = GitHubRepository(name: "mdn/translated-content")
     private static let root = "files/zh-cn/glossary"
     private static let license = "https://creativecommons.org/licenses/by-sa/2.5/"
     private static let link = #"\[([^\[\]]+)\]\([^)]+\)"#
@@ -17,15 +17,15 @@ nonisolated struct GlossaryEntry {
     /// - Parameter download: GitHub API transport.
     /// - Returns: Topic directories, or none if the translation license is unconfirmed.
     /// - Throws: Transport or decoding errors, including a possibly truncated listing.
-    static func discover(using download: GitHubCollection.Download) async throws -> [Self] {
-        let tree = try await repository.tree(using: download)
+    static func discover(using download: GitHubRepository.Download) async throws -> [Self] {
+        let tree = try await repository.fetchTree(using: download)
         guard let notice = tree.tree.first(where: { $0.path == "LICENSE.md" }) else {
             return []
         }
-        let data = try await repository.blob(notice.sha, using: download)
+        let data = try await repository.fetchBlob(notice.sha, using: download)
         let text = String(decoding: data, as: UTF8.self)
         guard text.contains("All prose content is available under\n([CC-BY-SA 2.5](\(license)))"),
-            let folders: [GitHubCollection.Entry] = try await repository.contents(
+            let folders: [GitHubRepository.Entry] = try await repository.fetchContents(
                 root, at: tree.sha, using: download)
         else {
             return []
@@ -42,7 +42,7 @@ nonisolated struct GlossaryEntry {
     /// - Parameter download: GitHub API transport.
     /// - Returns: Standalone explanatory paragraphs with contributor credits.
     /// - Throws: A transport or decoding error.
-    func definitions(using download: GitHubCollection.Download) async throws -> [Passage] {
+    func fetchDefinitions(using download: GitHubRepository.Download) async throws -> [Passage] {
         struct Document: Decodable {
             let path: String
             let encoding: String
@@ -50,7 +50,7 @@ nonisolated struct GlossaryEntry {
         }
         let path = directory + "/index.md"
         guard
-            let file: Document = try await Self.repository.contents(
+            let file: Document = try await Self.repository.fetchContents(
                 path, at: revision, using: download),
             file.path == path, file.encoding == "base64",
             let data = Data(base64Encoded: file.content, options: .ignoreUnknownCharacters),
@@ -58,14 +58,14 @@ nonisolated struct GlossaryEntry {
         else {
             return []
         }
-        return paragraphs(in: markdown)
+        return extractParagraphs(from: markdown)
     }
 
     /// Accepts introductory prose only for the requested translated topic.
     ///
     /// - Parameter markdown: MDN document with original revision and slug.
     /// - Returns: Independent paragraphs without headings, code blocks or navigation.
-    func paragraphs(in markdown: String) -> [Passage] {
+    func extractParagraphs(from markdown: String) -> [Passage] {
         let sections = markdown.components(separatedBy: "\n---\n")
         let header = sections[0].components(separatedBy: "\n")
         guard sections.count == 2, header.first == "---",
@@ -78,7 +78,7 @@ nonisolated struct GlossaryEntry {
         else {
             return []
         }
-        let edition = Self.repository.edition(revision)
+        let edition = Self.repository.makeEditionURL(at: revision)
         let metadata = PassageMetadata(
             title: String(title), author: "MDN 贡献者", translator: "MDN 中文社区", publicationDate: nil,
             url: edition.appending(path: directory + "/index.md"),

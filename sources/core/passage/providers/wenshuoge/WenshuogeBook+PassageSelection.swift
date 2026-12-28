@@ -62,7 +62,8 @@ nonisolated extension WenshuogeBook {
                 publicationDate: nil,
                 url: url, license: "明清原作 · 电子版许可见书内制作说明", licenseURL: url,
                 attribution: "文硕阁",
-                editionURL: Self.repository.edition(revision).appending(path: "README.md"))
+                editionURL: Self.repository.makeEditionURL(at: revision)
+                    .appending(path: "README.md"))
             for text in selections(in: html, category: category).shuffled() {
                 if let match = Passage(
                     text: text, category: category, metadata: metadata, isExcerpt: true)?

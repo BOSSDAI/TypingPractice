@@ -3,13 +3,13 @@ import Foundation
 /// Chinese translations in Global ASP. The Chinese directory supplies the per-story
 /// license URL, and the story itself supplies the original and translation credits.
 nonisolated struct TranslatedStory {
-    static let repository = GitHubCollection(name: "global-asp/global-asp")
+    static let repository = GitHubRepository(name: "global-asp/global-asp")
     private static let approvedLicenses = [
         "https://creativecommons.org/licenses/by/3.0/",
         "https://creativecommons.org/licenses/by/4.0/",
     ]
 
-    let file: GitHubCollection.Entry
+    let file: GitHubRepository.Entry
     let revision: String
     let license: String
 
@@ -23,12 +23,12 @@ nonisolated struct TranslatedStory {
     /// - Parameter download: GitHub API transport.
     /// - Returns: Chinese files explicitly listed under an attribution license.
     /// - Throws: Network or decoding errors.
-    static func discover(using download: GitHubCollection.Download) async throws -> [Self] {
-        let tree = try await repository.tree(recursive: true, using: download)
+    static func discover(using download: GitHubRepository.Download) async throws -> [Self] {
+        let tree = try await repository.fetchTree(recursive: true, using: download)
         guard let index = tree.tree.first(where: { $0.path == "zh/README.md" }) else {
             return []
         }
-        let data = try await repository.blob(index.sha, using: download)
+        let data = try await repository.fetchBlob(index.sha, using: download)
         let rows = String(decoding: data, as: UTF8.self).split(whereSeparator: \.isNewline)
         var licenses: [String: String] = [:]
         for row in rows {
@@ -91,12 +91,13 @@ nonisolated struct TranslatedStory {
             return nil
         }
         let category: PassageCategory = narrative ? .foreignProse : .foreignFiction
+        let editionURL = Self.repository.makeEditionURL(at: revision)
         let metadata = PassageMetadata(
             title: title, author: author, translator: translator, publicationDate: nil,
-            url: Self.repository.edition(revision).appending(path: file.path),
+            url: editionURL.appending(path: file.path),
             license: license.contains("/3.0/") ? "CC BY 3.0" : "CC BY 4.0",
             licenseURL: URL(string: license), attribution: "Global ASP · African Storybook",
-            editionURL: Self.repository.edition(revision).appending(path: "zh/README.md"))
+            editionURL: editionURL.appending(path: "zh/README.md"))
         return Passage(text: text, category: category, metadata: metadata)
     }
 }

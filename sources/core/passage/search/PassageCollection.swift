@@ -30,7 +30,7 @@ nonisolated enum PassageCollection {
     /// - Returns: Candidate queues containing file references, never cached bodies.
     /// - Throws: Network, cancellation and decoding errors.
     @concurrent
-    func discover(length: PassageLengthSelection, using download: GitHubCollection.Download)
+    func discover(length: PassageLengthSelection, using download: GitHubRepository.Download)
         async throws -> [PassageCategory: [PassageCandidate]]
     {
         switch self {
@@ -100,7 +100,7 @@ nonisolated enum PassageCandidate {
     @concurrent
     func select(
         in category: PassageCategory, length: PassageLengthSelection,
-        excluding: PassageExclusions, using download: GitHubCollection.Download
+        excluding: PassageExclusions, using download: GitHubRepository.Download
     ) async throws -> Passage? {
         switch self {
         case .volume(let volume):
@@ -115,7 +115,8 @@ nonisolated enum PassageCandidate {
                 in: archive, url: url, category: category,
                 length: length, excluding: excluding)
         case .story(let story):
-            let data = try await TranslatedStory.repository.blob(story.file.sha, using: download)
+            let data = try await TranslatedStory.repository.fetchBlob(
+                story.file.sha, using: download)
             guard let text = String(data: data, encoding: .utf8),
                 let passage = story.passage(from: text), passage.category == category
             else {
@@ -123,7 +124,7 @@ nonisolated enum PassageCandidate {
             }
             return passage.selectPassage(for: length, excluding: excluding)
         case .definition(let topic):
-            let paragraphs = try await topic.definitions(using: download)
+            let paragraphs = try await topic.fetchDefinitions(using: download)
             return paragraphs.compactMap { $0.selectPassage(for: length, excluding: excluding) }
                 .randomElement()
         }

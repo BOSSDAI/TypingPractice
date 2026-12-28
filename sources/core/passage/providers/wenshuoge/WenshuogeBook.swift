@@ -3,7 +3,7 @@ import Foundation
 /// Directory evidence for a historical Chinese original. A listing alone is not enough
 /// to use its contents. The downloaded EPUB must still agree with these credits.
 nonisolated struct WenshuogeBook {
-    static let repository = GitHubCollection(name: "zhpelo/wenshuoge")
+    static let repository = GitHubRepository(name: "zhpelo/wenshuoge")
     let id: String
     let title: String
     let author: String
@@ -20,15 +20,15 @@ nonisolated struct WenshuogeBook {
     /// - Parameter download: GitHub transport for the root and its CSV file.
     /// - Returns: Distinct original works with explicit genre, period and author evidence.
     /// - Throws: Transport, decoding or cancellation errors.
-    static func discover(using download: GitHubCollection.Download) async throws -> [Self] {
-        let tree = try await repository.tree("main", using: download)
+    static func discover(using download: GitHubRepository.Download) async throws -> [Self] {
+        let tree = try await repository.fetchTree("main", using: download)
         guard
             let entry = tree.tree.first(where: { $0.path == "文硕阁公版书目录.csv" && $0.type == "blob" }),
             let size = entry.size, size <= 24_000_000
         else {
             throw URLError(.cannotParseResponse)
         }
-        let data = try await repository.blob(entry.sha, using: download)
+        let data = try await repository.fetchBlob(entry.sha, using: download)
         return try parse(data, revision: tree.sha)
     }
 
@@ -95,19 +95,20 @@ nonisolated struct WenshuogeBook {
     /// - Parameter download: GitHub transport for the book directory and EPUB blob.
     /// - Returns: The archive and its source URL, or nil for a missing or unsupported edition.
     /// - Throws: Network or decoding errors.
-    func fetch(using download: GitHubCollection.Download) async throws -> (EPUBArchive, URL)? {
+    func fetch(using download: GitHubRepository.Download) async throws -> (EPUBArchive, URL)? {
         let folder = "ebookfiles/\(id)"
         guard
-            let entries: [GitHubCollection.Entry] = try await Self.repository.contents(
+            let entries: [GitHubRepository.Entry] = try await Self.repository.fetchContents(
                 folder, at: revision, using: download),
             let file = entries.first(where: {
                 $0.type == "file" && $0.path == "\(folder)/文硕阁_\(title).epub"
             }),
             let size = file.size, size <= 12_000_000,
-            let archive = EPUBArchive(try await Self.repository.blob(file.sha, using: download))
+            let archive = EPUBArchive(
+                try await Self.repository.fetchBlob(file.sha, using: download))
         else {
             return nil
         }
-        return (archive, Self.repository.edition(revision).appending(path: file.path))
+        return (archive, Self.repository.makeEditionURL(at: revision).appending(path: file.path))
     }
 }

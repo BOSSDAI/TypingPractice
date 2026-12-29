@@ -5,6 +5,7 @@ import SwiftUI
 /// Sends edits to the practice session and lets AppKit handle the input method editor (IME).
 struct TypingInputView: NSViewRepresentable {
     let session: PracticeSession
+    var isFocused: Binding<Bool> = .constant(false)
     let onLoad: (String) -> Void
 
     // MARK: - Editor Configuration
@@ -16,6 +17,7 @@ struct TypingInputView: NSViewRepresentable {
             editor.drawsBackground = false
             editor.session = session
             editor.onLoad = onLoad
+            editor.onFocusChange = { [isFocused] in isFocused.wrappedValue = $0 }
             editor.isRichText = false
             // Match the leading edge of the SwiftUI passage text.
             editor.textContainer?.lineFragmentPadding = 0

@@ -4,6 +4,12 @@ import Testing
 
 @testable import TypingPractice
 
+/// Simulate key-window changes without stealing focus from another running test.
+private final class FocusTestWindow: NSWindow {
+    var simulatesKeyWindow = true
+    override var isKeyWindow: Bool { simulatesKeyWindow }
+}
+
 @MainActor
 struct PracticeWindowTests {
     @Test("Hiding the toolbar in full screen keeps the same distance to the first panel")
@@ -77,6 +83,39 @@ struct PracticeWindowTests {
 
         #expect(editor.isEditable)
         #expect(window.firstResponder === editor)
+    }
+
+    @Test("The input border follows the active window and the actual text responder")
+    func trackInputFocus() async throws {
+        var isFocused = false
+        let focus = Binding(get: { isFocused }, set: { isFocused = $0 })
+        let view = TypingInputView(
+            session: PracticeSession(passageText: "练习"), isFocused: focus, onLoad: { _ in })
+        let window = FocusTestWindow(contentViewController: NSHostingController(rootView: view))
+        window.orderBack(nil)
+        defer { window.orderOut(nil) }
+        let editor = try #require(window.firstResponder as? TypingTextView)
+
+        // Let the editor report focus after AppKit finishes each transition.
+        func checkFocus(_ expected: Bool, sourceLocation: SourceLocation = #_sourceLocation) async {
+            await withCheckedContinuation { continuation in
+                DispatchQueue.main.async { continuation.resume() }
+            }
+            #expect(isFocused == expected, sourceLocation: sourceLocation)
+        }
+
+        await checkFocus(true)
+        window.simulatesKeyWindow = false
+        NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: window)
+        await checkFocus(false)
+        window.simulatesKeyWindow = true
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
+        await checkFocus(true)
+
+        window.makeFirstResponder(nil)
+        await checkFocus(false)
+        window.makeFirstResponder(editor)
+        await checkFocus(true)
     }
 
     @Test("Adjusting the practice font preserves the editor, input and selection")

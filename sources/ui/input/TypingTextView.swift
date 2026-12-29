@@ -1,10 +1,15 @@
 #if os(macOS)
 import AppKit
+import Combine
 
 /// Checks keys typed in this editor before AppKit sends them to the IME.
 final class TypingTextView: NSTextView {
     weak var session: PracticeSession?
     var onLoad: ((String) -> Void)?
+    var onFocusChange: ((Bool) -> Void)?
+    private var windowActivity: AnyCancellable?
+
+    // MARK: - Keyboard Focus
 
     override var acceptsFirstResponder: Bool {
         isSelectable && super.acceptsFirstResponder
@@ -12,8 +17,39 @@ final class TypingTextView: NSTextView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        windowActivity = nil
+        guard let window else { return }
+        let notifications = NotificationCenter.default
+        windowActivity = notifications.publisher(
+            for: NSWindow.didBecomeKeyNotification, object: window
+        )
+        .merge(
+            with: notifications.publisher(for: NSWindow.didResignKeyNotification, object: window)
+        )
+        .sink { [weak self] _ in self?.updateFocus() }
         if isSelectable {
-            window?.makeFirstResponder(self)
+            window.makeFirstResponder(self)
+        }
+        updateFocus()
+    }
+
+    override func becomeFirstResponder() -> Bool {
+        guard super.becomeFirstResponder() else { return false }
+        updateFocus()
+        return true
+    }
+
+    override func resignFirstResponder() -> Bool {
+        guard super.resignFirstResponder() else { return false }
+        updateFocus()
+        return true
+    }
+
+    /// Wait for AppKit to finish changing responders. A retry can detach the old editor first.
+    private func updateFocus() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let window else { return }
+            onFocusChange?(window.isKeyWindow && window.firstResponder === self)
         }
     }
 

@@ -3,8 +3,11 @@ import SwiftUI
 /// Displays pause status and restart controls alongside the platform's text editor.
 struct InputPanel: View {
     @Environment(\.practicePanelSpacing) private var panelSpacing
-    @Environment(\.appearsActive) private var appearsActive
+    #if os(macOS)
+    @State private var isEditorFocused = false
+    #else
     @FocusState private var isEditorFocused: Bool
+    #endif
     let session: PracticeSession
     let attemptID: Int
     let onLoadPassage: (String) -> Void
@@ -32,16 +35,15 @@ struct InputPanel: View {
             }
             .font(.subheadline.weight(.medium))
             editor
-                .focused($isEditorFocused)
                 .frame(minHeight: 64, maxHeight: .infinity)
         }
-        .applyPracticePanelStyle(isFocused: appearsActive && isEditorFocused && !session.isCompleted)
+        .applyPracticePanelStyle(isFocused: isEditorFocused && !session.isCompleted)
     }
 
     @ViewBuilder
     private var editor: some View {
         #if os(macOS)
-        TypingInputView(session: session, onLoad: onLoadPassage)
+        TypingInputView(session: session, isFocused: $isEditorFocused, onLoad: onLoadPassage)
             .id(attemptID)
         #else
         TextEditor(
@@ -54,6 +56,7 @@ struct InputPanel: View {
                 }
             )
         )
+        .focused($isEditorFocused)
         .font(.title)
         .scrollContentBackground(.hidden)
         .disabled(session.isCompleted)

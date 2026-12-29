@@ -47,20 +47,20 @@ extension EnvironmentValues {
 }
 
 extension View {
-    func applyPracticePanelStyle(isInput: Bool = false) -> some View {
-        modifier(PracticePanel(isInput: isInput))
+    func applyPracticePanelStyle(isFocused: Bool = false) -> some View {
+        modifier(PracticePanel(isFocused: isFocused))
     }
 }
 
 private struct PracticePanel: ViewModifier {
-    let isInput: Bool
+    let isFocused: Bool
     @Environment(\.practicePanelSpacing) private var panelSpacing
     @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         let fill = scheme == .dark ? Color(red: 0.145, green: 0.157, blue: 0.18) : .white
-        let border = isInput ? Color.accentColor.opacity(0.45) : Color.primary.opacity(0.06)
+        let border = isFocused ? Color.accentColor.opacity(0.45) : Color.primary.opacity(0.06)
         content
             .padding(.horizontal, AppTheme.panelHorizontalPadding)
             .padding(.vertical, panelSpacing)

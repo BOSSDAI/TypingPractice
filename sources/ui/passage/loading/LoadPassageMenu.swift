@@ -11,8 +11,9 @@ struct LoadPassageMenu: View {
         } label: {
             Label("载文", systemImage: "doc.badge.plus")
         }
-        .buttonStyle(PanelActionStyle())
+        .buttonStyle(PanelActionStyle(layout: .menu))
         .fixedSize()
+        .help("载文")
         .popover(isPresented: $isPassageOptionsPresented, arrowEdge: .bottom) {
             VStack(alignment: .leading, spacing: 0) {
                 PassageOption(title: "打开写字板", systemImage: "square.and.pencil") {

@@ -10,7 +10,7 @@ struct PassagePanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: min(10, panelSpacing)) {
-            HStack(alignment: .firstTextBaseline) {
+            HStack {
                 Label("原文", systemImage: "book")
                     .font(AppTheme.panelTitleFont)
                     .foregroundStyle(.secondary)
@@ -47,10 +47,10 @@ struct PassagePanel: View {
                     .fixedSize()
             }
             Button("乱序", systemImage: "shuffle", action: workspace.shufflePassage)
-                .buttonStyle(PanelActionStyle(showsChevron: false))
+                .buttonStyle(PanelActionStyle(layout: .action))
                 .fixedSize()
                 .disabled(!session.passage.canShuffle)
-                .help("打乱字和标点并重新开始练习")
+                .help("乱序并重新开始练习")
         }
     }
 }

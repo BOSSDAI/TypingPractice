@@ -9,7 +9,7 @@ struct OnlinePassageCategoryButton: View {
         Button(selectionLabel, systemImage: "line.3.horizontal.decrease") {
             isPresented.toggle()
         }
-        .buttonStyle(PanelActionStyle())
+        .buttonStyle(PanelActionStyle(layout: .titledMenu))
         .help("选择文章类别")
         .popover(isPresented: $isPresented, arrowEdge: .bottom) {
             OnlinePassageCategories(picker: picker)

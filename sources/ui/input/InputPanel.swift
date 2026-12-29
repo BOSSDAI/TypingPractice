@@ -15,7 +15,7 @@ struct InputPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: min(10, panelSpacing)) {
-            HStack(alignment: .firstTextBaseline) {
+            HStack {
                 Label("输入", systemImage: "keyboard")
                     .font(AppTheme.panelTitleFont)
                     .foregroundStyle(Color.accentColor)
@@ -30,8 +30,9 @@ struct InputPanel: View {
                 }
                 #endif
                 Button("重打", systemImage: "arrow.counterclockwise", action: onRestartAttempt)
-                    .buttonStyle(PanelActionStyle(showsChevron: false))
+                    .buttonStyle(PanelActionStyle(layout: .action))
                     .fixedSize()
+                    .help("重打（⌘R）")
             }
             .font(.subheadline.weight(.medium))
             editor

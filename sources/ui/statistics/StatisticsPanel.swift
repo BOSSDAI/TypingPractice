@@ -39,7 +39,7 @@ private struct StatisticsHeader: View {
     @Binding var showsOptions: Bool
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
+        HStack {
             Label("统计", systemImage: "chart.bar")
                 .font(AppTheme.panelTitleFont)
                 .foregroundStyle(.secondary)
@@ -51,8 +51,9 @@ private struct StatisticsHeader: View {
             Button("数据", systemImage: "slider.horizontal.3") {
                 showsOptions.toggle()
             }
-            .buttonStyle(PanelActionStyle())
+            .buttonStyle(PanelActionStyle(layout: .menu))
             .fixedSize()
+            .help("选择统计数据")
             .popover(isPresented: $showsOptions, arrowEdge: .bottom) {
                 MetricPicker(selection: $selection)
             }

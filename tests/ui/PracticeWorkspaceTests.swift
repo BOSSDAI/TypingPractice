@@ -1,0 +1,61 @@
+import Testing
+
+@testable import TypingPractice
+
+@MainActor
+struct PracticeWorkspaceTests {
+    @Test("Pause and resume are available only during an unfinished attempt")
+    func enablePauseDuringAttempt() {
+        let workspace = PracticeWorkspace()
+        workspace.loadPassage("练习")
+        #expect(!workspace.canTogglePause)
+
+        workspace.session.updateCommittedText("练")
+
+        #expect(workspace.canTogglePause)
+
+        workspace.session.togglePause()
+
+        #expect(workspace.canTogglePause)
+
+        workspace.session.togglePause()
+        workspace.session.updateCommittedText("练习")
+
+        #expect(!workspace.canTogglePause)
+    }
+
+    @Test("Retry keeps the shuffled order and restore returns to the original passage")
+    func restartShuffledAttempt() {
+        let workspace = PracticeWorkspace()
+        workspace.loadPassage("甲乙")
+        workspace.shufflePassage()
+        let shuffledAttempt = workspace.attemptID
+        workspace.session.updateCommittedText("乙")
+
+        workspace.restartAttempt()
+
+        #expect(workspace.session.passage.text == "乙甲")
+        #expect(workspace.session.committedText.isEmpty)
+        #expect(workspace.attemptID == shuffledAttempt + 1)
+
+        workspace.restoreOriginalOrder()
+
+        #expect(workspace.session.passage.text == "甲乙")
+        #expect(!workspace.session.passage.isShuffled)
+        #expect(workspace.attemptID == shuffledAttempt + 2)
+    }
+
+    @Test("Unavailable ordering commands leave the current attempt intact")
+    func ignoreUnavailableOrderingCommands() {
+        let workspace = PracticeWorkspace()
+        workspace.loadPassage("甲甲")
+        workspace.session.updateCommittedText("甲")
+        let attempt = workspace.attemptID
+
+        workspace.shufflePassage()
+        workspace.restoreOriginalOrder()
+
+        #expect(workspace.session.committedText == "甲")
+        #expect(workspace.attemptID == attempt)
+    }
+}

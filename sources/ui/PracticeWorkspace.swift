@@ -1,0 +1,52 @@
+import Observation
+
+/// Owns the exercise and controls shared by a single window and its menu commands.
+@Observable
+final class PracticeWorkspace {
+    var passageDialog: PassageDialog?
+    var showsMetricPicker = false
+    private(set) var session = PracticeSession(
+        passageText: PracticeConfiguration.initialPassageText)
+    /// Give the editor a new ID on each retry to clear its text and undo history.
+    private(set) var attemptID = 0
+
+    var canTogglePause: Bool {
+        session.isRunning || session.isPaused
+    }
+
+    /// Ignores blank clipboard text so the current exercise stays open.
+    ///
+    /// - Parameter passageText: The clipboard text before cleaning up line breaks.
+    func loadPassage(_ passageText: String) {
+        guard !passageText.allSatisfy(\.isWhitespace) else {
+            return
+        }
+        startSession(PracticeSession(passageText: passageText))
+    }
+
+    /// Replaces the session and resets the editor's text, undo history, and scroll position.
+    ///
+    /// - Parameter newSession: The session prepared for the newly loaded passage.
+    func startSession(_ newSession: PracticeSession) {
+        session = newSession
+        attemptID += 1
+    }
+
+    /// Clears the input and score without changing the current character order.
+    func restartAttempt() {
+        session.restartAttempt()
+        attemptID += 1
+    }
+
+    /// Starts a new exercise with the same passage and a different character order.
+    func shufflePassage() {
+        guard session.passage.canShuffle else { return }
+        startSession(PracticeSession(passage: session.passage.shufflingCharacters()))
+    }
+
+    /// Returns to the source text and clears the shuffled attempt.
+    func restoreOriginalOrder() {
+        guard session.passage.isShuffled else { return }
+        startSession(PracticeSession(passage: session.passage.restoringOriginalOrder()))
+    }
+}

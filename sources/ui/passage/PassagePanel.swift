@@ -4,9 +4,9 @@ import SwiftUI
 struct PassagePanel: View {
     @Environment(\.practicePanelSpacing) private var panelSpacing
     @State private var showsPageTurnHint = false
-    let session: PracticeSession
-    let attemptID: Int
-    let onStartSession: (PracticeSession) -> Void
+    let workspace: PracticeWorkspace
+
+    private var session: PracticeSession { workspace.session }
 
     var body: some View {
         VStack(alignment: .leading, spacing: min(10, panelSpacing)) {
@@ -23,7 +23,7 @@ struct PassagePanel: View {
                 LoadPassageMenu()
             }
             .font(.subheadline.weight(.medium))
-            PassageTextView(session: session, attemptID: attemptID)
+            PassageTextView(session: session, attemptID: workspace.attemptID)
                 .onPreferenceChange(PassagePageTurnHint.self) { showsPageTurnHint = $0 }
             passageFooter
         }
@@ -35,13 +35,10 @@ struct PassagePanel: View {
         HStack(spacing: 12) {
             Spacer()
             if session.passage.isShuffled {
-                Button("恢复原序") {
-                    onStartSession(
-                        PracticeSession(passage: session.passage.restoringOriginalOrder()))
-                }
-                .buttonStyle(.borderless)
-                .controlSize(.small)
-                .help("恢复最初的字序并重新开始练习")
+                Button("恢复原序", action: workspace.restoreOriginalOrder)
+                    .buttonStyle(.borderless)
+                    .controlSize(.small)
+                    .help("恢复最初的字序并重新开始练习")
             }
             if showsPageTurnHint {
                 Label("下一行自动翻页", systemImage: "chevron.down.2")
@@ -49,21 +46,20 @@ struct PassagePanel: View {
                     .foregroundStyle(.tint)
                     .fixedSize()
             }
-            Button("乱序", systemImage: "shuffle") {
-                onStartSession(PracticeSession(passage: session.passage.shufflingCharacters()))
-            }
-            .buttonStyle(PanelActionStyle(showsChevron: false))
-            .fixedSize()
-            .disabled(!session.passage.canShuffle)
-            .help("打乱字和标点并重新开始练习")
+            Button("乱序", systemImage: "shuffle", action: workspace.shufflePassage)
+                .buttonStyle(PanelActionStyle(showsChevron: false))
+                .fixedSize()
+                .disabled(!session.passage.canShuffle)
+                .help("打乱字和标点并重新开始练习")
         }
     }
 }
 
 #if DEBUG
 #Preview("Passage Panel") {
-    @Previewable @State var session = PracticeSession.makePreviewSession()
-    PassagePanel(session: session, attemptID: 0) { session = $0 }
+    @Previewable @State var workspace = PracticeWorkspace()
+    PassagePanel(workspace: workspace)
+        .onAppear { workspace.startSession(.makePreviewSession()) }
         .padding()
         .frame(width: 720)
 }

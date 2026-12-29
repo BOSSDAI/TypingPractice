@@ -24,6 +24,7 @@ import SwiftUI
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)
         .defaultSize(WindowConfiguration.defaultSize)
+        .commands { PracticeCommands() }
         #endif
     }
 }

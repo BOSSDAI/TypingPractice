@@ -3,32 +3,31 @@ import SwiftUI
 /// Shows the current exercise, progress, and text editor.
 struct PracticeView: View {
     @Environment(\.colorScheme) private var colorScheme
-    @State private var passageDialog: PassageDialog?
-    @State private var session = PracticeSession(
-        passageText: PracticeConfiguration.initialPassageText)
-    /// Give the editor a new ID on each retry to clear its text and undo history.
-    @State private var attemptID = 0
+    @State private var workspace = PracticeWorkspace()
 
     var body: some View {
         #if os(macOS)
         GeometryReader { geometry in
-            workspace(
+            panels(
                 panelSpacing: AppTheme.panelSpacing(for: geometry.size.height),
                 horizontalMargin: AppTheme.horizontalMargin(for: geometry.size.width),
-                topMargin: AppTheme.topMargin(contentOriginY: geometry.frame(in: .global).minY))
+                topMargin: AppTheme.topMargin(contentOriginY: geometry.frame(in: .global).minY)
+            )
             .environment(\.practiceWindowSize, geometry.size)
         }
         .frame(
             minWidth: WindowConfiguration.minimumSize.width,
-            minHeight: WindowConfiguration.minimumSize.height)
+            minHeight: WindowConfiguration.minimumSize.height
+        )
+        .focusedSceneValue(workspace.passageDialog == nil ? workspace : nil)
         #else
-        workspace(
+        panels(
             panelSpacing: AppTheme.panelSpacing, horizontalMargin: AppTheme.minimumHorizontalMargin,
             topMargin: AppTheme.topMargin)
         #endif
     }
 
-    private func workspace(panelSpacing: CGFloat, horizontalMargin: CGFloat, topMargin: CGFloat)
+    private func panels(panelSpacing: CGFloat, horizontalMargin: CGFloat, topMargin: CGFloat)
         -> some View
     {
         VStack(spacing: 0) {
@@ -36,13 +35,13 @@ struct PracticeView: View {
             Spacer(minLength: 8)
                 .frame(maxHeight: topMargin)
                 .layoutPriority(1)
-            StatisticsPanel(session: session)
+            StatisticsPanel(session: workspace.session, showsOptions: $workspace.showsMetricPicker)
                 .padding(.bottom, panelSpacing)
             PracticePanelLayout(spacing: panelSpacing) {
-                PassagePanel(session: session, attemptID: attemptID, onStartSession: startSession)
+                PassagePanel(workspace: workspace)
                 InputPanel(
-                    session: session, attemptID: attemptID,
-                    onLoadPassage: loadPassage, onRestartAttempt: restartAttempt
+                    session: workspace.session, attemptID: workspace.attemptID,
+                    onLoadPassage: workspace.loadPassage, onRestartAttempt: workspace.restartAttempt
                 )
             }
             Spacer(minLength: 16)
@@ -56,33 +55,9 @@ struct PracticeView: View {
         .background(AppTheme.resolveCanvasColor(for: colorScheme).ignoresSafeArea())
         .modifier(
             PassageDialogPresenter(
-                selection: $passageDialog, currentPassageText: session.passage.originalText,
-                onStartSession: startSession))
-    }
-
-    // MARK: - Session Control
-
-    /// Ignores blank clipboard text so the current exercise stays open.
-    ///
-    /// - Parameter passageText: The clipboard text before cleaning up line breaks.
-    private func loadPassage(_ passageText: String) {
-        guard !passageText.allSatisfy(\.isWhitespace) else {
-            return
-        }
-        startSession(PracticeSession(passageText: passageText))
-    }
-
-    /// Replaces the session and resets the editor's text, undo history, and scroll position.
-    ///
-    /// - Parameter newSession: The session prepared for the newly loaded passage.
-    private func startSession(_ newSession: PracticeSession) {
-        session = newSession
-        attemptID += 1
-    }
-
-    private func restartAttempt() {
-        session.restartAttempt()
-        attemptID += 1
+                selection: $workspace.passageDialog,
+                currentPassageText: workspace.session.passage.originalText,
+                onStartSession: workspace.startSession))
     }
 }
 

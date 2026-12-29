@@ -4,6 +4,7 @@ import SwiftUI
 struct StatisticsPanel: View {
     @Environment(\.practicePanelSpacing) private var panelSpacing
     let session: PracticeSession
+    @Binding var showsOptions: Bool
     @AppStorage("practice.visibleMetrics") private var legacyVisibilityMask =
         PracticeMetric.defaultVisibilityMask
     @AppStorage("practice.metricOrder") private var savedSelection: MetricSelection?
@@ -17,7 +18,8 @@ struct StatisticsPanel: View {
     var body: some View {
         let metrics = selection.wrappedValue.visible
         VStack(alignment: .leading, spacing: min(12, panelSpacing)) {
-            StatisticsHeader(isCompleted: session.isCompleted, selection: selection)
+            StatisticsHeader(
+                isCompleted: session.isCompleted, selection: selection, showsOptions: $showsOptions)
             if !metrics.isEmpty {
                 MetricGrid(session: session, metrics: metrics)
                 Divider()
@@ -34,7 +36,7 @@ struct StatisticsPanel: View {
 private struct StatisticsHeader: View {
     let isCompleted: Bool
     @Binding var selection: MetricSelection
-    @State private var showsOptions = false
+    @Binding var showsOptions: Bool
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
@@ -198,13 +200,17 @@ private struct PassageProgress: View {
 
 #if DEBUG
 #Preview("Completed Attempt Statistics") {
-    StatisticsPanel(session: PracticeSession.makeCompletedPreviewSession())
-        .padding()
-        .frame(width: 840)
+    @Previewable @State var showsOptions = false
+    StatisticsPanel(
+        session: PracticeSession.makeCompletedPreviewSession(), showsOptions: $showsOptions
+    )
+    .padding()
+    .frame(width: 840)
 }
 
 #Preview("Paused Attempt Statistics") {
-    StatisticsPanel(session: PracticeSession.makePreviewSession())
+    @Previewable @State var showsOptions = false
+    StatisticsPanel(session: PracticeSession.makePreviewSession(), showsOptions: $showsOptions)
         .padding()
         .frame(width: 840)
 }

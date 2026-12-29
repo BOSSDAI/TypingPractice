@@ -32,9 +32,6 @@ struct MetricPicker: View {
     }
 
     private func row(for metric: PracticeMetric, position: Int?) -> some View {
-        let visibility = Binding(
-            get: { selection.visible.contains(metric) },
-            set: { selection.setVisible($0, for: metric) })
         let canMove = position != nil && selection.visible.count > 1
         return HStack {
             HStack(spacing: 9) {
@@ -54,7 +51,7 @@ struct MetricPicker: View {
             #endif
             .accessibilityHidden(true)
 
-            Toggle(metric.title, isOn: visibility)
+            Toggle(metric.title, isOn: $selection.visibility(of: metric))
                 .labelsHidden()
                 .toggleStyle(.switch)
                 .controlSize(.small)

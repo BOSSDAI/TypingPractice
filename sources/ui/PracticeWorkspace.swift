@@ -4,7 +4,6 @@ import Observation
 @Observable
 final class PracticeWorkspace {
     var passageDialog: PassageDialog?
-    var showsMetricPicker = false
     var textSizeStep = 0
     static let textSizeSteps = -3...5
 

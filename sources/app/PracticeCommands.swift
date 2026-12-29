@@ -12,7 +12,7 @@ struct PracticeCommands: Commands {
 
     var body: some Commands {
         CommandMenu("统计") {
-            Button("选择统计数据…") { workspace?.showsMetricPicker = true }
+            StatisticsMenu()
                 .disabled(workspace == nil)
         }
 

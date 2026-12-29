@@ -4,22 +4,12 @@ import SwiftUI
 struct StatisticsPanel: View {
     @Environment(\.practicePanelSpacing) private var panelSpacing
     let session: PracticeSession
-    @Binding var showsOptions: Bool
-    @AppStorage("practice.visibleMetrics") private var legacyVisibilityMask =
-        PracticeMetric.defaultVisibilityMask
-    @AppStorage("practice.metricOrder") private var savedSelection: MetricSelection?
-
-    private var selection: Binding<MetricSelection> {
-        Binding(
-            get: { savedSelection ?? MetricSelection(visibilityMask: legacyVisibilityMask) },
-            set: { savedSelection = $0 })
-    }
+    private var preferences = MetricPreferences()
 
     var body: some View {
-        let metrics = selection.wrappedValue.visible
+        let metrics = preferences.selection.wrappedValue.visible
         VStack(alignment: .leading, spacing: min(12, panelSpacing)) {
-            StatisticsHeader(
-                isCompleted: session.isCompleted, selection: selection, showsOptions: $showsOptions)
+            StatisticsHeader(isCompleted: session.isCompleted, selection: preferences.selection)
             if !metrics.isEmpty {
                 MetricGrid(session: session, metrics: metrics)
                 Divider()
@@ -36,7 +26,7 @@ struct StatisticsPanel: View {
 private struct StatisticsHeader: View {
     let isCompleted: Bool
     @Binding var selection: MetricSelection
-    @Binding var showsOptions: Bool
+    @State private var showsOptions = false
 
     var body: some View {
         HStack {
@@ -201,17 +191,13 @@ private struct PassageProgress: View {
 
 #if DEBUG
 #Preview("Completed Attempt Statistics") {
-    @Previewable @State var showsOptions = false
-    StatisticsPanel(
-        session: PracticeSession.makeCompletedPreviewSession(), showsOptions: $showsOptions
-    )
-    .padding()
-    .frame(width: 840)
+    StatisticsPanel(session: PracticeSession.makeCompletedPreviewSession())
+        .padding()
+        .frame(width: 840)
 }
 
 #Preview("Paused Attempt Statistics") {
-    @Previewable @State var showsOptions = false
-    StatisticsPanel(session: PracticeSession.makePreviewSession(), showsOptions: $showsOptions)
+    StatisticsPanel(session: PracticeSession.makePreviewSession())
         .padding()
         .frame(width: 840)
 }

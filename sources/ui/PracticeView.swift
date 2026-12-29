@@ -36,7 +36,7 @@ struct PracticeView: View {
             Spacer(minLength: 8)
                 .frame(maxHeight: topMargin)
                 .layoutPriority(1)
-            StatisticsPanel(session: workspace.session, showsOptions: $workspace.showsMetricPicker)
+            StatisticsPanel(session: workspace.session)
                 .padding(.bottom, panelSpacing)
             PracticePanelLayout(spacing: panelSpacing) {
                 PassagePanel(workspace: workspace)

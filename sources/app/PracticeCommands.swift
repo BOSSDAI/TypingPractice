@@ -56,7 +56,9 @@ struct PracticeCommands: Commands {
             Button("恢复默认字号") { workspace?.textSizeStep = 0 }
                 .keyboardShortcut("0")
                 .disabled(textSizeStep == 0)
-            Divider()
+        }
+
+        CommandMenu("数据") {
             Button("选择统计数据…") { workspace?.showsMetricPicker = true }
                 .disabled(workspace == nil)
         }

@@ -1,6 +1,10 @@
 import SwiftUI
 
 @main struct TypingPracticeApp: App {
+    #if os(macOS)
+    @NSApplicationDelegateAdaptor(PracticeMenuBar.self) private var menuBar
+    #endif
+
     var body: some Scene {
         WindowGroup {
             #if os(macOS)

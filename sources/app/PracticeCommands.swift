@@ -7,6 +7,9 @@ struct PracticeCommands: Commands {
 
     private let projectURL = URL(string: "https://github.com/BOSSDAI/TypingPractice")!
 
+    private var textSizeStep: Int { workspace?.textSizeStep ?? 0 }
+    private let sizeRange = PracticeWorkspace.textSizeSteps
+
     var body: some Commands {
         CommandGroup(after: .newItem) {
             Divider()
@@ -44,6 +47,16 @@ struct PracticeCommands: Commands {
         }
 
         CommandGroup(after: .toolbar) {
+            Button("放大字号") { workspace?.textSizeStep += 1 }
+                .keyboardShortcut("+")
+                .disabled(workspace == nil || textSizeStep >= sizeRange.upperBound)
+            Button("缩小字号") { workspace?.textSizeStep -= 1 }
+                .keyboardShortcut("-")
+                .disabled(workspace == nil || textSizeStep <= sizeRange.lowerBound)
+            Button("恢复默认字号") { workspace?.textSizeStep = 0 }
+                .keyboardShortcut("0")
+                .disabled(textSizeStep == 0)
+            Divider()
             Button("选择统计数据…") { workspace?.showsMetricPicker = true }
                 .disabled(workspace == nil)
         }

@@ -12,6 +12,9 @@ struct PassageTextView: View {
     // Reserve room for the cursor line and its two neighbors.
     @ScaledMetric(relativeTo: .title) private var minimumPassageHeight: CGFloat = 108
 
+    #if os(macOS)
+    @Environment(\.practiceFont) private var practiceFont
+    #endif
     @Environment(\.colorScheme) private var colorScheme
     @State private var passageScrollPosition = ScrollPosition(edge: .top)
     @State private var pageBottom: CGFloat = 0
@@ -22,7 +25,11 @@ struct PassageTextView: View {
     var body: some View {
         ScrollView(.vertical) {
             highlightedPassageText
+                #if os(macOS)
+                .font(Font(practiceFont))
+                #else
                 .font(.title)
+                #endif
                 .lineSpacing(8)
                 .textRenderer(PassageRenderer())
                 .textSelection(.enabled)

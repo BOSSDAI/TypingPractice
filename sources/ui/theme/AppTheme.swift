@@ -9,6 +9,14 @@ enum AppTheme {
     static let maximumPanelWidth: CGFloat = 920
 
     #if os(macOS)
+    static let defaultPracticeFont = NSFont.preferredFont(forTextStyle: .title1)
+
+    /// Keeps the system title font at the default size and adjusts both text areas together.
+    static func practiceFont(sizeStep: Int) -> NSFont {
+        guard sizeStep != 0 else { return defaultPracticeFont }
+        return .systemFont(ofSize: defaultPracticeFont.pointSize + CGFloat(sizeStep) * 2)
+    }
+
     /// Measure from the window edge even when the toolbar stops reserving space in full screen.
     static func topMargin(contentOriginY: CGFloat) -> CGFloat {
         let preferredTopInset: CGFloat = 72
@@ -43,6 +51,9 @@ enum AppTheme {
 }
 
 extension EnvironmentValues {
+    #if os(macOS)
+    @Entry var practiceFont: NSFont = AppTheme.defaultPracticeFont
+    #endif
     @Entry var practicePanelSpacing: CGFloat = AppTheme.panelSpacing
 }
 

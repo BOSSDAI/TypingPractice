@@ -19,7 +19,7 @@ struct TypingInputView: NSViewRepresentable {
             editor.isRichText = false
             // Match the leading edge of the SwiftUI passage text.
             editor.textContainer?.lineFragmentPadding = 0
-            editor.font = .preferredFont(forTextStyle: .title1)
+            editor.font = context.environment.practiceFont
             editor.delegate = context.coordinator
             editor.textStorage?.delegate = context.coordinator
             editor.setAccessibilityLabel(String(localized: "跟打输入区"))
@@ -30,6 +30,9 @@ struct TypingInputView: NSViewRepresentable {
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         guard let editor = scrollView.documentView as? TypingTextView else {
             return
+        }
+        if editor.font != context.environment.practiceFont {
+            editor.font = context.environment.practiceFont
         }
         editor.setPracticeEnabled(context.environment.isEnabled)
         editor.isEditable = editor.isSelectable && !session.isCompleted && !session.isPaused

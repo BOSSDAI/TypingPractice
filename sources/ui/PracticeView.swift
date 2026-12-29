@@ -19,6 +19,7 @@ struct PracticeView: View {
             minWidth: WindowConfiguration.minimumSize.width,
             minHeight: WindowConfiguration.minimumSize.height
         )
+        .environment(\.practiceFont, AppTheme.practiceFont(sizeStep: workspace.textSizeStep))
         .focusedSceneValue(workspace.passageDialog == nil ? workspace : nil)
         #else
         panels(

@@ -79,6 +79,33 @@ struct PracticeWindowTests {
         #expect(window.firstResponder === editor)
     }
 
+    @Test("Adjusting the practice font preserves the editor, input and selection")
+    func resizePracticeText() throws {
+        let session = PracticeSession(passageText: "练习字号")
+        func input(sizeStep: Int) -> some View {
+            TypingInputView(session: session) { _ in }
+                .environment(\.practiceFont, AppTheme.practiceFont(sizeStep: sizeStep))
+        }
+        let controller = NSHostingController(rootView: input(sizeStep: 0))
+        let window = NSWindow(contentViewController: controller)
+        window.orderBack(nil)
+        defer { window.orderOut(nil) }
+        let editor = try #require(window.firstResponder as? TypingTextView)
+        let originalFont = try #require(editor.font)
+        editor.insertText("练习", replacementRange: NSRange(location: NSNotFound, length: 0))
+        let selection = NSRange(location: 1, length: 0)
+        editor.setSelectedRange(selection)
+
+        controller.rootView = input(sizeStep: 1)
+        controller.view.layoutSubtreeIfNeeded()
+
+        #expect(editor.font?.pointSize == originalFont.pointSize + 2)
+        #expect(window.firstResponder === editor)
+        #expect(editor.selectedRange() == selection)
+        #expect(editor.string == "练习")
+        #expect(session.committedText == "练习")
+    }
+
     @Test("The smallest window keeps the entire editor visible", arguments: [false, true])
     func fitSmallWindow(showAllMetrics: Bool) throws {
         let suite = "PracticeWindowTests-\(UUID().uuidString)"

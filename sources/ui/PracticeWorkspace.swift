@@ -5,6 +5,9 @@ import Observation
 final class PracticeWorkspace {
     var passageDialog: PassageDialog?
     var showsMetricPicker = false
+    var textSizeStep = 0
+    static let textSizeSteps = -3...5
+
     private(set) var session = PracticeSession(
         passageText: PracticeConfiguration.initialPassageText)
     /// Give the editor a new ID on each retry to clear its text and undo history.

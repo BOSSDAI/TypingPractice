@@ -1,8 +1,14 @@
 import Observation
 
+enum PracticeSection {
+    case practice
+    case mistakeBook
+}
+
 /// Owns the exercise and controls shared by a single window and its menu commands.
 @Observable
 final class PracticeWorkspace {
+    private(set) var section: PracticeSection = .practice
     var passageDialog: PassageDialog?
     var textSizeStep = 0
     static let textSizeSteps = -3...5
@@ -14,6 +20,15 @@ final class PracticeWorkspace {
 
     var canTogglePause: Bool {
         session.isRunning || session.isPaused
+    }
+
+    /// Pauses an active attempt until the user returns and starts typing again.
+    func selectSection(_ section: PracticeSection) {
+        guard passageDialog == nil, self.section != section else { return }
+        if section == .mistakeBook, session.isRunning {
+            session.togglePause()
+        }
+        self.section = section
     }
 
     /// Ignores blank clipboard text so the current exercise stays open.

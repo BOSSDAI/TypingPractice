@@ -145,6 +145,84 @@ struct PracticeWindowTests {
         #expect(session.committedText == "练习")
     }
 
+    @Test("Returning from the mistake book restores the same editor and paused attempt")
+    func returnFromMistakeBook() throws {
+        let controller = NSHostingController(rootView: PracticeView())
+        let window = NSWindow(contentViewController: controller)
+        window.setContentSize(WindowConfiguration.defaultSize)
+        window.orderBack(nil)
+        defer { window.orderOut(nil) }
+        let editor = try #require(window.firstResponder as? TypingTextView)
+        let session = try #require(editor.session)
+        editor.insertText("练习", replacementRange: NSRange(location: NSNotFound, length: 0))
+        let selection = NSRange(location: 1, length: 0)
+        editor.setSelectedRange(selection)
+        try #require(session.isRunning)
+
+        try pressShortcut("2", keyCode: 19, in: window)
+
+        #expect(session.isPaused)
+        #expect(!editor.acceptsFirstResponder)
+        #expect(window.firstResponder !== editor)
+
+        try pressShortcut("1", keyCode: 18, in: window)
+
+        #expect(window.firstResponder === editor)
+        #expect(session.isPaused)
+        #expect(editor.string == "练习")
+        #expect(editor.selectedRange() == selection)
+        #expect(session.committedText == "练习")
+    }
+
+    @Test("Collapsing the sidebar widens the editor without taking keyboard focus")
+    func collapseSidebar() async throws {
+        let controller = NSHostingController(rootView: PracticeView())
+        let window = NSWindow(contentViewController: controller)
+        window.setContentSize(WindowConfiguration.minimumSize)
+        window.orderBack(nil)
+        defer { window.orderOut(nil) }
+        controller.view.layoutSubtreeIfNeeded()
+        let editor = try #require(window.firstResponder as? TypingTextView)
+        let input = try #require(editor.enclosingScrollView)
+        let originalWidth = input.bounds.width
+        let windowWidth = WindowConfiguration.minimumSize.width
+        let widthGain =
+            PracticeSidebar.width(isExpanded: true, windowWidth: windowWidth)
+            - PracticeSidebar.width(isExpanded: false, windowWidth: windowWidth)
+
+        func waitForWidth(_ width: CGFloat) async throws {
+            let deadline = ContinuousClock.now + .seconds(2)
+            while input.bounds.width != width && ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(16))
+            }
+            #expect(input.bounds.width == width)
+        }
+
+        try pressShortcut("s", keyCode: 1, modifiers: [.command, .control], in: window)
+
+        try await waitForWidth(originalWidth + widthGain)
+        #expect(input.bounds.width > originalWidth)
+        #expect(window.firstResponder === editor)
+
+        try pressShortcut("s", keyCode: 1, modifiers: [.command, .control], in: window)
+
+        try await waitForWidth(originalWidth)
+        #expect(window.firstResponder === editor)
+    }
+
+    private func pressShortcut(
+        _ key: String, keyCode: UInt16, modifiers: NSEvent.ModifierFlags = .command,
+        in window: NSWindow
+    ) throws {
+        let event = try #require(
+            NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0,
+                windowNumber: window.windowNumber, context: nil, characters: key,
+                charactersIgnoringModifiers: key, isARepeat: false, keyCode: keyCode))
+        try #require(window.performKeyEquivalent(with: event))
+        window.contentView?.layoutSubtreeIfNeeded()
+    }
+
     @Test("The smallest window keeps the entire editor visible", arguments: [false, true])
     func fitSmallWindow(showAllMetrics: Bool) throws {
         let suite = "PracticeWindowTests-\(UUID().uuidString)"

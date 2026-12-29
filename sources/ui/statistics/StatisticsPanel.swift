@@ -4,6 +4,7 @@ import SwiftUI
 struct StatisticsPanel: View {
     @Environment(\.practicePanelSpacing) private var panelSpacing
     let session: PracticeSession
+    var compactMetrics = false
     private var preferences = MetricPreferences()
 
     var body: some View {
@@ -11,7 +12,7 @@ struct StatisticsPanel: View {
         VStack(alignment: .leading, spacing: min(12, panelSpacing)) {
             StatisticsHeader(isCompleted: session.isCompleted, selection: preferences.selection)
             if !metrics.isEmpty {
-                MetricGrid(session: session, metrics: metrics)
+                MetricGrid(session: session, metrics: metrics, compact: compactMetrics)
                 Divider()
             }
             PassageProgress(
@@ -56,21 +57,28 @@ private struct StatisticsHeader: View {
 private struct MetricGrid: View {
     let session: PracticeSession
     let metrics: [PracticeMetric]
+    let compact: Bool
+
+    // Keep all twelve metrics in two rows even with the sidebar open.
+    private var columns: [GridItem] {
+        if compact {
+            return Array(
+                repeating: GridItem(.flexible(), spacing: 8, alignment: .leading), count: 6)
+        }
+        return [GridItem(.adaptive(minimum: 83), spacing: 12, alignment: .leading)]
+    }
+
     private static let refreshInterval: TimeInterval = 1.0 / 30
 
     var body: some View {
+        let columns = self.columns
         let isCompleted = session.isCompleted
         TimelineView(
             .animation(minimumInterval: Self.refreshInterval, paused: !session.isRunning)
         ) {
             _ in
             let stats = session.makeStatisticsSnapshot()
-            LazyVGrid(
-                columns: [
-                    GridItem(.adaptive(minimum: 83), spacing: 12, alignment: .leading)
-                ],
-                alignment: .leading, spacing: 12
-            ) {
+            LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
                 ForEach(metrics, id: \.self) { metric in
                     let formattedValue = metric.formatValue(stats)
                     if metric.shouldShowGraphButton(isCompleted: isCompleted) {

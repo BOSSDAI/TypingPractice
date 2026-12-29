@@ -4,6 +4,30 @@ import Testing
 
 @MainActor
 struct PracticeWorkspaceTests {
+    @Test("The workspace opens in practice and cannot navigate away from a passage dialog")
+    func keepPassageDialogActive() {
+        let workspace = PracticeWorkspace()
+        workspace.passageDialog = .builtIn
+
+        workspace.selectSection(.mistakeBook)
+
+        #expect(workspace.section == .practice)
+        #expect(workspace.passageDialog == .builtIn)
+    }
+
+    @Test("Visiting the mistake book preserves an existing pause")
+    func preserveManualPause() {
+        let workspace = PracticeWorkspace()
+        workspace.loadPassage("练习")
+        workspace.session.updateCommittedText("练")
+        workspace.session.togglePause()
+
+        workspace.selectSection(.mistakeBook)
+        workspace.selectSection(.practice)
+
+        #expect(workspace.session.isPaused)
+    }
+
     @Test("Pause and resume are available only during an unfinished attempt")
     func enablePauseDuringAttempt() {
         let workspace = PracticeWorkspace()

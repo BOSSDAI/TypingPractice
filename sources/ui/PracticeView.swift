@@ -1,18 +1,45 @@
 import SwiftUI
 
-/// Shows the current exercise, progress, and text editor.
+/// Keeps the current exercise mounted while the user browses the mistake book.
 struct PracticeView: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var workspace = PracticeWorkspace()
+    @State private var isSidebarExpanded = true
 
     var body: some View {
         #if os(macOS)
         GeometryReader { geometry in
-            panels(
-                panelSpacing: AppTheme.panelSpacing(for: geometry.size.height),
-                horizontalMargin: AppTheme.horizontalMargin(for: geometry.size.width),
-                topMargin: AppTheme.topMargin(contentOriginY: geometry.frame(in: .global).minY)
-            )
+            let sidebarWidth = PracticeSidebar.width(
+                isExpanded: isSidebarExpanded, windowWidth: geometry.size.width)
+            let contentWidth = geometry.size.width - sidebarWidth
+            let topMargin = AppTheme.topMargin(contentOriginY: geometry.frame(in: .global).minY)
+            let showsPractice = workspace.section == .practice
+
+            HStack(spacing: 0) {
+                PracticeSidebar(
+                    workspace: workspace, isExpanded: $isSidebarExpanded, topMargin: topMargin
+                )
+                .frame(width: sidebarWidth)
+
+                ZStack {
+                    panels(
+                        panelSpacing: AppTheme.panelSpacing(for: geometry.size.height),
+                        horizontalMargin: AppTheme.horizontalMargin(for: contentWidth),
+                        topMargin: topMargin,
+                        compactMetrics: contentWidth < WindowConfiguration.minimumSize.width
+                    )
+                    .opacity(showsPractice ? 1 : 0)
+                    .disabled(!showsPractice)
+                    .allowsHitTesting(showsPractice)
+                    .accessibilityHidden(!showsPractice)
+
+                    if !showsPractice {
+                        ContentUnavailableView("暂无错题", systemImage: "text.book.closed")
+                    }
+                }
+            }
+            .background(AppTheme.resolveCanvasColor(for: colorScheme).ignoresSafeArea())
+            .modifier(dialogPresenter)
             .environment(\.practiceWindowSize, geometry.size)
         }
         .frame(
@@ -20,23 +47,35 @@ struct PracticeView: View {
             minHeight: WindowConfiguration.minimumSize.height
         )
         .environment(\.practiceFont, AppTheme.practiceFont(sizeStep: workspace.textSizeStep))
-        .focusedSceneValue(workspace.passageDialog == nil ? workspace : nil)
+        .focusedSceneValue(
+            workspace.section == .practice && workspace.passageDialog == nil ? workspace : nil)
         #else
         panels(
             panelSpacing: AppTheme.panelSpacing, horizontalMargin: AppTheme.minimumHorizontalMargin,
-            topMargin: AppTheme.topMargin)
+            topMargin: AppTheme.topMargin
+        )
+        .background(AppTheme.resolveCanvasColor(for: colorScheme).ignoresSafeArea())
+        .modifier(dialogPresenter)
         #endif
     }
 
-    private func panels(panelSpacing: CGFloat, horizontalMargin: CGFloat, topMargin: CGFloat)
-        -> some View
-    {
+    private var dialogPresenter: PassageDialogPresenter {
+        PassageDialogPresenter(
+            selection: $workspace.passageDialog,
+            currentPassageText: workspace.session.passage.originalText,
+            onStartSession: workspace.startSession)
+    }
+
+    private func panels(
+        panelSpacing: CGFloat, horizontalMargin: CGFloat, topMargin: CGFloat,
+        compactMetrics: Bool = false
+    ) -> some View {
         VStack(spacing: 0) {
             // Let the outer margins contract once the panels reach their minimum heights.
             Spacer(minLength: 8)
                 .frame(maxHeight: topMargin)
                 .layoutPriority(1)
-            StatisticsPanel(session: workspace.session)
+            StatisticsPanel(session: workspace.session, compactMetrics: compactMetrics)
                 .padding(.bottom, panelSpacing)
             PracticePanelLayout(spacing: panelSpacing) {
                 PassagePanel(workspace: workspace)
@@ -53,12 +92,6 @@ struct PracticeView: View {
         .frame(maxWidth: AppTheme.maximumPanelWidth)
         .padding(.horizontal, horizontalMargin)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(AppTheme.resolveCanvasColor(for: colorScheme).ignoresSafeArea())
-        .modifier(
-            PassageDialogPresenter(
-                selection: $workspace.passageDialog,
-                currentPassageText: workspace.session.passage.originalText,
-                onStartSession: workspace.startSession))
     }
 }
 

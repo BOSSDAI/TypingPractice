@@ -11,6 +11,11 @@ final class TypingTextView: NSTextView {
 
     // MARK: - Keyboard Focus
 
+    /// Pausing or leaving the editor mid-composition could turn unconfirmed input into plain text.
+    static var isComposingInKeyWindow: Bool {
+        (NSApp.keyWindow?.firstResponder as? TypingTextView)?.hasMarkedText() == true
+    }
+
     override var acceptsFirstResponder: Bool {
         isSelectable && super.acceptsFirstResponder
     }
@@ -53,7 +58,7 @@ final class TypingTextView: NSTextView {
         }
     }
 
-    /// Relinquishes keyboard and clipboard commands while a passage dialog is open.
+    /// Relinquishes keyboard and clipboard commands while the practice panels are inactive.
     ///
     /// - Parameter enabled: Whether the underlying practice workspace can receive input.
     func setPracticeEnabled(_ enabled: Bool) {

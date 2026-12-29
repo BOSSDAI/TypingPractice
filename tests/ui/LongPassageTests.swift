@@ -171,7 +171,14 @@ struct LongPassageTests {
     func preservePageTurnHintAcrossWidthChanges() async throws {
         var showsHint = false
         var viewport = CGRect.zero
+        var charactersPerLine = 0
         let view = PracticeView()
+            .onPreferenceChange(Text.LayoutKey.self) { layouts in
+                // This passage uses one glyph per character. Measure its actual wrapping.
+                guard let firstLine = layouts.first(where: { $0.layout.count > 3 })?.layout.first
+                else { return }
+                charactersPerLine = firstLine.reduce(0) { $0 + $1.count }
+            }
             .onPreferenceChange(PassagePageTurnHint.self) { showsHint = $0 }
             .onScrollGeometryChange(for: CGRect.self) {
                 $0.visibleRect
@@ -191,11 +198,12 @@ struct LongPassageTests {
         editor.onLoad?(passage)
         try await waitUntil {
             (window.firstResponder as? TypingTextView)?.session?.passage.text == passage
-                && viewport.height > 0
+                && viewport.height > 0 && charactersPerLine > 0
         }
         let session = try #require((window.firstResponder as? TypingTextView)?.session)
-        // At 680 pt the second line is halfway through after 41 characters.
-        session.updateCommittedText(String(passage.prefix(41)))
+        let narrowLineLength = charactersPerLine
+        let secondLineMidpoint = narrowLineLength + narrowLineLength / 2
+        session.updateCommittedText(String(passage.prefix(secondLineMidpoint)))
 
         try await waitUntil { showsHint }
         #expect(viewport.minY == 0)
@@ -205,10 +213,10 @@ struct LongPassageTests {
 
         try await waitUntil { viewport.width > initialViewportSize.width && showsHint }
         #expect(viewport.minY == 0)
-        #expect(session.cursorPosition == 41)
+        #expect(session.cursorPosition == secondLineMidpoint)
 
         // The cursor now sits in the first half of the wider line.
-        session.updateCommittedText(String(passage.prefix(48)))
+        session.updateCommittedText(String(passage.prefix(secondLineMidpoint + 1)))
         window.setContentSize(CGSize(width: wideSize.width, height: wideSize.height + 400))
 
         try await waitUntil { !showsHint && viewport.height > initialViewportSize.height }
@@ -217,7 +225,7 @@ struct LongPassageTests {
 
         try await waitUntil { viewport.size == initialViewportSize && showsHint }
 
-        session.updateCommittedText(String(passage.prefix(55)))
+        session.updateCommittedText(String(passage.prefix(2 * narrowLineLength + 1)))
 
         try await waitUntil { viewport.minY > 0 && !showsHint }
     }

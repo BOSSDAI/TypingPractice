@@ -11,6 +11,11 @@ struct PracticeCommands: Commands {
     private let sizeRange = PracticeWorkspace.textSizeSteps
 
     var body: some Commands {
+        CommandMenu("统计") {
+            Button("选择统计数据…") { workspace?.showsMetricPicker = true }
+                .disabled(workspace == nil)
+        }
+
         CommandGroup(replacing: .newItem) {
             Group {
                 Button("打开写字板…") { workspace?.passageDialog = .editor }
@@ -55,11 +60,6 @@ struct PracticeCommands: Commands {
             Button("恢复默认字号") { workspace?.textSizeStep = 0 }
                 .keyboardShortcut("0")
                 .disabled(textSizeStep == 0)
-        }
-
-        CommandMenu("数据") {
-            Button("选择统计数据…") { workspace?.showsMetricPicker = true }
-                .disabled(workspace == nil)
         }
 
         CommandGroup(replacing: .help) {

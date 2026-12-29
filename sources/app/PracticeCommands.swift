@@ -1,7 +1,7 @@
 #if os(macOS)
 import SwiftUI
 
-/// Routes application menu commands to the frontmost practice window.
+/// Routes application menu commands to the practice window.
 struct PracticeCommands: Commands {
     @FocusedValue(PracticeWorkspace.self) private var workspace
 
@@ -11,8 +11,7 @@ struct PracticeCommands: Commands {
     private let sizeRange = PracticeWorkspace.textSizeSteps
 
     var body: some Commands {
-        CommandGroup(after: .newItem) {
-            Divider()
+        CommandGroup(replacing: .newItem) {
             Group {
                 Button("打开写字板…") { workspace?.passageDialog = .editor }
                     .keyboardShortcut("o")

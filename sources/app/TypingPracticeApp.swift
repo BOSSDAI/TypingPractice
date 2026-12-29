@@ -3,11 +3,15 @@ import SwiftUI
 @main struct TypingPracticeApp: App {
     #if os(macOS)
     @NSApplicationDelegateAdaptor(PracticeMenuBar.self) private var menuBar
+
+    init() {
+        NSWindow.allowsAutomaticWindowTabbing = false
+    }
     #endif
 
     var body: some Scene {
-        WindowGroup {
-            #if os(macOS)
+        #if os(macOS)
+        Window("打着玩儿跟打器", id: "practice") {
             if #available(macOS 26, *) {
                 PracticeView()
                     .toolbar {
@@ -20,15 +24,15 @@ import SwiftUI
                 PracticeView()
                     .windowToolbarFullScreenVisibility(.onHover)
             }
-            #else
-            PracticeView()
-            #endif
         }
-        #if os(macOS)
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)
         .defaultSize(WindowConfiguration.defaultSize)
         .commands { PracticeCommands() }
+        #else
+        WindowGroup {
+            PracticeView()
+        }
         #endif
     }
 }

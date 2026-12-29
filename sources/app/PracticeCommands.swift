@@ -16,7 +16,9 @@ struct PracticeCommands: Commands {
                 .disabled(workspace == nil)
         }
 
-        CommandGroup(replacing: .newItem) {
+        CommandGroup(replacing: .newItem) {}
+
+        CommandMenu("载文") {
             Group {
                 Button("打开写字板…") { workspace?.passageDialog = .editor }
                     .keyboardShortcut("o")

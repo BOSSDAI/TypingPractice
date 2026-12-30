@@ -39,13 +39,29 @@ struct PassageHighlighterTests {
         session.updateCommittedText("清晨阳广")
 
         let text = highlighter.highlight(session)
+        let counts = PassageHighlighter.counts(in: session)
 
+        #expect(counts == [.correct: 1, .editedBeforeCommit: 1, .corrected: 1, .incorrect: 1])
         #expect(
             text.runs.map(\.backgroundColor) == [
                 highlighter.correct, highlighter.corrected, highlighter.editedBeforeCommit,
                 highlighter.incorrect, nil,
             ])
         #expect(session.makeStatisticsSnapshot().errorCount == 1)
+    }
+
+    @Test("Completed legend counts combine separate runs and count composed characters once")
+    func countHighlightsAfterCompletion() {
+        let session = PracticeSession(passageText: "👩‍💻清晨，阳光明媚")
+        session.updateCommittedText("👩‍💻青")
+        session.updateCommittedText("👩‍💻")
+        session.recordKeystroke(isBackspace: true, isComposing: true)
+        session.updateCommittedText("👩‍💻清晨")
+        session.updateCommittedText("👩‍💻清晨，阳光明妹")
+
+        let counts = PassageHighlighter.counts(in: session)
+
+        #expect(counts == [.correct: 5, .editedBeforeCommit: 1, .corrected: 1, .incorrect: 1])
     }
 
     @Test("A run spans line breaks and grapheme clusters, including after a deletion")
@@ -71,6 +87,7 @@ struct PassageHighlighterTests {
 
         let text = highlighter.highlight(session)
 
+        #expect(PassageHighlighter.counts(in: session) == [.correct: 3_000])
         #expect(text.runs.map(\.backgroundColor) == [highlighter.correct])
         #expect(text.characters.count == 3_000)
     }

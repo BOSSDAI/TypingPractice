@@ -33,14 +33,18 @@ struct PassagePanel: View {
 
     private var passageFooter: some View {
         HStack(spacing: 12) {
-            Spacer()
+            if session.isCompleted {
+                PassageLegend(counts: PassageHighlighter.counts(in: session))
+            }
+            Spacer(minLength: 0)
             if session.passage.isShuffled {
                 Button("恢复原序", action: workspace.restoreOriginalOrder)
                     .buttonStyle(.borderless)
                     .controlSize(.small)
+                    .fixedSize()
                     .help("恢复最初的字序并重新开始练习")
             }
-            if showsPageTurnHint {
+            if showsPageTurnHint && !session.isCompleted {
                 Label("下一行自动翻页", systemImage: "chevron.down.2")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.tint)

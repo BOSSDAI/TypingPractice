@@ -70,6 +70,18 @@ extension View {
 private struct PracticePanel: ViewModifier {
     let isFocused: Bool
     @Environment(\.practicePanelSpacing) private var panelSpacing
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.horizontal, AppTheme.panelHorizontalPadding)
+            .padding(.vertical, panelSpacing)
+            .modifier(PanelStyle(isFocused: isFocused))
+    }
+}
+
+/// Shared panel appearance. Each panel controls its own content insets.
+struct PanelStyle: ViewModifier {
+    var isFocused = false
     @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
@@ -77,8 +89,6 @@ private struct PracticePanel: ViewModifier {
         let fill = scheme == .dark ? Color(red: 0.145, green: 0.157, blue: 0.18) : .white
         let border = isFocused ? Color.accentColor.opacity(0.45) : Color.primary.opacity(0.06)
         content
-            .padding(.horizontal, AppTheme.panelHorizontalPadding)
-            .padding(.vertical, panelSpacing)
             .background {
                 shape.fill(fill)
                     .shadow(color: .black.opacity(0.085), radius: 7, y: 3)

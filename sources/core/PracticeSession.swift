@@ -45,6 +45,7 @@ final class PracticeSession {
 
     // Swift strings cannot look up a character by integer offset in constant time.
     private let passageCharacters: [Character]
+    private var mistakeClassifier = MistakeTermClassifier()
     private var adjustedStartTime: ContinuousClock.Instant?
     private var completionTime: ContinuousClock.Instant?
     private var pauseStartTime: ContinuousClock.Instant?
@@ -57,6 +58,13 @@ final class PracticeSession {
 
     var passageCharacterCount: Int {
         passageCharacters.count
+    }
+
+    /// Groups the highlighted mistakes by their final commits, using the passage spelling.
+    var mistakeTerms: [MistakeTerm] {
+        mistakeClassifier.classify(
+            in: passageCharacters,
+            mistakePositions: positionsEverIncorrect.union(positionsEditedBeforeCommit))
     }
 
     var isPaused: Bool {
@@ -118,6 +126,7 @@ final class PracticeSession {
         committedCharacterCount = 0
         correctCharacterCount = 0
         currentCorrectnessByPosition = []
+        mistakeClassifier = MistakeTermClassifier()
         positionsEverIncorrect.removeAll()
         positionsEditedBeforeCommit.removeAll()
         typingProgress.removeAll()
@@ -170,7 +179,9 @@ final class PracticeSession {
     ///   Leave out text the user has not yet confirmed in the IME.
     /// - Parameter timestamp: The edit time. It starts the timer if no key was recorded.
     func updateCommittedText(_ newText: String, at timestamp: ContinuousClock.Instant = .now) {
-        replaceCommittedSuffix(removing: committedCharacterCount, with: newText, at: timestamp)
+        replaceCommittedSuffix(
+            removing: committedCharacterCount, with: newText, unchangedTrailingCount: nil,
+            at: timestamp)
     }
 
     /// Scores a confirmed edit without scanning the untouched prefix.
@@ -178,9 +189,12 @@ final class PracticeSession {
     /// - Parameters:
     ///   - removedCharacterCount: Swift characters to remove from the end of the input.
     ///   - replacement: Confirmed text after the unchanged prefix, empty for a deletion.
+    ///   - unchangedTrailingCount: Untouched characters included at the end of the replacement.
+    ///     Pass nil for a text snapshot with no known edit boundaries.
     ///   - timestamp: When the edit was confirmed.
     func replaceCommittedSuffix(
         removing removedCharacterCount: Int, with replacement: String,
+        unchangedTrailingCount: Int? = 0,
         at timestamp: ContinuousClock.Instant = .now
     ) {
         guard !isCompleted, !isPaused else {
@@ -199,6 +213,13 @@ final class PracticeSession {
             committedText.removeLast(removedCharacterCount)
             committedText.append(contentsOf: replacement)
         }
+        let newCount = prefixCount + updatedSuffix.count
+        let changedRange = changedCharacterRange(
+            replacing: previousSuffix, with: updatedSuffix, at: prefixCount)
+        mistakeClassifier.recordCommit(
+            replacingSuffixOfLength: removedCharacterCount,
+            unchangedTrailingCount: unchangedTrailingCount,
+            changedRange: changedRange, totalCount: newCount)
         guard previousSuffix != updatedSuffix else {
             cursorPosition = currentCorrectnessByPosition.count
             return
@@ -206,11 +227,10 @@ final class PracticeSession {
         if adjustedStartTime == nil {
             adjustedStartTime = timestamp
         }
-        committedCharacterCount = prefixCount + updatedSuffix.count
+        committedCharacterCount = newCount
         updateCharacterCorrectness(from: prefixCount, with: updatedSuffix)
         cursorPosition = currentCorrectnessByPosition.count
-        scorePendingKeystrokes(
-            replacing: previousSuffix, with: updatedSuffix, at: prefixCount)
+        scorePendingKeystrokes(in: changedRange)
         if let adjustedStartTime {
             let progress = TypingProgress(
                 elapsedTime: adjustedStartTime.duration(to: timestamp),
@@ -246,18 +266,22 @@ final class PracticeSession {
         positionsEverIncorrect.formUnion(mistakes.lazy.map { firstPosition + $0 })
     }
 
-    /// Credit only the changed characters, excluding any unchanged text on either side.
-    private func scorePendingKeystrokes(
+    /// Finds the smallest changed run when only the old and new text are available.
+    private func changedCharacterRange(
         replacing previousSuffix: [Character], with updatedSuffix: [Character], at start: Int
-    ) {
-        guard pendingKeystrokeCount > 0 || editedPendingComposition else {
-            return
-        }
+    ) -> Range<Int> {
         let prefixLength = zip(previousSuffix, updatedSuffix).prefix(while: ==).count
         let oldEnd = previousSuffix.dropFirst(prefixLength).reversed()
         let newEnd = updatedSuffix.dropFirst(prefixLength).reversed()
         let suffixLength = zip(oldEnd, newEnd).prefix(while: ==).count
-        let changedRange = (start + prefixLength)..<(committedCharacterCount - suffixLength)
+        return (start + prefixLength)..<(start + updatedSuffix.count - suffixLength)
+    }
+
+    /// Credit only the changed characters, excluding any unchanged text on either side.
+    private func scorePendingKeystrokes(in changedRange: Range<Int>) {
+        guard pendingKeystrokeCount > 0 || editedPendingComposition else {
+            return
+        }
         // A single IME commit can cover a phrase. Exclude any unchanged trailing text.
         if editedPendingComposition {
             positionsEditedBeforeCommit.formUnion(

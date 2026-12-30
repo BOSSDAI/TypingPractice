@@ -120,8 +120,51 @@ struct TypingTextViewTests {
         editor.insertText("阳", replacementRange: selection)
 
         #expect(session.positionsEditedBeforeCommit == [1, 2])
+        #expect(
+            session.mistakeTerms == [
+                MistakeTerm(text: "清晨", range: 1..<3, mistakePositions: [1, 2])
+            ])
         #expect(session.makeStatisticsSnapshot().backspaceCount == 1)
         #expect(session.makeStatisticsSnapshot().errorCount == 0)
+    }
+
+    @Test(
+        "Only the final IME selection defines a correction between two multi-scalar characters",
+        arguments: [true, false])
+    func identifySelectedTerm(replacePhrase: Bool) {
+        let session = PracticeSession(passage: Passage(builtInText: "👩‍💻喜好𠮷春。"))
+        let editor = TypingTextView()
+        let coordinator = TypingInputView.Coordinator(session: session)
+        defer { _ = coordinator }
+        editor.session = session
+        editor.delegate = coordinator
+        editor.textStorage?.delegate = coordinator
+        let selection = NSRange(location: NSNotFound, length: 0)
+        editor.insertText("👩‍💻", replacementRange: selection)
+        editor.insertText("喜号", replacementRange: selection)
+        editor.insertText("𠮷天", replacementRange: selection)
+        let term = replacePhrase ? "喜好" : "好"
+        let prefix = replacePhrase ? "👩‍💻" : "👩‍💻喜"
+        let range = NSRange(location: prefix.utf16.count, length: term.utf16.count)
+
+        editor.setMarkedText(
+            "h", selectedRange: NSRange(location: 1, length: 0),
+            replacementRange: range)
+        editor.setMarkedText(
+            "hao", selectedRange: NSRange(location: 3, length: 0),
+            replacementRange: selection)
+        #expect(session.mistakeTerms.map(\.text) == ["喜好", "𠮷春"])
+        editor.insertText(term, replacementRange: selection)
+        editor.setSelectedRange(NSRange(location: editor.string.utf16.count, length: 0))
+        editor.insertText("。", replacementRange: selection)
+
+        #expect(session.isCompleted)
+        #expect(session.committedText == "👩‍💻喜好𠮷天。")
+        #expect(
+            session.mistakeTerms == [
+                MistakeTerm(text: term, range: (replacePhrase ? 1 : 2)..<3, mistakePositions: [2]),
+                MistakeTerm(text: "𠮷春", range: 3..<5, mistakePositions: [4]),
+            ])
     }
 
     @Test("An edit inside a combined character keeps the rest of the input intact")
@@ -169,7 +212,8 @@ struct TypingTextViewTests {
     }
 
     /// - Parameter keyCode: The main Return key or the numeric keypad's Enter key.
-    @Test("Shift-Return toggles pause without inserting text or counting keystrokes",
+    @Test(
+        "Shift-Return toggles pause without inserting text or counting keystrokes",
         arguments: [UInt16(36), UInt16(76)])
     func togglePauseWithShiftReturn(_ keyCode: UInt16) throws {
         let editor = TypingTextView()

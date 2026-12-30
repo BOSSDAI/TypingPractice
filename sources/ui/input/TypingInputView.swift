@@ -58,6 +58,7 @@ struct TypingInputView: NSViewRepresentable {
         let session: PracticeSession
         private var committedUTF16Length: Int
         private var firstEditedUTF16Offset: Int?
+        private var trailingUTF16Count: Int?
 
         init(session: PracticeSession) {
             self.session = session
@@ -74,6 +75,9 @@ struct TypingInputView: NSViewRepresentable {
             }
             firstEditedUTF16Offset = min(
                 firstEditedUTF16Offset ?? committedUTF16Length, editedRange.location)
+            // Text after every marked-text update is outside the eventual commit.
+            let trailingCount = textStorage.length - NSMaxRange(editedRange)
+            trailingUTF16Count = min(trailingUTF16Count ?? committedUTF16Length, trailingCount)
         }
 
         /// Score all changes since the last confirmed edit in a single update.
@@ -89,14 +93,30 @@ struct TypingInputView: NSViewRepresentable {
                 let removedCount = removedCharacterCount(fromUTF16Offset: firstEditedUTF16Offset)
             {
                 let replacement = storage.mutableString.substring(from: firstEditedUTF16Offset)
-                session.replaceCommittedSuffix(removing: removedCount, with: replacement)
+                session.replaceCommittedSuffix(
+                    removing: removedCount, with: replacement,
+                    unchangedTrailingCount: unchangedTrailingCount(in: replacement))
             } else {
                 // A change without a range, or inside a grapheme, needs the full string.
                 session.updateCommittedText(editor.string)
             }
             firstEditedUTF16Offset = nil
+            trailingUTF16Count = nil
             committedUTF16Length = editor.textStorage?.length ?? session.committedText.utf16.count
             updateCursor(in: editor)
+        }
+
+        /// Converts the untouched tail to Swift characters without scanning the typed prefix.
+        private func unchangedTrailingCount(in replacement: String) -> Int? {
+            guard let trailingUTF16Count, trailingUTF16Count >= 0 else { return nil }
+            if trailingUTF16Count == 0 { return 0 }
+            let text = replacement.utf16
+            guard
+                let offset = text.index(
+                    text.endIndex, offsetBy: -trailingUTF16Count, limitedBy: text.startIndex),
+                let boundary = offset.samePosition(in: replacement)
+            else { return nil }
+            return replacement[boundary...].count
         }
 
         /// Counts Swift characters removed from the last committed input.

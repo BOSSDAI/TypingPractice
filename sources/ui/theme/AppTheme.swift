@@ -3,6 +3,9 @@ import SwiftUI
 enum AppTheme {
     static let panelTitleFont = Font.subheadline.weight(.semibold)
     static let practiceLineSpacing: CGFloat = 8
+    // A neutral language keeps Chinese line balancing from moving previously typed characters
+    // to the next line when only a few characters of that line have been entered.
+    static let practiceLayoutLanguage = "und"
     static let panelSpacing: CGFloat = 20
     static let minimumHorizontalMargin: CGFloat = 20
     static let panelHorizontalPadding: CGFloat = 32

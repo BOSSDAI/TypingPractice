@@ -20,7 +20,9 @@ struct TypingInputView: NSViewRepresentable {
             // Match the leading edge of the SwiftUI passage text.
             editor.textContainer?.lineFragmentPadding = 0
             editor.font = .preferredFont(forTextStyle: .title1)
-            // Keep the partially typed paragraph from rebalancing its last two lines.
+            // Match the passage's typesetting even when the input is only a partial paragraph.
+            editor.typingAttributes[NSAttributedString.Key(kCTLanguageAttributeName as String)] =
+                AppTheme.practiceLayoutLanguage
             let paragraph = NSMutableParagraphStyle()
             paragraph.lineBreakMode = .byWordWrapping
             paragraph.lineBreakStrategy = []

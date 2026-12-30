@@ -57,6 +57,21 @@ struct LongPassageTests {
         let style = try #require(editor.typingAttributes[.paragraphStyle] as? NSParagraphStyle)
         #expect(style.lineSpacing == AppTheme.practiceLineSpacing)
         #expect(style.lineBreakStrategy.isEmpty)
+
+        // A single snapshot can miss a line that briefly shrinks, then fills up again.
+        let selection = NSRange(location: NSNotFound, length: 0)
+        for character in passage.dropFirst(prefix.count).prefix(6) {
+            editor.setMarkedText(
+                "zh", selectedRange: NSRange(location: 2, length: 0), replacementRange: selection)
+            editor.insertText(String(character), replacementRange: selection)
+            manager.ensureLayout(for: manager.documentRange)
+
+            let end = try #require(
+                manager.location(manager.documentRange.endLocation, offsetBy: -1))
+            let updatedParagraph = try #require(manager.textLayoutFragment(for: end))
+            #expect(
+                updatedParagraph.textLineFragments.first?.characterRange.length == referenceLength)
+        }
     }
 
     @Test("Only explicit returns get a mark when a highlighted paragraph wraps")

@@ -1,0 +1,158 @@
+import Foundation
+
+/// A selection belongs to a passage occurrence. Equal words can be edited independently.
+struct ReviewSelection: Equatable, Identifiable {
+    var range: Range<Int>
+    var isIncluded = true
+    var id: Int { range.lowerBound }
+}
+
+/// Edits suggestions in passage coordinates without changing the completed attempt.
+struct MistakeReviewDraft {
+    enum Edge { case left, right }
+
+    let characters: [Character]
+    let highlights: [Int: PassageHighlight]
+    let original: [ReviewSelection]
+    let omissions: [Range<Int>]
+    private(set) var selections: [ReviewSelection]
+    private var undoStack: [[ReviewSelection]] = []
+    var expanded: Set<Int> = []
+
+    /// Accepts explicit, ordered, non-overlapping suggestions independently of how they were made.
+    init(session: PracticeSession, suggestions: [Range<Int>]) {
+        let text = Array(session.passage.text)
+        characters = text
+        var marks: [Int: PassageHighlight] = [:]
+        for (position, matches) in session.currentCorrectnessByPosition.enumerated()
+        where Self.isHan(text[position]) {
+            if !matches {
+                marks[position] = .incorrect
+            } else if session.positionsEverIncorrect.contains(position) {
+                marks[position] = .corrected
+            } else if session.positionsEditedBeforeCommit.contains(position) {
+                marks[position] = .editedBeforeCommit
+            }
+        }
+        highlights = marks
+
+        // Even a mixed suggestion must never include a number, punctuation or a line break.
+        original = suggestions.flatMap { range in
+            text[range.clamped(to: text.indices)].split { !Self.isHan($0) }.map {
+                ReviewSelection(range: $0.startIndex..<$0.endIndex)
+            }
+        }
+        selections = original
+        omissions = Self.findOmissions(between: original, count: text.count)
+    }
+
+    var includedTerms: [String] {
+        selections.filter(\.isIncluded).map { String(characters[$0.range]) }
+    }
+
+    var canUndo: Bool { !undoStack.isEmpty }
+    var canReset: Bool { selections != original || !expanded.isEmpty }
+
+    /// Includes or excludes an occurrence without losing its adjusted bounds.
+    mutating func toggle(_ id: Int) {
+        guard let index = selections.firstIndex(where: { $0.id == id }) else { return }
+        undoStack.append(selections)
+        selections[index].isIncluded.toggle()
+    }
+
+    /// Splits at a character boundary, leaving the two terms independently selectable.
+    mutating func split(_ id: Int, at boundary: Int) {
+        guard let index = selections.firstIndex(where: { $0.id == id }) else { return }
+        let range = selections[index].range
+        guard selections[index].isIncluded, boundary > range.lowerBound, range.contains(boundary)
+        else { return }
+        undoStack.append(selections)
+        selections[index].range = range.lowerBound..<boundary
+        selections.insert(ReviewSelection(range: boundary..<range.upperBound), at: index + 1)
+    }
+
+    /// Limits an extension to the same run of Han characters.
+    func canExtend(_ selection: ReviewSelection, toward edge: Edge) -> Bool {
+        let index = edge == .left ? selection.id - 1 : selection.range.upperBound
+        return characters.indices.contains(index) && Self.isHan(characters[index])
+    }
+
+    /// Computes a drag preview from the original selection on every move, including any merge.
+    func resizing(_ id: Int, edge: Edge, to position: Int) -> [ReviewSelection] {
+        guard let selection = selections.first(where: { $0.id == id && $0.isIncluded }) else {
+            return selections
+        }
+        var lower = selection.range.lowerBound
+        var upper = selection.range.upperBound
+        switch edge {
+        case .left:
+            while lower > max(0, position), Self.isHan(characters[lower - 1]) { lower -= 1 }
+            lower = max(lower, min(position, upper - 1))
+        case .right:
+            while upper < min(position, characters.count), Self.isHan(characters[upper]) {
+                upper += 1
+            }
+            upper = min(upper, max(position, lower + 1))
+        }
+
+        var range = lower..<upper
+        var result: [ReviewSelection] = []
+        for other in selections where other.id != id {
+            if range.overlaps(other.range) {
+                range =
+                    min(
+                        range.lowerBound, other.range.lowerBound)..<max(
+                        range.upperBound, other.range.upperBound)
+            } else {
+                result.append(other)
+            }
+        }
+        result.append(ReviewSelection(range: range))
+        return result.sorted { $0.id < $1.id }
+    }
+
+    /// Saves a whole drag as one undoable edit.
+    mutating func apply(_ edited: [ReviewSelection]) {
+        guard edited != selections else { return }
+        undoStack.append(selections)
+        selections = edited
+        revealSelections()
+    }
+
+    /// Restores the original selection and compact passage.
+    mutating func reset() {
+        apply(original)
+        expanded.removeAll()
+    }
+
+    /// Reverts the most recent selection change without hiding a restored selection.
+    mutating func undo() {
+        guard let previous = undoStack.popLast() else { return }
+        selections = previous
+        revealSelections()
+    }
+
+    private mutating func revealSelections() {
+        for gap in omissions where selections.contains(where: { $0.range.overlaps(gap) }) {
+            expanded.insert(gap.lowerBound)
+        }
+    }
+
+    private static func isHan(_ character: Character) -> Bool {
+        character.unicodeScalars.first?.properties.isUnifiedIdeograph == true || character == "〇"
+    }
+
+    /// Leave five characters on each side and avoid replacing short gaps with an ellipsis.
+    private static func findOmissions(between terms: [ReviewSelection], count: Int) -> [Range<Int>]
+    {
+        var gaps: [Range<Int>] = []
+        var start = 0
+        for term in terms {
+            let end = term.range.lowerBound - 5
+            if end - start >= 4 { gaps.append(start..<end) }
+            start = term.range.upperBound + 5
+        }
+        if count - start >= 4 { gaps.append(start..<count) }
+        return gaps
+    }
+}

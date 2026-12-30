@@ -31,7 +31,7 @@ struct PassageTextView: View {
                 .font(.title)
                 #endif
                 .lineSpacing(AppTheme.practiceLineSpacing)
-                .textRenderer(PassageRenderer())
+                .textRenderer(PassageRenderer(practiceTerms: session.passage.practiceTerms))
                 .textSelection(.enabled)
                 .overlayPreferenceValue(Text.LayoutKey.self) { textLayouts in
                     if let textLayout = textLayouts.first {

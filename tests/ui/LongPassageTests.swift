@@ -77,6 +77,56 @@ struct LongPassageTests {
         }
     }
 
+    @Test("Term underlines bridge highlights and count supplementary ideographs only once")
+    func underlineMixedTerms() async throws {
+        let terms = ["喜好", "𠮷", "風景"]
+        let session = PracticeSession(passage: Passage(practiceTerms: terms))
+        session.updateCommittedText("喜错𠮷風")
+        var marks: [CGRect] = []
+        let view = PassageTextView(session: session, attemptID: 0)
+            .frame(width: 300, height: 180)
+            .onPreferenceChange(Text.LayoutKey.self) { layouts in
+                guard let layout = layouts.first?.layout else { return }
+                marks = layout.termUnderlines(for: terms)
+            }
+
+        let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+        window.orderBack(nil)
+        defer { window.orderOut(nil) }
+        try await waitUntil { !marks.isEmpty }
+
+        try #require(marks.count == 3)
+        #expect(marks[0].maxX < marks[1].minX)
+        #expect(marks[1].maxX < marks[2].minX)
+        #expect(marks[0].width > marks[1].width)
+        #expect(marks[2].width > marks[1].width)
+    }
+
+    @Test("A wrapped term has one continuous underline on each visual line")
+    func underlineWrappedTerm() async throws {
+        let terms = [String(repeating: "字", count: 20)]
+        let session = PracticeSession(passage: Passage(practiceTerms: terms))
+        session.updateCommittedText("字字")
+        var lineCount = 0
+        var marks: [CGRect] = []
+        let view = PassageTextView(session: session, attemptID: 0)
+            .frame(width: 120, height: 240)
+            .onPreferenceChange(Text.LayoutKey.self) { layouts in
+                guard let layout = layouts.first?.layout else { return }
+                lineCount = layout.count
+                marks = layout.termUnderlines(for: terms)
+            }
+
+        let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+        window.orderBack(nil)
+        defer { window.orderOut(nil) }
+        try await waitUntil { lineCount > 1 }
+
+        #expect(marks.count == lineCount)
+        #expect(marks.allSatisfy { $0.width > 0 })
+        #expect(Set(marks.map(\.minY)).count == lineCount)
+    }
+
     @Test("Only explicit returns get a mark when a highlighted paragraph wraps")
     func markExplicitLineBreaks() async throws {
         let paragraph = String(repeating: "字", count: 24)

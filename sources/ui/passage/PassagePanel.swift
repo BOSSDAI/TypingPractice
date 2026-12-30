@@ -53,11 +53,11 @@ struct PassagePanel: View {
                     .foregroundStyle(.tint)
                     .fixedSize()
             }
-            Button("乱序", systemImage: "shuffle", action: workspace.shufflePassage)
+            Button(workspace.shuffleTitle, systemImage: "shuffle", action: workspace.shufflePassage)
                 .buttonStyle(PanelActionStyle(layout: .action))
                 .fixedSize()
                 .disabled(!session.passage.canShuffle)
-                .help("乱序并重新开始练习")
+                .help("\(workspace.shuffleTitle)并重新开始练习")
         }
     }
 }

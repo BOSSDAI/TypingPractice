@@ -44,8 +44,10 @@ struct PracticeCommands: Commands {
                 .keyboardShortcut("r")
                 .disabled(workspace == nil)
             Divider()
-            Button("乱序") { workspace?.shufflePassage() }
-                .disabled(workspace?.session.passage.canShuffle != true)
+            Button(workspace?.shuffleTitle ?? "乱序") {
+                workspace?.shufflePassage()
+            }
+            .disabled(workspace?.session.passage.canShuffle != true)
             Button("恢复原序") { workspace?.restoreOriginalOrder() }
                 .disabled(workspace?.session.passage.isShuffled != true)
         }

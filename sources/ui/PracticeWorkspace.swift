@@ -18,6 +18,10 @@ final class PracticeWorkspace {
     /// Give the editor a new ID on each retry to clear its text and undo history.
     private(set) var attemptID = 0
 
+    var shuffleTitle: String {
+        session.passage.practiceTerms == nil ? "乱序" : "按词乱序"
+    }
+
     var canTogglePause: Bool {
         session.isRunning || session.isPaused
     }
@@ -41,10 +45,17 @@ final class PracticeWorkspace {
         startSession(PracticeSession(passageText: passageText))
     }
 
+    /// Starts a single pass over the selected terms in the book's current sort order.
+    func practiceSelectedTerms(_ terms: [String]) {
+        guard !terms.isEmpty else { return }
+        startSession(PracticeSession(passage: Passage(practiceTerms: terms)))
+    }
+
     /// Replaces the session and resets the editor's text, undo history, and scroll position.
     ///
     /// - Parameter newSession: The session prepared for the newly loaded passage.
     func startSession(_ newSession: PracticeSession) {
+        section = .practice
         session = newSession
         attemptID += 1
     }
@@ -55,7 +66,7 @@ final class PracticeWorkspace {
         attemptID += 1
     }
 
-    /// Starts a new exercise with the same passage and a different character order.
+    /// Starts a new exercise with the same passage in a different order.
     func shufflePassage() {
         guard session.passage.canShuffle else { return }
         startSession(PracticeSession(passage: session.passage.shufflingCharacters()))

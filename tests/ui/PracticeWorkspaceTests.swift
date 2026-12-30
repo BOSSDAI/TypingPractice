@@ -15,6 +15,57 @@ struct PracticeWorkspaceTests {
         #expect(workspace.passageDialog == .builtIn)
     }
 
+    @Test("Practicing a selection starts immediately with no dialog or separator characters")
+    func startSelectedTerms() {
+        let workspace = PracticeWorkspace()
+        workspace.loadPassage("原来的练习")
+        workspace.session.updateCommittedText("原来")
+        workspace.selectSection(.mistakeBook)
+        let previousAttempt = workspace.attemptID
+
+        workspace.practiceSelectedTerms(["喜好", "韵", "風景"])
+
+        #expect(workspace.section == .practice)
+        #expect(workspace.passageDialog == nil)
+        #expect(workspace.attemptID == previousAttempt + 1)
+        #expect(workspace.session.committedText.isEmpty)
+        #expect(workspace.session.passage.text == "喜好韵風景")
+        #expect(workspace.session.passageCharacterCount == 5)
+
+        workspace.session.updateCommittedText("喜好韵風景")
+
+        #expect(workspace.session.correctCharacterCount == 5)
+    }
+
+    @Test("An empty selection leaves the current exercise intact")
+    func ignoreEmptySelection() {
+        let workspace = PracticeWorkspace()
+        workspace.selectSection(.mistakeBook)
+        let session = workspace.session
+
+        workspace.practiceSelectedTerms([])
+
+        #expect(workspace.section == .mistakeBook)
+        #expect(workspace.session === session)
+    }
+
+    @Test("Restart keeps the shuffled word boundaries and restore resets them")
+    func restartMixedDrill() {
+        let workspace = PracticeWorkspace()
+        workspace.practiceSelectedTerms(["喜好", "韵"])
+
+        workspace.shufflePassage()
+        workspace.restartAttempt()
+
+        #expect(workspace.session.passage.practiceTerms == ["韵", "喜好"])
+        #expect(workspace.session.passage.text == "韵喜好")
+
+        workspace.restoreOriginalOrder()
+
+        #expect(workspace.session.passage.practiceTerms == ["喜好", "韵"])
+        #expect(workspace.session.passage.text == "喜好韵")
+    }
+
     @Test("Visiting the mistake book preserves an existing pause")
     func preserveManualPause() {
         let workspace = PracticeWorkspace()

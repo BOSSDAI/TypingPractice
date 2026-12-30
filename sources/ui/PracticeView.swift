@@ -62,7 +62,7 @@ struct PracticeView: View {
     private var dialogPresenter: PassageDialogPresenter {
         PassageDialogPresenter(
             selection: $workspace.passageDialog,
-            currentPassageText: workspace.session.passage.originalText,
+            session: workspace.session,
             onStartSession: workspace.startSession)
     }
 

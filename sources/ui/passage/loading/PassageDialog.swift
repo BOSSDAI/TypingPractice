@@ -4,6 +4,7 @@ enum PassageDialog: Identifiable {
     case editor
     case online
     case builtIn
+    case mistakeReview
 
     var id: Self { self }
 }
@@ -12,10 +13,10 @@ extension EnvironmentValues {
     @Entry var passageDialog: Binding<PassageDialog?> = .constant(nil)
 }
 
-/// Presents one loader per practice window without making the macOS window itself modal.
+/// Presents one passage dialog per practice window without making the macOS window itself modal.
 struct PassageDialogPresenter: ViewModifier {
     @Binding var selection: PassageDialog?
-    let currentPassageText: String
+    let session: PracticeSession
     let onStartSession: (PracticeSession) -> Void
 
     func body(content: Content) -> some View {
@@ -46,13 +47,15 @@ struct PassageDialogPresenter: ViewModifier {
                 onStartSession(PracticeSession(passageText: text))
             }
         case .online:
-            OnlinePassageSheet(currentPassageText: currentPassageText) { passage in
+            OnlinePassageSheet(currentPassageText: session.passage.originalText) { passage in
                 onStartSession(PracticeSession(passage: passage))
             }
         case .builtIn:
             BuiltInPassageSheet { passage in
                 onStartSession(PracticeSession(passage: passage))
             }
+        case .mistakeReview:
+            MistakeReviewSheet(session: session)
         }
     }
 }

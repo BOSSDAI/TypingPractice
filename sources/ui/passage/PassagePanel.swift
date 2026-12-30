@@ -35,6 +35,9 @@ struct PassagePanel: View {
         HStack(spacing: 12) {
             if session.isCompleted {
                 PassageLegend(counts: PassageHighlighter.counts(in: session))
+                MistakeReviewButton {
+                    workspace.passageDialog = .mistakeReview
+                }
             }
             Spacer(minLength: 0)
             if session.passage.isShuffled {
@@ -56,6 +59,28 @@ struct PassagePanel: View {
                 .disabled(!session.passage.canShuffle)
                 .help("乱序并重新开始练习")
         }
+    }
+}
+
+private struct MistakeReviewButton: View {
+    @State private var isHovered = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            MistakeReviewLabel()
+                .imageScale(.large)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Color.accentColor)
+                .padding(.horizontal, 9)
+                .frame(height: 26)
+                .background(
+                    Color.accentColor.opacity(isHovered ? 0.18 : 0.09),
+                    in: RoundedRectangle(cornerRadius: 7))
+        }
+        .buttonStyle(.borderless)
+        .fixedSize()
+        .onHover { isHovered = $0 }
     }
 }
 

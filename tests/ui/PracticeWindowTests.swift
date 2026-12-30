@@ -43,22 +43,24 @@ struct PracticeWindowTests {
         let editor = measure(PassageEditorSheet { _ in })
         let online = measure(OnlinePassageSheet(currentPassageText: "") { _ in })
         let builtIn = measure(BuiltInPassageSheet { _ in })
+        let review = measure(MistakeReviewSheet(session: PracticeSession(passageText: "练习")))
 
         #expect(editor == expectedSize)
         #expect(online == expectedSize)
         #expect(builtIn == expectedSize)
+        #expect(review == expectedSize)
     }
 
     @Test(
         "Passage dialogs leave window controls active and suspend practice input",
-        arguments: [PassageDialog.editor, .online, .builtIn])
+        arguments: [PassageDialog.editor, .online, .builtIn, .mistakeReview])
     func keepWindowControlsAvailable(_ dialog: PassageDialog) throws {
         let session = PracticeSession(passageText: "练习")
         func workspace(showing selection: PassageDialog?) -> some View {
             TypingInputView(session: session) { _ in }
                 .modifier(
                     PassageDialogPresenter(
-                        selection: .constant(selection), currentPassageText: session.passage.text,
+                        selection: .constant(selection), session: session,
                         onStartSession: { _ in }))
         }
         let controller = NSHostingController(rootView: workspace(showing: nil))
@@ -83,6 +85,30 @@ struct PracticeWindowTests {
 
         #expect(editor.isEditable)
         #expect(window.firstResponder === editor)
+    }
+
+    @Test("Escape closes mistake review without changing the completed attempt")
+    func dismissMistakeReview() throws {
+        @Bindable var workspace = PracticeWorkspace()
+        workspace.loadPassage("练习")
+        let session = workspace.session
+        session.updateCommittedText("练西")
+        workspace.passageDialog = .mistakeReview
+        let view = Color.clear.modifier(
+            PassageDialogPresenter(
+                selection: $workspace.passageDialog, session: session,
+                onStartSession: workspace.startSession))
+        let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+        window.setContentSize(WindowConfiguration.defaultSize)
+        window.orderBack(nil)
+        defer { window.orderOut(nil) }
+
+        try pressShortcut("\u{1B}", keyCode: 53, modifiers: [], in: window)
+
+        #expect(workspace.passageDialog == nil)
+        #expect(workspace.session === session)
+        #expect(session.isCompleted)
+        #expect(session.committedText == "练西")
     }
 
     @Test("The input border follows the active window and the actual text responder")

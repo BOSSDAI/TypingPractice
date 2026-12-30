@@ -24,6 +24,30 @@ struct PassageHighlighterTests {
             ])
     }
 
+    @Test(
+        "Only correct characters edited before commit are cyan",
+        arguments: [ColorScheme.light, .dark])
+    func highlightCompositionEdits(scheme: ColorScheme) {
+        let session = PracticeSession(passageText: "清晨阳光好")
+        let highlighter = PassageHighlighter(colorScheme: scheme)
+        session.updateCommittedText("清城")
+        session.recordKeystroke(isBackspace: true)
+        session.updateCommittedText("清")
+        session.recordKeystroke()
+        session.recordKeystroke(isBackspace: true, isComposing: true)
+        session.recordKeystroke()
+        session.updateCommittedText("清晨阳广")
+
+        let text = highlighter.highlight(session)
+
+        #expect(
+            text.runs.map(\.backgroundColor) == [
+                highlighter.correct, highlighter.corrected, highlighter.editedBeforeCommit,
+                highlighter.incorrect, nil,
+            ])
+        #expect(session.makeStatisticsSnapshot().errorCount == 1)
+    }
+
     @Test("A run spans line breaks and grapheme clusters, including after a deletion")
     func highlightComposedCharacters() {
         let session = PracticeSession(passageText: "𠮷👩‍💻\ne\u{301}天")

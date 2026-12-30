@@ -92,6 +92,38 @@ struct TypingTextViewTests {
         #expect(session.makeStatisticsSnapshot().effectiveKeystrokeCount == 1)
     }
 
+    @Test("Editing marked text highlights only the committed phrase after a combined character")
+    func correctCompositionBeforeCommit() {
+        let session = PracticeSession(passageText: "👩‍💻清晨阳光")
+        let editor = TypingTextView()
+        let coordinator = TypingInputView.Coordinator(session: session)
+        defer { _ = coordinator }
+        editor.session = session
+        editor.delegate = coordinator
+        editor.textStorage?.delegate = coordinator
+        let selection = NSRange(location: NSNotFound, length: 0)
+        editor.insertText("👩‍💻", replacementRange: selection)
+        session.recordKeystroke()
+        editor.setMarkedText(
+            "qx", selectedRange: NSRange(location: 2, length: 0),
+            replacementRange: selection)
+
+        session.recordKeystroke(isBackspace: true, isComposing: editor.hasMarkedText())
+        editor.setMarkedText(
+            "q", selectedRange: NSRange(location: 1, length: 0),
+            replacementRange: selection)
+
+        #expect(session.positionsEditedBeforeCommit.isEmpty)
+
+        session.recordKeystroke()
+        editor.insertText("清晨", replacementRange: selection)
+        editor.insertText("阳", replacementRange: selection)
+
+        #expect(session.positionsEditedBeforeCommit == [1, 2])
+        #expect(session.makeStatisticsSnapshot().backspaceCount == 1)
+        #expect(session.makeStatisticsSnapshot().errorCount == 0)
+    }
+
     @Test("An edit inside a combined character keeps the rest of the input intact")
     func removeCombiningMark() throws {
         let session = PracticeSession(passageText: "清e晨")

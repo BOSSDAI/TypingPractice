@@ -141,7 +141,8 @@ final class TypingTextView: NSTextView {
             if event.keyCode == 53 {
                 session?.discardPendingKeystrokes()
             } else if Self.isTypingKey(event) {
-                session?.recordKeystroke(isBackspace: event.keyCode == 51)
+                session?.recordKeystroke(
+                    isBackspace: event.keyCode == 51, isComposing: hasMarkedText())
             }
         }
         super.keyDown(with: event)

@@ -29,6 +29,9 @@ final class PracticeSession {
     /// Positions where the user made a mistake, even if they later deleted the character.
     private(set) var positionsEverIncorrect: Set<Int> = []
 
+    /// Positions committed together after a backspace in the IME's marked text.
+    private(set) var positionsEditedBeforeCommit: Set<Int> = []
+
     /// The cursor position in the passage, starting at zero.
     private(set) var cursorPosition = 0
 
@@ -46,6 +49,7 @@ final class PracticeSession {
     private var completionTime: ContinuousClock.Instant?
     private var pauseStartTime: ContinuousClock.Instant?
     private var pendingKeystrokeCount = 0
+    private var editedPendingComposition = false
     private var effectiveKeystrokeCount = 0
     private var backspaceCount = 0
 
@@ -107,7 +111,7 @@ final class PracticeSession {
         adjustedStartTime = nil
         completionTime = nil
         keystrokeTimes.removeAll()
-        pendingKeystrokeCount = 0
+        discardPendingKeystrokes()
         effectiveKeystrokeCount = 0
         backspaceCount = 0
         committedText = ""
@@ -115,6 +119,7 @@ final class PracticeSession {
         correctCharacterCount = 0
         currentCorrectnessByPosition = []
         positionsEverIncorrect.removeAll()
+        positionsEditedBeforeCommit.removeAll()
         typingProgress.removeAll()
         cursorPosition = 0
     }
@@ -122,7 +127,15 @@ final class PracticeSession {
     // MARK: - Keystroke Tracking
 
     /// Counts typing keys during composition, before the IME commits any text.
-    func recordKeystroke(isBackspace: Bool = false, at timestamp: ContinuousClock.Instant = .now) {
+    ///
+    /// - Parameters:
+    ///   - isBackspace: Whether the key deletes backward.
+    ///   - isComposing: Whether the IME had marked text before handling this key.
+    ///   - timestamp: When the user pressed the key.
+    func recordKeystroke(
+        isBackspace: Bool = false, isComposing: Bool = false,
+        at timestamp: ContinuousClock.Instant = .now
+    ) {
         guard completionTime == nil, !isPaused else {
             return
         }
@@ -134,6 +147,7 @@ final class PracticeSession {
         }
         if isBackspace {
             backspaceCount += 1
+            if isComposing { editedPendingComposition = true }
             pendingKeystrokeCount = max(0, pendingKeystrokeCount - 1)
         } else {
             pendingKeystrokeCount += 1
@@ -143,6 +157,7 @@ final class PracticeSession {
     /// Clears pending keystrokes without changing the total key count.
     func discardPendingKeystrokes() {
         pendingKeystrokeCount = 0
+        editedPendingComposition = false
     }
 
     // MARK: - Text Editing
@@ -235,7 +250,7 @@ final class PracticeSession {
     private func scorePendingKeystrokes(
         replacing previousSuffix: [Character], with updatedSuffix: [Character], at start: Int
     ) {
-        guard pendingKeystrokeCount > 0 else {
+        guard pendingKeystrokeCount > 0 || editedPendingComposition else {
             return
         }
         let prefixLength = zip(previousSuffix, updatedSuffix).prefix(while: ==).count
@@ -243,13 +258,18 @@ final class PracticeSession {
         let newEnd = updatedSuffix.dropFirst(prefixLength).reversed()
         let suffixLength = zip(oldEnd, newEnd).prefix(while: ==).count
         let changedRange = (start + prefixLength)..<(committedCharacterCount - suffixLength)
+        // A single IME commit can cover a phrase. Exclude any unchanged trailing text.
+        if editedPendingComposition {
+            positionsEditedBeforeCommit.formUnion(
+                changedRange.clamped(to: 0..<passageCharacterCount))
+        }
         if !changedRange.isEmpty,
             changedRange.upperBound <= currentCorrectnessByPosition.count,
             currentCorrectnessByPosition[changedRange].allSatisfy(\.self)
         {
             effectiveKeystrokeCount += pendingKeystrokeCount
         }
-        pendingKeystrokeCount = 0
+        discardPendingKeystrokes()
     }
 
     // MARK: - Statistics

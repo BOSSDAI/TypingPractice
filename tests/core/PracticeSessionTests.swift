@@ -128,6 +128,46 @@ struct PracticeSessionTests {
         #expect(session.positionsEverIncorrect.isEmpty)
     }
 
+    @Test("Backspacing committed text or canceling an IME edit leaves no composition highlight")
+    func discardCompositionHighlight() {
+        let session = PracticeSession(passageText: "清晨阳光")
+        session.updateCommittedText("清")
+        session.recordKeystroke(isBackspace: true)
+        session.updateCommittedText("")
+        session.updateCommittedText("清")
+        session.recordKeystroke(isBackspace: true, isComposing: true)
+        session.discardPendingKeystrokes()
+
+        session.updateCommittedText("清晨")
+
+        #expect(session.positionsEditedBeforeCommit.isEmpty)
+    }
+
+    @Test("Editing an IME composition in the middle leaves unchanged trailing text unmarked")
+    func replaceCompositionInMiddle() {
+        let session = PracticeSession(passageText: "清晨阳光")
+        session.updateCommittedText("清阳")
+        session.recordKeystroke(isBackspace: true, isComposing: true)
+
+        session.updateCommittedText("清晨阳")
+
+        #expect(session.positionsEditedBeforeCommit == [1])
+    }
+
+    @Test("Retry clears both committed and pending composition edits")
+    func restartAfterCompositionEdit() {
+        let session = PracticeSession(passageText: "清晨阳光")
+        session.recordKeystroke(isBackspace: true, isComposing: true)
+        session.updateCommittedText("清晨")
+        session.recordKeystroke(isBackspace: true, isComposing: true)
+        #expect(session.positionsEditedBeforeCommit == [0, 1])
+
+        session.restartAttempt()
+        session.updateCommittedText("清晨")
+
+        #expect(session.positionsEditedBeforeCommit.isEmpty)
+    }
+
     @Test("Only fully correct commits earn effective keystrokes")
     func creditCorrectCommits() {
         let session = PracticeSession(passageText: "中国人")

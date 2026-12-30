@@ -5,11 +5,14 @@ struct PassageHighlighter {
     let correct: Color
     let incorrect: Color
     let corrected: Color
+    let editedBeforeCommit: Color
 
     init(colorScheme: ColorScheme) {
         let opacity = colorScheme == .dark ? 0.36 : 0.26
         correct = .green.opacity(opacity)
         incorrect = .red.opacity(opacity)
+        editedBeforeCommit = Color(red: 0, green: 0.72, blue: 1)
+            .opacity(colorScheme == .dark ? 0.48 : 0.40)
         corrected = .indigo.opacity(colorScheme == .dark ? 0.43 : 0.26)
     }
 
@@ -20,9 +23,11 @@ struct PassageHighlighter {
     func highlight(_ session: PracticeSession) -> AttributedString {
         let matches = session.currentCorrectnessByPosition
         let mistakes = session.positionsEverIncorrect
+        let compositionEdits = session.positionsEditedBeforeCommit
         func background(at position: Int) -> Color {
             guard matches[position] else { return incorrect }
-            return mistakes.contains(position) ? corrected : correct
+            if mistakes.contains(position) { return corrected }
+            return compositionEdits.contains(position) ? editedBeforeCommit : correct
         }
 
         var text = AttributedString(session.passage.text)

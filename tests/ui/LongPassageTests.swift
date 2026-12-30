@@ -19,6 +19,46 @@ struct LongPassageTests {
         String(repeating: String(repeating: "字", count: 28) + "𠮷\n", count: 99)
         + String(repeating: "字", count: 30)
 
+    @Test(
+        "A partial Chinese paragraph wraps with the original passage", arguments: [520, 620, 676])
+    func alignPartialParagraph(width: CGFloat) async throws {
+        let passage = "“这般的么？”\n一张高鼻子的，眼光锐利的脸，这脸把稍带讽意的微笑，浮在唇上，凝然地看着吕马童的眉间，这样说了。吕马童不知何故，稍稍狼狈似的。"
+        let session = PracticeSession(passageText: passage)
+        var referenceLength = 0
+        let view = VStack {
+            PassageTextView(session: session, attemptID: 0)
+                .onPreferenceChange(Text.LayoutKey.self) { layouts in
+                    guard let layout = layouts.first?.layout, layout.count >= 2 else { return }
+                    // Each character on this line is a single Chinese glyph.
+                    referenceLength = layout[1].reduce(0) { $0 + $1.count }
+                }
+            TypingInputView(session: session) { _ in }
+        }
+        .frame(width: width, height: 480)
+        let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+        window.orderBack(nil)
+        defer { window.orderOut(nil) }
+        let editor = try #require(window.firstResponder as? TypingTextView)
+        let manager = try #require(editor.textLayoutManager)
+        let prefix = String(passage.prefix(41))
+        let typedLine = try #require(prefix.split(separator: "\n").last)
+
+        editor.insertText(prefix, replacementRange: NSRange(location: NSNotFound, length: 0))
+        try await waitUntil { referenceLength > 0 }
+        manager.ensureLayout(for: manager.documentRange)
+
+        let lastCharacter = try #require(
+            manager.location(manager.documentRange.endLocation, offsetBy: -1))
+        let paragraph = try #require(manager.textLayoutFragment(for: lastCharacter))
+        let firstLine = try #require(paragraph.textLineFragments.first)
+        #expect(firstLine.characterRange.length == min(referenceLength, typedLine.utf16.count))
+        #expect(editor.string == prefix)
+        #expect(session.correctCharacterCount == 41)
+        let style = try #require(editor.typingAttributes[.paragraphStyle] as? NSParagraphStyle)
+        #expect(style.lineSpacing == AppTheme.practiceLineSpacing)
+        #expect(style.lineBreakStrategy.isEmpty)
+    }
+
     @Test("Only explicit returns get a mark when a highlighted paragraph wraps")
     func markExplicitLineBreaks() async throws {
         let paragraph = String(repeating: "字", count: 24)

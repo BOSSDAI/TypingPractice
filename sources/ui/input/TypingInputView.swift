@@ -20,6 +20,13 @@ struct TypingInputView: NSViewRepresentable {
             // Match the leading edge of the SwiftUI passage text.
             editor.textContainer?.lineFragmentPadding = 0
             editor.font = .preferredFont(forTextStyle: .title1)
+            // Keep the partially typed paragraph from rebalancing its last two lines.
+            let paragraph = NSMutableParagraphStyle()
+            paragraph.lineBreakMode = .byWordWrapping
+            paragraph.lineBreakStrategy = []
+            paragraph.lineSpacing = AppTheme.practiceLineSpacing
+            editor.defaultParagraphStyle = paragraph
+            editor.typingAttributes[.paragraphStyle] = paragraph
             editor.delegate = context.coordinator
             editor.textStorage?.delegate = context.coordinator
             editor.setAccessibilityLabel(String(localized: "跟打输入区"))

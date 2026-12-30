@@ -23,7 +23,7 @@ struct PassageTextView: View {
         ScrollView(.vertical) {
             highlightedPassageText
                 .font(.title)
-                .lineSpacing(8)
+                .lineSpacing(AppTheme.practiceLineSpacing)
                 .textRenderer(PassageRenderer())
                 .textSelection(.enabled)
                 .overlayPreferenceValue(Text.LayoutKey.self) { textLayouts in

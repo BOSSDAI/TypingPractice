@@ -29,7 +29,7 @@ struct MistakeReviewDraft {
         characters = text
         var marks: [Int: PassageHighlight] = [:]
         for (position, matches) in session.currentCorrectnessByPosition.enumerated()
-        where Self.isHan(text[position]) {
+        where text[position].isPracticeIdeograph {
             if !matches {
                 marks[position] = .incorrect
             } else if session.positionsEverIncorrect.contains(position) {
@@ -42,7 +42,7 @@ struct MistakeReviewDraft {
 
         // Even a mixed suggestion must never include a number, punctuation or a line break.
         original = suggestions.flatMap { range in
-            text[range.clamped(to: text.indices)].split { !Self.isHan($0) }.map {
+            text[range.clamped(to: text.indices)].split { !$0.isPracticeIdeograph }.map {
                 let span = $0.startIndex..<$0.endIndex
                 let modes = Set(span.compactMap { marks[$0] })
                 return ReviewSelection(range: span, modes: modes)
@@ -113,7 +113,7 @@ struct MistakeReviewDraft {
     }
 
     private func canInclude(_ index: Int) -> Bool {
-        guard characters.indices.contains(index), Self.isHan(characters[index]) else {
+        guard characters.indices.contains(index), characters[index].isPracticeIdeograph else {
             return false
         }
         return !selections.contains { $0.range.contains(index) && !isVisible($0) }
@@ -184,10 +184,6 @@ struct MistakeReviewDraft {
         for gap in omissions where !canCollapse(gap) {
             expanded.insert(gap.lowerBound)
         }
-    }
-
-    private static func isHan(_ character: Character) -> Bool {
-        character.unicodeScalars.first?.properties.isUnifiedIdeograph == true || character == "〇"
     }
 
     /// Leave five characters on each side and avoid replacing short gaps with an ellipsis.

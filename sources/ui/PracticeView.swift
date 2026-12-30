@@ -5,6 +5,9 @@ struct PracticeView: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var workspace = PracticeWorkspace()
     @State private var isSidebarExpanded = true
+    #if DEBUG && os(macOS)
+    @State private var mistakeBook = MistakeBookExample.makeDraft()
+    #endif
 
     var body: some View {
         #if os(macOS)
@@ -13,7 +16,6 @@ struct PracticeView: View {
                 isExpanded: isSidebarExpanded, windowWidth: geometry.size.width)
             let contentWidth = geometry.size.width - sidebarWidth
             let topMargin = AppTheme.topMargin(contentOriginY: geometry.frame(in: .global).minY)
-            let showsPractice = workspace.section == .practice
 
             HStack(spacing: 0) {
                 PracticeSidebar(
@@ -21,22 +23,12 @@ struct PracticeView: View {
                 )
                 .frame(width: sidebarWidth)
 
-                ZStack {
-                    panels(
-                        panelSpacing: AppTheme.panelSpacing(for: geometry.size.height),
-                        horizontalMargin: AppTheme.horizontalMargin(for: contentWidth),
-                        topMargin: topMargin,
-                        compactMetrics: contentWidth < WindowConfiguration.minimumSize.width
-                    )
-                    .opacity(showsPractice ? 1 : 0)
-                    .disabled(!showsPractice)
-                    .allowsHitTesting(showsPractice)
-                    .accessibilityHidden(!showsPractice)
-
-                    if !showsPractice {
-                        ContentUnavailableView("暂无错题", systemImage: "text.book.closed")
-                    }
-                }
+                panels(
+                    panelSpacing: AppTheme.panelSpacing(for: geometry.size.height),
+                    horizontalMargin: AppTheme.horizontalMargin(for: contentWidth),
+                    topMargin: topMargin,
+                    compact: contentWidth < WindowConfiguration.minimumSize.width
+                )
             }
             .background(AppTheme.resolveCanvasColor(for: colorScheme).ignoresSafeArea())
             .modifier(dialogPresenter)
@@ -68,21 +60,31 @@ struct PracticeView: View {
 
     private func panels(
         panelSpacing: CGFloat, horizontalMargin: CGFloat, topMargin: CGFloat,
-        compactMetrics: Bool = false
+        compact: Bool = false
     ) -> some View {
-        VStack(spacing: 0) {
+        let showsPractice = workspace.section == .practice
+        return VStack(spacing: 0) {
             // Let the outer margins contract once the panels reach their minimum heights.
             Spacer(minLength: 8)
                 .frame(maxHeight: topMargin)
                 .layoutPriority(1)
-            StatisticsPanel(session: workspace.session, compactMetrics: compactMetrics)
-                .padding(.bottom, panelSpacing)
-            PracticePanelLayout(spacing: panelSpacing) {
-                PassagePanel(workspace: workspace)
-                InputPanel(
-                    session: workspace.session, attemptID: workspace.attemptID,
-                    onLoadPassage: workspace.loadPassage, onRestartAttempt: workspace.restartAttempt
-                )
+            ZStack {
+                practicePanels(spacing: panelSpacing, compactMetrics: compact)
+                    .opacity(showsPractice ? 1 : 0)
+                    .disabled(!showsPractice)
+                    .allowsHitTesting(showsPractice)
+                    .accessibilityHidden(!showsPractice)
+
+                #if os(macOS)
+                if !showsPractice {
+                    #if DEBUG
+                    MistakeBookView(
+                        book: $mistakeBook, compact: compact, onPractice: workspace.practiceSelectedTerms)
+                    #else
+                    ContentUnavailableView("暂无错题", systemImage: "text.book.closed")
+                    #endif
+                }
+                #endif
             }
             Spacer(minLength: 16)
                 .frame(maxHeight: AppTheme.bottomMargin)
@@ -92,6 +94,19 @@ struct PracticeView: View {
         .frame(maxWidth: AppTheme.maximumPanelWidth)
         .padding(.horizontal, horizontalMargin)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func practicePanels(spacing: CGFloat, compactMetrics: Bool) -> some View {
+        VStack(spacing: spacing) {
+            StatisticsPanel(session: workspace.session, compactMetrics: compactMetrics)
+            PracticePanelLayout(spacing: spacing) {
+                PassagePanel(workspace: workspace)
+                InputPanel(
+                    session: workspace.session, attemptID: workspace.attemptID,
+                    onLoadPassage: workspace.loadPassage, onRestartAttempt: workspace.restartAttempt
+                )
+            }
+        }
     }
 }
 

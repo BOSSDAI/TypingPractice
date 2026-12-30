@@ -5,6 +5,7 @@ nonisolated struct Passage: Equatable {
     /// The loaded text before shuffling, used for source matching and restoring the order.
     let originalText: String
     private var shuffledText: String?
+    private var practiceTerms: [String]?
 
     /// The exact character order displayed and scored for this attempt.
     var text: String {
@@ -15,8 +16,11 @@ nonisolated struct Passage: Equatable {
         shuffledText != nil
     }
 
-    /// A different order requires at least two distinct non-whitespace characters.
+    /// Word drills keep each term intact, while ordinary passages move individual characters.
     var canShuffle: Bool {
+        if let practiceTerms {
+            return practiceTerms.contains { $0 != practiceTerms.first }
+        }
         guard let first = text.first(where: { !$0.isWhitespace }) else {
             return false
         }
@@ -56,6 +60,12 @@ nonisolated struct Passage: Equatable {
         wasConvertedToSimplifiedChinese = false
     }
 
+    /// Keeps exact spellings and word boundaries for repeated mistake book exercises.
+    init(practiceTerms: [String]) {
+        self.init(builtInText: practiceTerms.joined())
+        self.practiceTerms = practiceTerms
+    }
+
     /// Creates a passage from text entered or pasted by the user.
     ///
     /// - Parameter text: Raw practice text without publication details.
@@ -91,10 +101,21 @@ nonisolated struct Passage: Equatable {
             .joined(separator: "\n")
     }
 
-    /// Shuffles Swift characters, including punctuation, while keeping whitespace in place.
+    /// Shuffles whole practice terms or individual characters, preserving passage whitespace.
     ///
     /// - Returns: A copy with a new practice order, or the same passage if no other order exists.
     func shufflingCharacters() -> Passage {
+        if let practiceTerms {
+            guard canShuffle else { return self }
+            var passage = self
+            var order = practiceTerms.shuffled()
+            if order.joined() == text, let other = order.firstIndex(where: { $0 != order.first }) {
+                order.swapAt(0, other)
+            }
+            let result = order.joined()
+            passage.shuffledText = result == originalText ? nil : result
+            return passage
+        }
         let characters = Array(text)
         let positions = characters.indices.filter { !characters[$0].isWhitespace }
         guard let first = positions.first,

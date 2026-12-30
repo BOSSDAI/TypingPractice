@@ -74,6 +74,19 @@ struct PassageShuffleTests {
         #expect(shuffled.restoringOriginalOrder() == source)
     }
 
+    @Test("Shuffling a practice set and restarting preserve complete terms and exact forms")
+    func practiceSelectedTerms() {
+        let passage = Passage(practiceTerms: ["喜好", "風景", "喜好", "風景"])
+        let session = PracticeSession(passage: passage.shufflingCharacters())
+
+        session.restartAttempt()
+
+        #expect(session.passage.text != passage.text)
+        #expect(session.passage.text.replacing("喜好", with: "").replacing("風景", with: "").isEmpty)
+        #expect(session.passage.restoringOriginalOrder() == passage)
+        #expect(!Passage(practiceTerms: ["喜好", "喜好"]).canShuffle)
+    }
+
     private func whitespacePositions(in text: String) -> [Int] {
         text.enumerated().compactMap { $0.element.isWhitespace ? $0.offset : nil }
     }

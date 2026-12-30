@@ -15,6 +15,8 @@ struct TypingInputView: NSViewRepresentable {
         if let editor = scrollView.documentView as? TypingTextView {
             editor.drawsBackground = false
             editor.session = session
+            editor.textContentStorage?.delegate = editor
+            editor.textLayoutManager?.delegate = editor
             editor.onLoad = onLoad
             editor.isRichText = false
             // Match the leading edge of the SwiftUI passage text.
@@ -81,6 +83,7 @@ struct TypingInputView: NSViewRepresentable {
             else {
                 return
             }
+            let previousCount = session.committedCharacterCount
             if let storage = editor.textStorage, let firstEditedUTF16Offset,
                 firstEditedUTF16Offset <= storage.length,
                 let removedCount = removedCharacterCount(fromUTF16Offset: firstEditedUTF16Offset)
@@ -90,6 +93,14 @@ struct TypingInputView: NSViewRepresentable {
             } else {
                 // A change without a range, or inside a grapheme, needs the full string.
                 session.updateCommittedText(editor.string)
+            }
+            // A middle insertion or deletion shifts the passage positions of later paragraphs.
+            if let offset = firstEditedUTF16Offset, offset < committedUTF16Length,
+                previousCount != session.committedCharacterCount,
+                let storage = editor.textStorage, offset < storage.length
+            {
+                storage.edited(
+                    .editedAttributes, range: NSRange(offset..<storage.length), changeInLength: 0)
             }
             firstEditedUTF16Offset = nil
             committedUTF16Length = editor.textStorage?.length ?? session.committedText.utf16.count

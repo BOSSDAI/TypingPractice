@@ -26,7 +26,64 @@ struct MistakeReviewDraftTests {
                     example.session.positionsEditedBeforeCommit
                 ).count)
     }
+
+    @Test(
+        "Each switch limits outlines and the confirmation to its own mistake type",
+        arguments: [
+            (PassageHighlight.editedBeforeCommit, ["长", "广播", "地方"]),
+            (.corrected, ["清晨", "冷", "地方", "喜欢读书", "喜好"]),
+            (.incorrect, ["到", "金色", "再见"]),
+        ])
+    func isolateMode(mode: PassageHighlight, expected: [String]) {
+        var draft = MistakeReviewExample.makeDraft()
+
+        draft.enabledModes = [mode]
+
+        #expect(draft.includedTerms == expected)
+        #expect(draft.visibleSelections.count == expected.count)
+    }
+
+    @Test("Filtering preserves a resize, a manual exclusion and the undo history")
+    func restoreFilteredEdits() {
+        var draft = MistakeReviewExample.makeDraft()
+        draft.apply(draft.resizing(0, edge: .left, to: 1))
+        draft.toggle(1)
+
+        draft.enabledModes.removeAll()
+        #expect(draft.includedTerms.isEmpty)
+        #expect(draft.visibleSelections.isEmpty)
+        draft.enabledModes.insert(.corrected)
+
+        #expect(draft.visibleSelections.first?.range == 1..<2)
+        #expect(!draft.includedTerms.contains("晨"))
+        draft.undo()
+        #expect(draft.includedTerms.first == "晨")
+        #expect(draft.enabledModes == [.corrected])
+    }
     #endif
+
+    @Test("A merged selection remains until all its mistake types are off")
+    func filterMergedTerm() {
+        let session = PracticeSession(passageText: "到长野")
+        session.updateCommittedText("道")
+        session.recordKeystroke(isBackspace: true, isComposing: true)
+        session.updateCommittedText("道长")
+        session.updateCommittedText("道长野")
+        var draft = MistakeReviewDraft(session: session, suggestions: [0..<1, 1..<2])
+
+        draft.enabledModes = [.incorrect]
+        #expect(draft.resizing(0, edge: .right, to: 2) == draft.selections)
+        draft.enabledModes.insert(.editedBeforeCommit)
+        draft.apply(draft.resizing(0, edge: .right, to: 2))
+        draft.enabledModes = [.editedBeforeCommit]
+
+        #expect(draft.includedTerms == ["到长"])
+        draft.enabledModes = [.corrected]
+        #expect(draft.includedTerms.isEmpty)
+        draft.enabledModes = [.incorrect]
+        draft.split(0, at: 1)
+        #expect(draft.includedTerms == ["到"])
+    }
 
     @Test("Mixed suggestions split at non-Han text, including emoji and line breaks")
     func selectOnlyHanCharacters() {
@@ -104,6 +161,29 @@ struct MistakeReviewDraftTests {
         #expect(draft.includedTerms == ["晨"])
     }
 
+    @Test("Each omission can be folded in place without changing another gap or a manual edit")
+    func foldOmissionsIndependently() throws {
+        var draft = makeDraft(String(repeating: "字", count: 31), [15..<16])
+        draft.toggle(15)
+        let compact = ReviewPassageLayout(draft: draft, width: 220, fontSize: 19)
+        let first = try #require(compact.omissionButtons.first)
+        let last = try #require(compact.omissionButtons.last)
+
+        draft.toggleOmission(first.range)
+        draft.toggleOmission(last.range)
+        let expanded = ReviewPassageLayout(draft: draft, width: 220, fontSize: 19)
+        draft.toggleOmission(first.range)
+        let partial = ReviewPassageLayout(draft: draft, width: 220, fontSize: 19)
+
+        #expect(expanded.omissionButtons.first?.frame == first.frame)
+        #expect(expanded.cells.map(\.id) == Array(draft.characters.indices))
+        #expect(partial.cells.filter(\.isOmission).map(\.range) == [first.range])
+        #expect(draft.expanded == [last.id])
+        #expect(draft.includedTerms.isEmpty)
+        draft.undo()
+        #expect(draft.includedTerms == ["字"])
+    }
+
     @Test("Five context characters remain at both edges of a collapsed gap")
     func revealOmission() {
         var draft = makeDraft(String(repeating: "字", count: 20), [0..<1, 19..<20])
@@ -114,6 +194,9 @@ struct MistakeReviewDraftTests {
         let expanded = ReviewPassageLayout(draft: draft, width: 640, fontSize: 19)
 
         #expect(expanded.cells.count == 20)
+        #expect(expanded.omissionButtons.isEmpty)
+        draft.toggleOmission(6..<14)
+        #expect(draft.expanded == [6])
         draft.reset()
         #expect(draft.expanded.isEmpty)
         draft.undo()

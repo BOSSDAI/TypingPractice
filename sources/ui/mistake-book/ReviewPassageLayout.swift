@@ -16,6 +16,7 @@ struct ReviewPassageLayout {
     }
 
     let cells: [Cell]
+    let omissionButtons: [Cell]
     let height: CGFloat
     private let rowHeight: CGFloat
 
@@ -23,9 +24,8 @@ struct ReviewPassageLayout {
         let advance = ceil(fontSize + 4)
         let lineHeight = ceil(fontSize + 12)
         rowHeight = lineHeight + 24
-        let gaps = Dictionary(
-            uniqueKeysWithValues: draft.omissions.filter { !draft.expanded.contains($0.lowerBound) }
-                .map { ($0.lowerBound, $0) })
+        var gaps = Dictionary(uniqueKeysWithValues: draft.omissions.map { ($0.lowerBound, $0) })
+        var buttons: [Cell] = []
         let words = Dictionary(uniqueKeysWithValues: draft.original.map { ($0.id, $0.range.count) })
         var result: [Cell] = []
         var x: CGFloat = 0
@@ -33,7 +33,8 @@ struct ReviewPassageLayout {
         var position = 0
         while position < draft.characters.count {
             let character = draft.characters[position]
-            let gap = gaps[position]
+            let gap = gaps.removeValue(forKey: position)
+            if let gap, draft.expanded.contains(position), !draft.canCollapse(gap) { continue }
             if character.isNewline && gap == nil {
                 if x > 0 { y += rowHeight }
                 x = 0
@@ -50,8 +51,14 @@ struct ReviewPassageLayout {
                 x = 0
             }
             let frame = CGRect(x: x, y: y, width: cellWidth, height: lineHeight)
-            result.append(Cell(range: range, frame: frame))
+            let cell = Cell(range: range, frame: frame)
             x += cellWidth
+            if gap != nil {
+                buttons.append(cell)
+                // Keep the button in place and lay out the revealed text immediately after it.
+                if draft.expanded.contains(position) { continue }
+            }
+            result.append(cell)
             position = range.upperBound
             if gap != nil && draft.characters[range].contains(where: \.isNewline) {
                 y += rowHeight
@@ -59,6 +66,7 @@ struct ReviewPassageLayout {
             }
         }
         cells = result
+        omissionButtons = buttons
         height = (result.last?.frame.maxY ?? 0) + 12
     }
 

@@ -2,7 +2,8 @@ import Foundation
 
 /// A selection belongs to a passage occurrence. Equal words can be edited independently.
 struct ReviewSelection: Equatable, Identifiable {
-    var range: Range<Int>
+    let range: Range<Int>
+    let modes: Set<PassageHighlight>
     var isIncluded = true
     var id: Int { range.lowerBound }
 }
@@ -11,13 +12,16 @@ struct ReviewSelection: Equatable, Identifiable {
 struct MistakeReviewDraft {
     enum Edge { case left, right }
 
+    static let modes: [PassageHighlight] = [.editedBeforeCommit, .corrected, .incorrect]
+    var enabledModes = Set(modes)
+
     let characters: [Character]
     let highlights: [Int: PassageHighlight]
     let original: [ReviewSelection]
     let omissions: [Range<Int>]
     private(set) var selections: [ReviewSelection]
     private var undoStack: [[ReviewSelection]] = []
-    var expanded: Set<Int> = []
+    private(set) var expanded: Set<Int> = []
 
     /// Accepts explicit, ordered, non-overlapping suggestions independently of how they were made.
     init(session: PracticeSession, suggestions: [Range<Int>]) {
@@ -39,15 +43,50 @@ struct MistakeReviewDraft {
         // Even a mixed suggestion must never include a number, punctuation or a line break.
         original = suggestions.flatMap { range in
             text[range.clamped(to: text.indices)].split { !Self.isHan($0) }.map {
-                ReviewSelection(range: $0.startIndex..<$0.endIndex)
+                let span = $0.startIndex..<$0.endIndex
+                let modes = Set(span.compactMap { marks[$0] })
+                return ReviewSelection(range: span, modes: modes)
             }
         }
         selections = original
         omissions = Self.findOmissions(between: original, count: text.count)
     }
 
+    /// Keep edited ranges visible, even when a filter temporarily hides their outlines.
+    func canCollapse(_ gap: Range<Int>) -> Bool {
+        !selections.contains { $0.range.overlaps(gap) }
+    }
+
+    /// Toggles just this section of context without changing the selection history.
+    mutating func toggleOmission(_ gap: Range<Int>) {
+        if expanded.contains(gap.lowerBound) {
+            if canCollapse(gap) { expanded.remove(gap.lowerBound) }
+        } else {
+            expanded.insert(gap.lowerBound)
+        }
+    }
+
+    /// Filters never overwrite a manual exclusion or a resized range.
+    var visibleSelections: [ReviewSelection] {
+        selections.filter(isVisible)
+    }
+
     var includedTerms: [String] {
-        selections.filter(\.isIncluded).map { String(characters[$0.range]) }
+        visibleSelections.filter(\.isIncluded).map { String(characters[$0.range]) }
+    }
+
+    /// A merged term remains visible while any of its mistake types is enabled.
+    func isVisible(_ term: ReviewSelection) -> Bool {
+        !term.modes.isDisjoint(with: enabledModes)
+            || (term.modes.isEmpty && !enabledModes.isEmpty)
+    }
+
+    /// Borders can shrink past the original mistake. Keep its type on an unmarked fragment.
+    private func selection(in range: Range<Int>, inheriting source: ReviewSelection)
+        -> ReviewSelection
+    {
+        let modes = Set(range.compactMap { highlights[$0] })
+        return ReviewSelection(range: range, modes: modes.isEmpty ? source.modes : modes)
     }
 
     var canUndo: Bool { !undoStack.isEmpty }
@@ -67,14 +106,23 @@ struct MistakeReviewDraft {
         guard selections[index].isIncluded, boundary > range.lowerBound, range.contains(boundary)
         else { return }
         undoStack.append(selections)
-        selections[index].range = range.lowerBound..<boundary
-        selections.insert(ReviewSelection(range: boundary..<range.upperBound), at: index + 1)
+        let source = selections[index]
+        let left = selection(in: range.lowerBound..<boundary, inheriting: source)
+        let right = selection(in: boundary..<range.upperBound, inheriting: source)
+        selections.replaceSubrange(index...index, with: [left, right])
+    }
+
+    private func canInclude(_ index: Int) -> Bool {
+        guard characters.indices.contains(index), Self.isHan(characters[index]) else {
+            return false
+        }
+        return !selections.contains { $0.range.contains(index) && !isVisible($0) }
     }
 
     /// Limits an extension to the same run of Han characters.
     func canExtend(_ selection: ReviewSelection, toward edge: Edge) -> Bool {
         let index = edge == .left ? selection.id - 1 : selection.range.upperBound
-        return characters.indices.contains(index) && Self.isHan(characters[index])
+        return canInclude(index)
     }
 
     /// Computes a drag preview from the original selection on every move, including any merge.
@@ -86,10 +134,10 @@ struct MistakeReviewDraft {
         var upper = selection.range.upperBound
         switch edge {
         case .left:
-            while lower > max(0, position), Self.isHan(characters[lower - 1]) { lower -= 1 }
+            while lower > max(0, position), canInclude(lower - 1) { lower -= 1 }
             lower = max(lower, min(position, upper - 1))
         case .right:
-            while upper < min(position, characters.count), Self.isHan(characters[upper]) {
+            while upper < min(position, characters.count), canInclude(upper) {
                 upper += 1
             }
             upper = min(upper, max(position, lower + 1))
@@ -107,7 +155,7 @@ struct MistakeReviewDraft {
                 result.append(other)
             }
         }
-        result.append(ReviewSelection(range: range))
+        result.append(self.selection(in: range, inheriting: selection))
         return result.sorted { $0.id < $1.id }
     }
 
@@ -133,7 +181,7 @@ struct MistakeReviewDraft {
     }
 
     private mutating func revealSelections() {
-        for gap in omissions where selections.contains(where: { $0.range.overlaps(gap) }) {
+        for gap in omissions where !canCollapse(gap) {
             expanded.insert(gap.lowerBound)
         }
     }

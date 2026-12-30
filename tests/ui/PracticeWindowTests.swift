@@ -90,23 +90,13 @@ struct PracticeWindowTests {
         #expect(window.firstResponder === editor)
     }
 
-    #if DEBUG
-    private nonisolated static let reviewDialogs: [PassageDialog] = [
-        .mistakeReview, .mistakeReviewExample,
-    ]
-    #else
-    private nonisolated static let reviewDialogs: [PassageDialog] = [.mistakeReview]
-    #endif
-
-    @Test(
-        "Escape closes mistake review without changing the completed attempt",
-        arguments: reviewDialogs)
-    func dismissMistakeReview(_ selection: PassageDialog) throws {
+    @Test("Escape closes mistake review without changing the completed attempt")
+    func dismissMistakeReview() throws {
         @Bindable var workspace = PracticeWorkspace()
         workspace.loadPassage("练习")
         let session = workspace.session
         session.updateCommittedText("练西")
-        workspace.passageDialog = selection
+        workspace.passageDialog = .mistakeReview
         let view = Color.clear.modifier(
             PassageDialogPresenter(
                 selection: $workspace.passageDialog, session: session,

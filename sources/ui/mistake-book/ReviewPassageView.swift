@@ -26,7 +26,7 @@ struct ReviewPassageView: View {
             }
             return drag.id
         }
-        return hovered ?? (hasFocus ? focused : nil)
+        return hovered ?? focused
     }
 
     private var preview: [ReviewSelection] {
@@ -47,8 +47,11 @@ struct ReviewPassageView: View {
                 .focusable()
                 .focused($hasFocus)
                 .focusEffectDisabled()
-                .onChange(of: hasFocus) {
-                    if hasFocus && focused == nil { focused = draft.selections.first?.id }
+                .onAppear { hasFocus = true }
+                .onChange(of: draft.visibleSelections.map(\.id), initial: true) { _, ids in
+                    if let hovered, !ids.contains(hovered) { self.hovered = nil }
+                    if let focused, ids.contains(focused) { return }
+                    focused = ids.first
                 }
                 .onKeyPress(keys: [.leftArrow, .rightArrow, .space], action: handleKey)
                 .onChange(of: focused) {
@@ -59,29 +62,22 @@ struct ReviewPassageView: View {
     }
 
     private func passage(_ layout: ReviewPassageLayout) -> some View {
-        let selections = preview
+        let selections = preview.filter(draft.isVisible)
         let excluded = Set(selections.filter { !$0.isIncluded }.flatMap(\.range))
         let segments = layout.segments(for: selections)
         let activeSegments = segments.filter { $0.selection.range.contains(active ?? -1) }
         let highlighter = PassageHighlighter(colorScheme: scheme)
         return ZStack(alignment: .topLeading) {
+            ForEach(layout.omissionButtons) { button in
+                OmissionButton(
+                    count: button.range.count, isExpanded: draft.expanded.contains(button.id)
+                ) {
+                    draft.toggleOmission(button.range)
+                }
+                .position(x: button.frame.midX, y: button.frame.midY)
+            }
             ForEach(layout.cells) { cell in
-                if cell.isOmission {
-                    Button {
-                        draft.expanded.insert(cell.id)
-                    } label: {
-                        Image(systemName: "ellipsis")
-                            .font(.system(size: 13, weight: .semibold))
-                            .frame(width: cell.frame.width - 6, height: 21)
-                            .background(.quaternary, in: Capsule())
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
-                    .help("展开省略的原文")
-                    .accessibilityLabel("展开省略的 \(cell.range.count) 个字")
-                    .position(x: cell.frame.midX, y: cell.frame.midY)
-                } else {
+                if !cell.isOmission {
                     let inactive = excluded.contains(cell.id)
                     Text(String(draft.characters[cell.id]))
                         .foregroundStyle(inactive ? Color.secondary : Color.primary)
@@ -171,7 +167,19 @@ struct ReviewPassageView: View {
             .accessibilityValue(included ? "已选择" : "已取消")
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { draft.toggle(term.id) }
-            .accessibilityActions { menu(for: term) }
+            .accessibilityActions {
+                menu(for: term)
+                if included {
+                    Button("向左扩一字") { move(term, edge: .left, by: -1) }
+                        .disabled(!draft.canExtend(term, toward: .left))
+                    Button("向右扩一字") { move(term, edge: .right, by: 1) }
+                        .disabled(!draft.canExtend(term, toward: .right))
+                    if term.range.count > 1 {
+                        Button("左侧缩一字") { move(term, edge: .left, by: 1) }
+                        Button("右侧缩一字") { move(term, edge: .right, by: -1) }
+                    }
+                }
+            }
     }
 
     private func closeButton(_ segment: ReviewPassageLayout.Segment) -> some View {
@@ -212,7 +220,7 @@ struct ReviewPassageView: View {
                         if let gap = layout.cells.first(where: {
                             $0.isOmission && $0.frame.insetBy(dx: 0, dy: -10).contains(point)
                         }) {
-                            draft.expanded.insert(gap.id)
+                            draft.toggleOmission(gap.range)
                             return
                         }
                         drag = Resize(id: id, edge: edge, boundary: layout.boundary(at: point))
@@ -230,26 +238,18 @@ struct ReviewPassageView: View {
 
     @ViewBuilder
     private func menu(for term: ReviewSelection) -> some View {
-        if term.isIncluded {
-            let range = term.range
-            Button("向左扩一字") { move(term, edge: .left, by: -1) }
-                .disabled(!draft.canExtend(term, toward: .left))
-            Button("向右扩一字") { move(term, edge: .right, by: 1) }
-                .disabled(!draft.canExtend(term, toward: .right))
-            if range.count > 1 {
-                Button("左侧缩一字") { move(term, edge: .left, by: 1) }
-                Button("右侧缩一字") { move(term, edge: .right, by: -1) }
-                Menu("拆分") {
-                    ForEach((range.lowerBound + 1)..<range.upperBound, id: \.self) { point in
-                        let left = String(draft.characters[range.lowerBound..<point])
-                        let right = String(draft.characters[point..<range.upperBound])
-                        Button("\(left) ｜ \(right)") { draft.split(term.id, at: point) }
-                    }
+        let range = term.range
+        if term.isIncluded && range.count == 2 {
+            Button("拆分") { draft.split(term.id, at: term.id + 1) }
+        } else if term.isIncluded && range.count > 2 {
+            Menu("拆分") {
+                ForEach((range.lowerBound + 1)..<range.upperBound, id: \.self) { point in
+                    let left = String(draft.characters[range.lowerBound..<point])
+                    let right = String(draft.characters[point..<range.upperBound])
+                    Button("\(left) ｜ \(right)") { draft.split(term.id, at: point) }
                 }
             }
-            Divider()
         }
-        Button(term.isIncluded ? "取消选择" : "恢复选择") { draft.toggle(term.id) }
     }
 
     private func select(_ terms: [ReviewSelection], containing position: Int) {
@@ -265,13 +265,14 @@ struct ReviewPassageView: View {
     }
 
     private func handleKey(_ key: KeyPress) -> KeyPress.Result {
-        guard !draft.selections.isEmpty else { return .ignored }
+        let selections = draft.visibleSelections
+        guard !selections.isEmpty else { return .ignored }
         hovered = nil
-        guard let index = draft.selections.firstIndex(where: { $0.id == focused }) else {
-            focused = draft.selections.first?.id
+        guard let index = selections.firstIndex(where: { $0.id == focused }) else {
+            focused = selections.first?.id
             return .handled
         }
-        let term = draft.selections[index]
+        let term = selections[index]
         let left = key.key == .leftArrow
         if key.key == .space {
             draft.toggle(term.id)
@@ -280,9 +281,37 @@ struct ReviewPassageView: View {
         } else if key.modifiers.contains(.option) {
             move(term, edge: left ? .left : .right, by: left ? 1 : -1)
         } else {
-            let next = min(max(0, index + (left ? -1 : 1)), draft.selections.count - 1)
-            focused = draft.selections[next].id
+            let next = min(max(0, index + (left ? -1 : 1)), selections.count - 1)
+            focused = selections[next].id
         }
         return .handled
+    }
+}
+
+/// Keeps the click target wider than the three dots.
+private struct OmissionButton: View {
+    let count: Int
+    let isExpanded: Bool
+    let toggle: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: toggle) {
+            Image(systemName: isExpanded ? "chevron.up" : "ellipsis")
+                .font(.system(size: 12, weight: .regular))
+                .foregroundStyle(
+                    hovered || isExpanded ? Color.accentColor : Color.secondary.opacity(0.7)
+                )
+                .frame(width: 28, height: 24)
+                .background(
+                    Color.accentColor.opacity(hovered ? 0.16 : isExpanded ? 0.08 : 0),
+                    in: Capsule()
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .help(isExpanded ? "收起这段原文" : "展开省略的原文")
+        .accessibilityLabel(isExpanded ? "收起这段原文" : "展开省略的 \(count) 个字")
     }
 }

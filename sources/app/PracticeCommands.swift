@@ -31,12 +31,6 @@ struct PracticeCommands: Commands {
         }
 
         CommandMenu("练习") {
-            #if DEBUG
-            Button("整理错题示例…") { workspace?.passageDialog = .mistakeReviewExample }
-                .keyboardShortcut("m", modifiers: [.command, .shift])
-                .disabled(workspace == nil)
-            Divider()
-            #endif
             // Shift-Return stays in TypingTextView so the IME can use it during composition.
             Button(workspace?.session.isPaused == true ? "继续" : "暂停") {
                 if TypingTextView.isComposingInKeyWindow {

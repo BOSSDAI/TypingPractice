@@ -34,15 +34,7 @@ struct PracticeView: View {
                     .accessibilityHidden(!showsPractice)
 
                     if !showsPractice {
-                        ContentUnavailableView {
-                            Label("暂无错题", systemImage: "text.book.closed")
-                        } actions: {
-                            #if DEBUG
-                            Button("试用整理错题…") {
-                                workspace.passageDialog = .mistakeReviewExample
-                            }
-                            #endif
-                        }
+                        ContentUnavailableView("暂无错题", systemImage: "text.book.closed")
                     }
                 }
             }

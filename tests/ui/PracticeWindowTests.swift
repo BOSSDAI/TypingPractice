@@ -49,6 +49,9 @@ struct PracticeWindowTests {
         #expect(online == expectedSize)
         #expect(builtIn == expectedSize)
         #expect(review == expectedSize)
+        #if DEBUG
+        #expect(measure(MistakeReviewExampleSheet()) == expectedSize)
+        #endif
     }
 
     @Test(
@@ -87,13 +90,23 @@ struct PracticeWindowTests {
         #expect(window.firstResponder === editor)
     }
 
-    @Test("Escape closes mistake review without changing the completed attempt")
-    func dismissMistakeReview() throws {
+    #if DEBUG
+    private nonisolated static let reviewDialogs: [PassageDialog] = [
+        .mistakeReview, .mistakeReviewExample,
+    ]
+    #else
+    private nonisolated static let reviewDialogs: [PassageDialog] = [.mistakeReview]
+    #endif
+
+    @Test(
+        "Escape closes mistake review without changing the completed attempt",
+        arguments: reviewDialogs)
+    func dismissMistakeReview(_ selection: PassageDialog) throws {
         @Bindable var workspace = PracticeWorkspace()
         workspace.loadPassage("练习")
         let session = workspace.session
         session.updateCommittedText("练西")
-        workspace.passageDialog = .mistakeReview
+        workspace.passageDialog = selection
         let view = Color.clear.modifier(
             PassageDialogPresenter(
                 selection: $workspace.passageDialog, session: session,

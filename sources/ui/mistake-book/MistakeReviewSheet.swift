@@ -80,6 +80,8 @@ struct MistakeReviewSheet: View {
     }
 }
 
+#if DEBUG
 #Preview("Mistake Review") {
     MistakeReviewSheet(session: .makeCompletedPreviewSession())
 }
+#endif

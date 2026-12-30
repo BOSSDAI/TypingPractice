@@ -5,6 +5,9 @@ enum PassageDialog: Identifiable {
     case online
     case builtIn
     case mistakeReview
+    #if DEBUG
+    case mistakeReviewExample
+    #endif
 
     var id: Self { self }
 }
@@ -56,6 +59,10 @@ struct PassageDialogPresenter: ViewModifier {
             }
         case .mistakeReview:
             MistakeReviewSheet(session: session)
+        #if DEBUG
+        case .mistakeReviewExample:
+            MistakeReviewExampleSheet()
+        #endif
         }
     }
 }

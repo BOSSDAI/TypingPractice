@@ -19,7 +19,7 @@ struct MistakeBookDraft {
     enum Scope: String, CaseIterable {
         case all = "全部"
         case characters = "单字"
-        case phrases = "词语"
+        case phrases = "词"
         case selected = "已选"
     }
 
@@ -32,30 +32,52 @@ struct MistakeBookDraft {
         case added = "加入时间"
     }
 
+    /// Both bounds are inclusive. A cleared minimum is zero and a missing maximum is unbounded.
+    struct FilterRange: Equatable {
+        var minimum = 0
+        var maximum: Int?
+
+        var isActive: Bool { minimum > 0 || maximum != nil }
+
+        func contains(_ value: Int) -> Bool {
+            value >= minimum && value <= (maximum ?? Int.max)
+        }
+
+        /// Compare ratios directly to avoid rounding fractional scores at the endpoints.
+        func containsAccuracy(_ ratio: Double?) -> Bool {
+            guard isActive else { return true }
+            guard let ratio else { return false }
+            return ratio >= Double(minimum) / 100 && ratio <= Double(maximum ?? 100) / 100
+        }
+
+        /// Count calendar days, including today as day zero, regardless of the time of day.
+        func containsDays(since date: Date, today: Date) -> Bool {
+            guard isActive else { return true }
+            let calendar = Calendar.current
+            let days = calendar.dateComponents(
+                [.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: today))
+            return days.day.map(contains) ?? false
+        }
+    }
+
     struct Filter: Equatable {
-        var unpracticed = false
-        var accuracyBelow: Int?
-        var minimumAttempts = 0
-        var minimumErrors = 0
-        var inactiveDays = 0
-        var addedWithinDays = 0
+        var accuracy = FilterRange()
+        var attempts = FilterRange()
+        var errors = FilterRange()
+        var inactiveDays = FilterRange()
+        var daysSinceAdded = FilterRange()
 
         func matches(_ entry: MistakeBookEntry, today: Date) -> Bool {
-            if addedWithinDays > 0, entry.added < today.startOfDay(daysAgo: addedWithinDays - 1) {
+            guard daysSinceAdded.containsDays(since: entry.added, today: today) else {
                 return false
             }
-            if unpracticed { return entry.attempts == 0 }
-            if let accuracyBelow {
-                guard let accuracy = entry.accuracy, accuracy < Double(accuracyBelow) / 100 else {
-                    return false
-                }
-            }
-            if inactiveDays > 0, let date = entry.lastPractice,
-                date >= today.startOfDay(daysAgo: inactiveDays - 1)
-            {
-                return false
-            }
-            return entry.attempts >= minimumAttempts && entry.errors >= minimumErrors
+            guard attempts.contains(entry.attempts), errors.contains(entry.errors),
+                accuracy.containsAccuracy(entry.accuracy)
+            else { return false }
+
+            // A term never practiced can match a minimum wait, but has no finite last practice.
+            guard let date = entry.lastPractice else { return inactiveDays.maximum == nil }
+            return inactiveDays.containsDays(since: date, today: today)
         }
     }
 
@@ -200,14 +222,6 @@ struct MistakeBookDraft {
         guard let ids = deletionHistory.popLast() else { return }
         removed.subtract(ids)
         selected.formUnion(ids)
-    }
-}
-
-extension Date {
-    fileprivate func startOfDay(daysAgo: Int) -> Date {
-        let calendar = Calendar.current
-        let start = calendar.startOfDay(for: self)
-        return calendar.date(byAdding: .day, value: -daysAgo, to: start) ?? start
     }
 }
 #endif

@@ -30,7 +30,7 @@ struct PassageTextView: View {
                 #else
                 .font(.title)
                 #endif
-                .lineSpacing(8)
+                .lineSpacing(AppTheme.practiceLineSpacing)
                 .textRenderer(PassageRenderer())
                 .textSelection(.enabled)
                 .overlayPreferenceValue(Text.LayoutKey.self) { textLayouts in

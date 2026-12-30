@@ -2,6 +2,7 @@ import SwiftUI
 
 enum AppTheme {
     static let panelTitleFont = Font.subheadline.weight(.semibold)
+    static let practiceLineSpacing: CGFloat = 8
     static let panelSpacing: CGFloat = 20
     static let minimumHorizontalMargin: CGFloat = 20
     static let panelHorizontalPadding: CGFloat = 32

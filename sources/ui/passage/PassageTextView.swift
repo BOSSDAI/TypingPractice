@@ -92,7 +92,8 @@ struct PassageTextView: View {
 
     /// Shows which characters match and hides the cursor when practice ends.
     private var highlightedPassageText: Text {
-        let attributedPassageText = PassageHighlighter(colorScheme: colorScheme).highlight(session)
+        var attributedPassageText = PassageHighlighter(colorScheme: colorScheme).highlight(session)
+        attributedPassageText.languageIdentifier = AppTheme.practiceLayoutLanguage
         guard !session.isCompleted else {
             return Text(attributedPassageText)
         }

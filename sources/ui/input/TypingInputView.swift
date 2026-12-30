@@ -16,13 +16,17 @@ struct TypingInputView: NSViewRepresentable {
         if let editor = scrollView.documentView as? TypingTextView {
             editor.drawsBackground = false
             editor.session = session
+            editor.textContentStorage?.delegate = editor
+            editor.textLayoutManager?.delegate = editor
             editor.onLoad = onLoad
             editor.onFocusChange = { [isFocused] in isFocused.wrappedValue = $0 }
             editor.isRichText = false
             // Match the leading edge of the SwiftUI passage text.
             editor.textContainer?.lineFragmentPadding = 0
             editor.font = context.environment.practiceFont
-            // Keep the partially typed paragraph from rebalancing its last two lines.
+            // Match the passage's typesetting even when the input is only a partial paragraph.
+            editor.typingAttributes[NSAttributedString.Key(kCTLanguageAttributeName as String)] =
+                AppTheme.practiceLayoutLanguage
             let paragraph = NSMutableParagraphStyle()
             paragraph.lineBreakMode = .byWordWrapping
             paragraph.lineBreakStrategy = []
@@ -88,6 +92,7 @@ struct TypingInputView: NSViewRepresentable {
             else {
                 return
             }
+            let previousCount = session.committedCharacterCount
             if let storage = editor.textStorage, let firstEditedUTF16Offset,
                 firstEditedUTF16Offset <= storage.length,
                 let removedCount = removedCharacterCount(fromUTF16Offset: firstEditedUTF16Offset)
@@ -99,6 +104,14 @@ struct TypingInputView: NSViewRepresentable {
             } else {
                 // A change without a range, or inside a grapheme, needs the full string.
                 session.updateCommittedText(editor.string)
+            }
+            // A middle insertion or deletion shifts the passage positions of later paragraphs.
+            if let offset = firstEditedUTF16Offset, offset < committedUTF16Length,
+                previousCount != session.committedCharacterCount,
+                let storage = editor.textStorage, offset < storage.length
+            {
+                storage.edited(
+                    .editedAttributes, range: NSRange(offset..<storage.length), changeInLength: 0)
             }
             firstEditedUTF16Offset = nil
             trailingUTF16Count = nil

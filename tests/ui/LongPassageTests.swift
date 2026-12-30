@@ -20,8 +20,9 @@ struct LongPassageTests {
         + String(repeating: "字", count: 30)
 
     @Test(
-        "A partial Chinese paragraph wraps with the original passage", arguments: [520, 620, 676])
-    func alignPartialParagraph(width: CGFloat) async throws {
+        "A partial Chinese paragraph wraps with the passage even after half-width mistakes",
+        arguments: [520, 620, 676], [false, true])
+    func alignPartialParagraph(width: CGFloat, useHalfWidth: Bool) async throws {
         let passage = "“这般的么？”\n一张高鼻子的，眼光锐利的脸，这脸把稍带讽意的微笑，浮在唇上，凝然地看着吕马童的眉间，这样说了。吕马童不知何故，稍稍狼狈似的。"
         let session = PracticeSession(passageText: passage)
         var referenceLength = 0
@@ -42,9 +43,10 @@ struct LongPassageTests {
         let editor = try #require(window.firstResponder as? TypingTextView)
         let manager = try #require(editor.textLayoutManager)
         let prefix = String(passage.prefix(41))
-        let typedLine = try #require(prefix.split(separator: "\n").last)
+        let input = useHalfWidth ? prefix.replacingOccurrences(of: "，", with: ",") : prefix
+        let typedLine = try #require(input.split(separator: "\n").last)
 
-        editor.insertText(prefix, replacementRange: NSRange(location: NSNotFound, length: 0))
+        editor.insertText(input, replacementRange: NSRange(location: NSNotFound, length: 0))
         try await waitUntil { referenceLength > 0 }
         manager.ensureLayout(for: manager.documentRange)
 
@@ -53,11 +55,26 @@ struct LongPassageTests {
         let paragraph = try #require(manager.textLayoutFragment(for: lastCharacter))
         let firstLine = try #require(paragraph.textLineFragments.first)
         #expect(firstLine.characterRange.length == min(referenceLength, typedLine.utf16.count))
-        #expect(editor.string == prefix)
-        #expect(session.correctCharacterCount == 41)
+        #expect(editor.string == input)
+        #expect(session.correctCharacterCount == 41 - input.count { $0 == "," })
         let style = try #require(editor.typingAttributes[.paragraphStyle] as? NSParagraphStyle)
         #expect(style.lineSpacing == AppTheme.practiceLineSpacing)
         #expect(style.lineBreakStrategy.isEmpty)
+
+        // A single snapshot can miss a line that briefly shrinks, then fills up again.
+        let selection = NSRange(location: NSNotFound, length: 0)
+        for character in passage.dropFirst(prefix.count).prefix(6) {
+            editor.setMarkedText(
+                "zh", selectedRange: NSRange(location: 2, length: 0), replacementRange: selection)
+            editor.insertText(String(character), replacementRange: selection)
+            manager.ensureLayout(for: manager.documentRange)
+
+            let end = try #require(
+                manager.location(manager.documentRange.endLocation, offsetBy: -1))
+            let updatedParagraph = try #require(manager.textLayoutFragment(for: end))
+            #expect(
+                updatedParagraph.textLineFragments.first?.characterRange.length == referenceLength)
+        }
     }
 
     @Test("Only explicit returns get a mark when a highlighted paragraph wraps")

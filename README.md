@@ -183,7 +183,21 @@
 
 **拿到 DMG 安装包**，双击打开 `.dmg` 文件，把里面的**打着玩儿跟打器**拖到访达的**应用程序**文件夹里。复制完，推出安装磁盘，再从**应用程序**打开跟打器。
 
-**从源码运行**，用 Xcode 打开 [`typing practise.xcodeproj`](typing%20practise.xcodeproj)，选择 `TypingPractice` 方案和 `My Mac` 运行目标，按 **⌘R** 运行。项目的 Release 配置会同时构建 Apple 芯片和 Intel 两种架构。
+### 首次打开跟打器时，苹果提示无法验证怎么办？
+
+> Apple could not verify “打着玩儿跟打器.app” is free of malware that may harm your Mac or compromise your privacy.
+
+目前发布的测试版使用本地签名，未经 Apple 公证。这条提示表示 Apple 无法确认应用的安全性。**仅在确认安装包来自[本项目的发布页](https://github.com/BOSSDAI/TypingPractice/releases)、来源可信且文件未被篡改时，才继续。** 如果提示应用已损坏、会损害电脑或检测到恶意软件，请停止安装。
+
+1. 从「应用程序」打开跟打器。看到上面的提示时，点「完成」（Done）关闭提示，保留应用。
+2. 打开「系统设置」（System Settings）→「隐私与安全性」（Privacy & Security），向下滚动到「安全性」（Security）。
+3. 找到「打着玩儿跟打器」对应的拦截记录，点「仍要打开」（Open Anyway）。核对应用名称后，按系统提示确认并认证。
+
+**找不到按钮？** [Apple 说明](https://support.apple.com/zh-cn/guide/mac-help/mh40616/mac)提到，按钮只在尝试打开后的一小时内可用。可以再从「应用程序」打开一次，然后回到设置查看。若仍未出现，请参阅 [Apple 的安全打开指南](https://support.apple.com/zh-cn/102445)。
+
+### 从源码运行
+
+用 Xcode 打开 [`typing practise.xcodeproj`](typing%20practise.xcodeproj)，选择 `TypingPractice` 方案和 `My Mac` 运行目标，按 **⌘R** 运行。项目的 Release 配置会同时构建 Apple 芯片和 Intel 两种架构。
 
 <a id="plans"></a>
 

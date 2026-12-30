@@ -5,7 +5,13 @@ nonisolated struct Passage: Equatable {
     /// The loaded text before shuffling, used for source matching and restoring the order.
     let originalText: String
     private var shuffledText: String?
-    private var practiceTerms: [String]?
+    private var originalTerms: [String]?
+    private var shuffledTerms: [String]?
+
+    /// The current word and character groups for a drill containing at least one phrase.
+    var practiceTerms: [String]? {
+        shuffledTerms ?? originalTerms
+    }
 
     /// The exact character order displayed and scored for this attempt.
     var text: String {
@@ -60,10 +66,12 @@ nonisolated struct Passage: Equatable {
         wasConvertedToSimplifiedChinese = false
     }
 
-    /// Keeps exact spellings and word boundaries for repeated mistake book exercises.
+    /// Keeps the selected spellings and groups mixed drills by term, including single characters.
     init(practiceTerms: [String]) {
         self.init(builtInText: practiceTerms.joined())
-        self.practiceTerms = practiceTerms
+        if practiceTerms.contains(where: { $0.count > 1 }) {
+            originalTerms = practiceTerms
+        }
     }
 
     /// Creates a passage from text entered or pasted by the user.
@@ -109,11 +117,12 @@ nonisolated struct Passage: Equatable {
             guard canShuffle else { return self }
             var passage = self
             var order = practiceTerms.shuffled()
-            if order.joined() == text, let other = order.firstIndex(where: { $0 != order.first }) {
+            if order == practiceTerms, let other = order.firstIndex(where: { $0 != order.first }) {
                 order.swapAt(0, other)
             }
-            let result = order.joined()
-            passage.shuffledText = result == originalText ? nil : result
+            // Different term orders can spell the same text, e.g. "人" and "人人".
+            passage.shuffledTerms = order == originalTerms ? nil : order
+            passage.shuffledText = passage.shuffledTerms?.joined()
             return passage
         }
         let characters = Array(text)
@@ -145,6 +154,7 @@ nonisolated struct Passage: Equatable {
     func restoringOriginalOrder() -> Passage {
         var passage = self
         passage.shuffledText = nil
+        passage.shuffledTerms = nil
         return passage
     }
 

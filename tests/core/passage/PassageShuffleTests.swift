@@ -87,6 +87,42 @@ struct PassageShuffleTests {
         #expect(!Passage(practiceTerms: ["喜好", "喜好"]).canShuffle)
     }
 
+    @Test("A different grouping counts as a shuffle even when the characters are identical")
+    func shuffleTermBoundaries() {
+        let original = Passage(practiceTerms: ["人", "人人"])
+
+        let shuffled = original.shufflingCharacters()
+
+        #expect(shuffled.text == original.text)
+        #expect(shuffled.isShuffled)
+        #expect(shuffled.practiceTerms == ["人人", "人"])
+        #expect(shuffled.shufflingCharacters() == original)
+        #expect(shuffled.restoringOriginalOrder() == original)
+    }
+
+    @Test("A single phrase cannot be split by shuffling")
+    func keepSinglePhraseIntact() {
+        let passage = Passage(practiceTerms: ["喜好"])
+
+        let shuffled = passage.shufflingCharacters()
+
+        #expect(!passage.canShuffle)
+        #expect(shuffled == passage)
+    }
+
+    @Test("Single characters and ordinary text use character shuffling without term marks")
+    func shuffleWithoutTerms() {
+        let drill = Passage(practiceTerms: ["風", "景"])
+        let article = Passage(text: "风景")
+
+        let shuffled = drill.shufflingCharacters()
+
+        #expect(article.practiceTerms == nil)
+        #expect(drill.practiceTerms == nil)
+        #expect(shuffled.practiceTerms == nil)
+        #expect(shuffled.text == "景風")
+    }
+
     private func whitespacePositions(in text: String) -> [Int] {
         text.enumerated().compactMap { $0.element.isWhitespace ? $0.offset : nil }
     }

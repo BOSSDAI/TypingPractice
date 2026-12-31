@@ -55,4 +55,40 @@ struct MistakeBookStoreTests {
         #expect(try store.entries().isEmpty)
         #expect(try store.updateMembership(adding: [row("乙")], removing: []) == [row("乙")])
     }
+
+    @Test("A review adds once, retries update scores and removal preserves both counters")
+    func updateScores() throws {
+        let store = try MistakeBookStore(path: ":memory:")
+        let first = try store.record(
+            ["喜好": TermScore(errors: 2)], adding: ["喜好", "喜好"], at: date)
+        let next = date.addingTimeInterval(90)
+        let practice = try store.record(
+            ["喜好": TermScore(correct: 1), "陌生": TermScore(errors: 1)], at: next)
+
+        _ = try store.updateMembership(adding: [], removing: ["喜好"])
+        let hidden = try store.record(["喜好": TermScore(errors: 1)], at: next)
+        let restored = try store.updateMembership(adding: [row("喜好")], removing: [])
+
+        #expect(first.count == 1)
+        #expect(first.first?.lastPractice == date)
+        #expect(practice.count == 1)
+        #expect(practice.first?.correct == 1)
+        #expect(practice.first?.errors == 2)
+        #expect(practice.first?.lastPractice == next)
+        #expect(hidden.isEmpty)
+        #expect(restored == practice)
+    }
+
+    @Test("If scoring fails, neither a new membership nor a partial score can be committed")
+    func rollbackScores() throws {
+        let store = try MistakeBookStore(path: ":memory:")
+
+        #expect(throws: MistakeBookSchema.SchemaError.self) {
+            try store.record(
+                ["甲": TermScore(correct: 1), "乙": TermScore(errors: -1)],
+                adding: ["甲", "乙"], at: date)
+        }
+
+        #expect(try store.entries().isEmpty)
+    }
 }

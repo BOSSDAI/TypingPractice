@@ -71,6 +71,38 @@ final class MistakeBookStore {
         }
     }
 
+    /// Applies a completed attempt or confirmed review atomically. Only confirmation adds terms.
+    /// Returns the rows affected by scoring without scanning the entire table for each attempt.
+    func record(
+        _ totals: [String: TermScore], adding terms: [String] = [], at date: Date
+    ) throws -> [MistakeBookEntry] {
+        guard !totals.isEmpty || !terms.isEmpty else { return [] }
+        let sql = """
+            UPDATE practice_term SET
+                correct_count = correct_count + ?2, error_count = error_count + ?3,
+                last_correct_at_ms = CASE WHEN ?2 > 0 THEN ?4 ELSE last_correct_at_ms END,
+                last_error_at_ms = CASE WHEN ?3 > 0 THEN ?4 ELSE last_error_at_ms END
+            WHERE term_text = ?1 AND added_at_ms IS NOT NULL
+            RETURNING \(Self.columns)
+            """
+        return try transaction {
+            try add(terms.map { ($0, date) })
+            var updated: [MistakeBookEntry] = []
+            try withStatement(sql) { statement in
+                for (term, score) in totals {
+                    try bind(term, to: statement)
+                    try check(sqlite3_bind_int64(statement, 2, Int64(score.correct)))
+                    try check(sqlite3_bind_int64(statement, 3, Int64(score.errors)))
+                    try check(sqlite3_bind_int64(statement, 4, milliseconds(date)))
+                    while try step(statement) {
+                        updated.append(entry(from: statement))
+                    }
+                }
+            }
+            return updated
+        }
+    }
+
     private func add(_ terms: [(String, Date)]) throws {
         guard !terms.isEmpty else { return }
         let sql = """

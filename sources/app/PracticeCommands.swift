@@ -26,6 +26,9 @@ struct PracticeCommands: Commands {
                     .keyboardShortcut("o", modifiers: [.command, .shift])
                 Button("内置文章…") { workspace?.passageDialog = .builtIn }
                     .keyboardShortcut("o", modifiers: [.command, .option])
+                Divider()
+                Button("错题本") { workspace?.selectSection(.mistakeBook) }
+                Button("个人文章") { workspace?.selectSection(.personalArticles) }
             }
             .disabled(workspace == nil)
         }

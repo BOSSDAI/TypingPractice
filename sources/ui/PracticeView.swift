@@ -95,6 +95,8 @@ struct PracticeView: View {
                     MistakeBookView(
                         model: workspace.mistakeBook, compact: compact,
                         onPractice: workspace.practiceSelectedTerms)
+                } else if workspace.section == .personalArticles {
+                    PersonalArticlesView(library: workspace.personalLibrary, onPractice: workspace.practiceArticle)
                 } else if workspace.section == .history {
                     HistoryView(workspace: workspace, compact: compact)
                 }

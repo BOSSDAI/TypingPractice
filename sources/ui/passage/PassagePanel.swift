@@ -20,7 +20,7 @@ struct PassagePanel: View {
                 Text("⌘V 从剪贴板载文")
                     .foregroundStyle(Color.secondary)
                 #endif
-                LoadPassageMenu()
+                LoadPassageMenu(workspace: workspace)
             }
             .font(.subheadline.weight(.medium))
             PassageTextView(session: session, attemptID: workspace.attemptID)

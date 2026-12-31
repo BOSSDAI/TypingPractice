@@ -24,8 +24,10 @@ struct PracticeSidebar: View {
                 .keyboardShortcut("1")
             destination(.mistakeBook, title: "错题本", icon: "text.book.closed")
                 .keyboardShortcut("2")
-            destination(.history, title: "历史记录", icon: "clock")
+            destination(.personalArticles, title: "个人文章", icon: "doc.text")
                 .keyboardShortcut("3")
+            destination(.history, title: "历史记录", icon: "clock")
+                .keyboardShortcut("4")
 
             Spacer()
 
@@ -67,10 +69,6 @@ struct PracticeSidebar: View {
     {
         let isSelected = workspace.section == section
         return Button {
-            if section != .practice, TypingTextView.isComposingInKeyWindow {
-                NSSound.beep()
-                return
-            }
             workspace.selectSection(section)
         } label: {
             HStack(spacing: 2) {

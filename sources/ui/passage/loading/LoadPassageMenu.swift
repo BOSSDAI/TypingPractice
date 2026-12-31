@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Offers manual, built-in, and online passages for a new practice session.
+/// Offers passage dialogs and shortcuts to the two practice libraries.
 struct LoadPassageMenu: View {
-    @Environment(\.passageDialog) private var dialog
+    let workspace: PracticeWorkspace
     @State private var isPassageOptionsPresented = false
 
     var body: some View {
@@ -18,16 +18,27 @@ struct LoadPassageMenu: View {
             VStack(alignment: .leading, spacing: 0) {
                 PassageOption(title: "打开写字板", systemImage: "square.and.pencil") {
                     isPassageOptionsPresented = false
-                    dialog.wrappedValue = .editor
+                    workspace.passageDialog = .editor
                 }
                 PassageOption(title: "网络文章", systemImage: "globe") {
                     isPassageOptionsPresented = false
-                    dialog.wrappedValue = .online
+                    workspace.passageDialog = .online
                 }
                 PassageOption(title: "内置文章", systemImage: "books.vertical") {
                     isPassageOptionsPresented = false
-                    dialog.wrappedValue = .builtIn
+                    workspace.passageDialog = .builtIn
                 }
+                #if os(macOS)
+                Divider()
+                PassageOption(title: "错题本", systemImage: "text.book.closed") {
+                    isPassageOptionsPresented = false
+                    workspace.selectSection(.mistakeBook)
+                }
+                PassageOption(title: "个人文章", systemImage: "doc.text") {
+                    isPassageOptionsPresented = false
+                    workspace.selectSection(.personalArticles)
+                }
+                #endif
             }
             .fixedSize()
             .padding(5)
@@ -70,7 +81,7 @@ private struct PassageOption: View {
 
 #Preview("Load Passage Menu") {
     @Previewable @State var workspace = PracticeWorkspace { try PracticeStore(path: ":memory:") }
-    LoadPassageMenu()
+    LoadPassageMenu(workspace: workspace)
         .padding()
         .modifier(PassageDialogPresenter(workspace: workspace))
         .frame(width: 900, height: 800)

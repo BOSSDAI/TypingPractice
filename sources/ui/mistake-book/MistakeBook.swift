@@ -32,6 +32,34 @@ final class MistakeBook {
         return recorded
     }
 
+    /// Commits only accepted occurrences. Repeated terms share a row but keep distinct scores.
+    func collect(
+        _ review: MistakeReviewDraft, alreadyScored: Set<Range<Int>>, completedAt: Date
+    ) -> Bool {
+        let ranges = review.includedRanges
+        guard !ranges.isEmpty else { return false }
+        return perform { store in
+            var totals: [String: TermScore] = [:]
+            var terms: [String] = []
+            for range in ranges {
+                let text = String(review.characters[range])
+                if totals[text] == nil {
+                    terms.append(text)
+                    totals[text] = TermScore()
+                }
+                if !alreadyScored.contains(range) {
+                    totals[text, default: TermScore()].errors += 1
+                }
+            }
+            let addedAt = Date.now
+            let rows = try store.record(
+                totals, adding: terms, at: completedAt, addedAt: addedAt)
+            draft.addReviewedTerms(terms, now: addedAt)
+            draft.refreshScores(from: rows)
+            rebuildIndex()
+        }
+    }
+
     /// Adds a manual batch without giving unpracticed terms a score.
     @discardableResult
     func add(_ input: String) -> Bool {

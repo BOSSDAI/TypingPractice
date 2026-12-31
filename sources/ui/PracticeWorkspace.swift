@@ -56,6 +56,19 @@ final class PracticeWorkspace {
         scoredOccurrences = mistakeBook.score(session, at: completedAt)
     }
 
+    /// Closes the review only after SQLite accepts it. A second confirmation is a no-op.
+    func confirmReview(_ edited: MistakeReviewDraft) {
+        guard passageDialog == .mistakeReview, let completedAt,
+            review?.characters == edited.characters, !edited.includedRanges.isEmpty
+        else { return }
+        if needsScoreRetry { saveAttempt() }
+        guard let scoredOccurrences,
+            mistakeBook.collect(edited, alreadyScored: scoredOccurrences, completedAt: completedAt)
+        else { return }
+        review = nil
+        passageDialog = nil
+    }
+
     private func resetAttempt() {
         review = nil
         completedAt = nil

@@ -180,7 +180,16 @@ struct MistakeBookDraft {
 
     /// Re-adding a removed term recovers its scores and gives it a fresh addition date.
     mutating func add(_ input: String, now: Date = .now) {
-        let terms = newTerms(in: input)
+        insert(newTerms(in: input), now: now)
+    }
+
+    /// Review terms already have exact boundaries, so no parsing or conversion is needed.
+    mutating func addReviewedTerms(_ terms: [String], now: Date) {
+        var known = Set(entries.map(\.id))
+        insert(terms.filter { known.insert($0).inserted }, now: now)
+    }
+
+    private mutating func insert(_ terms: [String], now: Date) {
         guard !terms.isEmpty else { return }
         let ids = Set(terms)
         let previous = Dictionary(

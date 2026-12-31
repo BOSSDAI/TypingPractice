@@ -79,8 +79,12 @@ struct MistakeReviewDraft {
         selections.filter(isVisible)
     }
 
+    var includedRanges: [Range<Int>] {
+        visibleSelections.filter(\.isIncluded).map(\.range)
+    }
+
     var includedTerms: [String] {
-        visibleSelections.filter(\.isIncluded).map { String(characters[$0.range]) }
+        includedRanges.map { String(characters[$0]) }
     }
 
     /// A merged term remains visible while any of its mistake types is enabled.

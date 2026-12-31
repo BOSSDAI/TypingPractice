@@ -74,7 +74,8 @@ final class MistakeBookStore {
     /// Applies a completed attempt or confirmed review atomically. Only confirmation adds terms.
     /// Returns the rows affected by scoring without scanning the entire table for each attempt.
     func record(
-        _ totals: [String: TermScore], adding terms: [String] = [], at date: Date
+        _ totals: [String: TermScore], adding terms: [String] = [], at date: Date,
+        addedAt: Date? = nil
     ) throws -> [MistakeBookEntry] {
         guard !totals.isEmpty || !terms.isEmpty else { return [] }
         let sql = """
@@ -86,7 +87,7 @@ final class MistakeBookStore {
             RETURNING \(Self.columns)
             """
         return try transaction {
-            try add(terms.map { ($0, date) })
+            try add(terms.map { ($0, addedAt ?? date) })
             var updated: [MistakeBookEntry] = []
             try withStatement(sql) { statement in
                 for (term, score) in totals {

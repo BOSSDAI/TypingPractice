@@ -22,6 +22,7 @@ struct PracticeCalendarTests {
 
         let activity = PracticeCalendar(
             dailyCharacters: [expired: 900, leapDay: 100, today: 500, tomorrow: 1000],
+            from: try #require(HistoryPeriod.year.start(through: now, calendar: calendar)),
             through: now, calendar: calendar)
 
         #expect(activity.days.count == 366)
@@ -38,7 +39,10 @@ struct PracticeCalendarTests {
     func weekBoundary() throws {
         let end = try #require(calendar.date(from: DateComponents(year: 2024, month: 12, day: 30)))
 
-        let activity = PracticeCalendar(dailyCharacters: [:], through: end, calendar: calendar)
+        let activity = PracticeCalendar(
+            dailyCharacters: [:],
+            from: try #require(HistoryPeriod.year.start(through: end, calendar: calendar)),
+            through: end, calendar: calendar)
 
         #expect(activity.columnCount == 54)
         #expect(activity.days.first?.row == 6)

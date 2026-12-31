@@ -28,11 +28,11 @@ final class PracticeWorkspace {
     }
 
     /// Includes older daily counters in long-term statistics without recreating detail rows.
-    func history(period: HistoryPeriod, mode: BackspaceMode, now: Date = .now) throws -> HistorySummary {
+    func history(period: HistoryPeriod, now: Date = .now) throws -> HistorySummary {
         let store = try openStore()
         return try HistorySummary(
-            entries: store.history(now: now), archived: store.archivedDays(),
-            period: period, mode: mode, now: now)
+            entries: store.history(since: period.start(through: now), now: now), archived: store.archivedDays(),
+            period: period, now: now)
     }
 
     /// A failed background cleanup is retried on the next history read or database open.

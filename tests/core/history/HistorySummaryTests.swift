@@ -31,7 +31,7 @@ struct HistorySummaryTests {
                 on: start.addingTimeInterval(-1), strict: true, count: 20, correct: 20, seconds: 60),
         ]
 
-        let summary = HistorySummary(entries: rows, period: .week, mode: .all, now: now)
+        let summary = HistorySummary(entries: rows, period: .week, now: now)
 
         #expect(summary.activeDays == 2)
         #expect(summary.intervals.count == 7)
@@ -42,20 +42,20 @@ struct HistorySummaryTests {
         #expect(summary.totals.firstTryAccuracy == 0.87)
     }
 
-    @Test("Filtering uses the recorded rule even when neither attempt used Backspace")
-    func filterByRule() {
+    @Test("Both editing modes contribute to the same totals")
+    func combineEditingModes() {
         let rows = [
             entry(on: now, strict: false, count: 10, correct: 9, seconds: 60),
             entry(on: now, strict: true, count: 20, correct: 15, seconds: 60),
         ]
 
-        let strict = HistorySummary(entries: rows, period: .month, mode: .disabled, now: now)
-        let allowed = HistorySummary(entries: rows, period: .month, mode: .allowed, now: now)
+        let summary = HistorySummary(entries: rows, period: .month, now: now)
 
-        #expect(strict.entries.map(\.id) == [1])
-        #expect(allowed.entries.map(\.id) == [2])
-        #expect(strict.intervals.count == 30)
-        #expect(strict.totals.firstTryAccuracy == 0.75)
+        #expect(summary.entries.map(\.id) == [2, 1])
+        #expect(summary.intervals.count == 30)
+        #expect(summary.totals.firstTryAccuracy == 0.7)
+        #expect(summary.totals.statistics.keystrokeEfficiency == 0.8)
+        #expect(summary.activity.days.last?.characters == 30)
     }
 
     @Test("Long histories roll up by month while retaining the actual number of active days")
@@ -64,11 +64,52 @@ struct HistorySummaryTests {
             entry(on: $0, strict: true, count: 5, correct: 5, seconds: 0)
         }
 
-        let summary = HistorySummary(entries: rows, period: .all, mode: .all, now: now)
+        let summary = HistorySummary(entries: rows, period: .all, now: now)
 
         #expect(summary.groupsByMonth)
         #expect(summary.activeDays == 2)
         #expect(summary.intervals.reduce(0) { $0 + $1.totals.attempts } == 2)
         #expect(summary.totals.statistics.correctCharactersPerMinute == nil)
+    }
+
+    @Test(
+        "Every panel uses the same local start date, including leap day and archived practice",
+        arguments: [(HistoryPeriod.week, 7), (.month, 30), (.threeMonths, 90), (.year, 366)])
+    func selectedRange(period: HistoryPeriod, days: Int) throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        let today = try #require(calendar.date(from: DateComponents(year: 2024, month: 5, day: 29)))
+        let first = try #require(calendar.date(byAdding: .day, value: 1 - days, to: today))
+        let current = entry(on: today, strict: false, count: 20, correct: 18, seconds: 30)
+        let old = entry(
+            on: first.addingTimeInterval(-1), strict: true, count: 40, correct: 40, seconds: 5)
+        let archived = PracticeDay(
+            start: first, isBackspaceDisabled: true, attempts: 1,
+            statistics: old.attempt.statistics, corrections: 0)
+
+        let summary = HistorySummary(
+            entries: [old, current], archived: [archived], period: period,
+            now: today, calendar: calendar)
+
+        #expect(summary.entries.map(\.id) == [current.id])
+        #expect(summary.activity.days.count == days)
+        #expect(summary.activity.days.first?.date == first)
+        #expect(summary.activity.days.last?.date == today)
+        #expect(summary.activeDays == 2)
+        #expect(summary.totals.statistics.committedCharacterCount == 60)
+        #expect(summary.intervals.reduce(0) { $0 + $1.totals.attempts } == 2)
+    }
+
+    @Test("All history includes the earliest practice even when it predates the last year")
+    func includeEntireHistory() {
+        let old = entry(
+            on: now.addingTimeInterval(-500 * 86400), strict: true, count: 32, correct: 30,
+            seconds: 10)
+
+        let summary = HistorySummary(entries: [old], period: .all, now: now)
+
+        #expect(summary.activity.days.count > 500)
+        #expect(summary.activity.days.first?.characters == 32)
+        #expect(summary.activity.days.last?.characters == 0)
     }
 }

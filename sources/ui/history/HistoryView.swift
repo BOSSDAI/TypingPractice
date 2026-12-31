@@ -6,8 +6,7 @@ struct HistoryView: View {
     let compact: Bool
     @Environment(\.practicePanelSpacing) private var panelSpacing
     @AppStorage("history.hiddenPanels") private var hidden = 0
-    @State private var period = HistoryPeriod.week
-    @State private var mode = BackspaceMode.all
+    @State private var period = HistoryPeriod.all
     @State private var trendMetric = PracticeMetric.committedCharacterCount
     @State private var summary: HistorySummary?
     @State private var failed = false
@@ -50,7 +49,7 @@ struct HistoryView: View {
                     }
                     .padding(.horizontal, -12)
                     .padding(.top, -10)
-                    .id(period).id(mode)
+                    .id(period)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -58,12 +57,11 @@ struct HistoryView: View {
         .onAppear(perform: reload)
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in reload() }
         .onChange(of: period, reload)
-        .onChange(of: mode, reload)
     }
 
     private func reload() {
         do {
-            summary = try workspace.history(period: period, mode: mode)
+            summary = try workspace.history(period: period)
             failed = false
         } catch {
             failed = true
@@ -75,18 +73,13 @@ struct HistoryView: View {
             Text("历史记录").font(.title2.bold())
             Spacer()
             Picker("时间范围", selection: $period) {
-                Text("近 7 天").tag(HistoryPeriod.week)
-                Text("近 30 天").tag(HistoryPeriod.month)
                 Text("全部").tag(HistoryPeriod.all)
+                Text("7 天").tag(HistoryPeriod.week)
+                Text("30 天").tag(HistoryPeriod.month)
+                Text("3 个月").tag(HistoryPeriod.threeMonths)
+                Text("1 年").tag(HistoryPeriod.year)
             }
             .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
-            Picker("退格模式", selection: $mode) {
-                Text("全部模式").tag(BackspaceMode.all)
-                Text("允许退格").tag(BackspaceMode.allowed)
-                Text("禁用退格").tag(BackspaceMode.disabled)
-            }
             .labelsHidden()
             .fixedSize()
             Button("显示面板", systemImage: "square.grid.2x2") { choosingPanels.toggle() }

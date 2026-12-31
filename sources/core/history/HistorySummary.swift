@@ -1,22 +1,20 @@
 import Foundation
 
-enum HistoryPeriod: Int, CaseIterable {
-    case week = 7
-    case month = 30
-    case all = 0
+enum HistoryPeriod: CaseIterable {
+    case all, week, month, threeMonths, year
 
-    /// Includes today. Calendar arithmetic keeps local midnight stable across DST changes.
+    /// Includes today. The longer periods follow calendar months and years, including leap days.
     func start(through now: Date, calendar: Calendar = .current) -> Date? {
-        guard self != .all else { return nil }
-        return calendar.date(byAdding: .day, value: 1 - rawValue, to: calendar.startOfDay(for: now))
-    }
-}
-
-enum BackspaceMode: CaseIterable {
-    case all, allowed, disabled
-
-    func includes(disabled: Bool) -> Bool {
-        self == .all || disabled == (self == .disabled)
+        let today = calendar.startOfDay(for: now)
+        let previous: Date?
+        switch self {
+        case .all: return nil
+        case .week: return calendar.date(byAdding: .day, value: -6, to: today)
+        case .month: return calendar.date(byAdding: .day, value: -29, to: today)
+        case .threeMonths: previous = calendar.date(byAdding: .month, value: -3, to: today)
+        case .year: previous = calendar.date(byAdding: .year, value: -1, to: today)
+        }
+        return previous.flatMap { calendar.date(byAdding: .day, value: 1, to: $0) }
     }
 }
 
@@ -64,7 +62,7 @@ struct HistorySummary {
 
     let entries: [HistoryEntry]
     let totals: HistoryTotals
-    let activeDays: Int
+    var activeDays: Int { activity.activeDays }
     let activity: PracticeCalendar
     let intervals: [Interval]
     let groupsByMonth: Bool
@@ -72,16 +70,16 @@ struct HistorySummary {
     /// Fills gaps for the volume chart without inventing speed or accuracy on idle days.
     init(
         entries: [HistoryEntry], archived: [PracticeDay] = [], period: HistoryPeriod,
-        mode: BackspaceMode,
         now: Date, calendar: Calendar = .current
     ) {
         let start = period.start(through: now, calendar: calendar)
         let today = calendar.startOfDay(for: now)
-        let matching = entries.filter { mode.includes(disabled: $0.attempt.isBackspaceDisabled) }
-        let days = archived.filter { mode.includes(disabled: $0.isBackspaceDisabled) }
-        self.entries = matching.filter { $0.completedAt >= (start ?? .distantPast) }
-        let firstDetail = matching.map(\.completedAt).min() ?? now
-        let firstArchive = days.map(\.start).min() ?? now
+        let lastDay = calendar.date(byAdding: .day, value: 1, to: today) ?? .distantFuture
+        let range = (start ?? .distantPast)..<lastDay
+        self.entries = entries.filter { range.contains($0.completedAt) }
+        let days = archived.filter { range.contains($0.start) }
+        let firstDetail = self.entries.lazy.map(\.completedAt).min() ?? today
+        let firstArchive = days.lazy.map(\.start).min() ?? today
         let firstDay = start ?? calendar.startOfDay(for: min(firstDetail, firstArchive))
         groupsByMonth = (calendar.dateComponents([.day], from: firstDay, to: today).day ?? 0) > 45
         let unit: Calendar.Component = groupsByMonth ? .month : .day
@@ -90,9 +88,7 @@ struct HistorySummary {
         var activity: [Date: Int] = [:]
 
         func accumulate(on day: Date, stats: PracticeStatistics, attempts: Int, corrections: Int) {
-            // The activity calendar always covers a year, independent of the trend period.
             activity[day, default: 0] += stats.committedCharacterCount
-            guard day >= firstDay else { return }
             total.add(stats, attempts: attempts, corrections: corrections)
             let date = calendar.dateInterval(of: unit, for: day)?.start ?? day
             buckets[date, default: HistoryTotals()].add(
@@ -104,15 +100,15 @@ struct HistorySummary {
                 on: day.start, stats: day.statistics, attempts: day.attempts,
                 corrections: day.corrections)
         }
-        for entry in matching {
+        for entry in self.entries {
             let attempt = entry.attempt
             accumulate(
                 on: calendar.startOfDay(for: entry.completedAt), stats: attempt.statistics,
                 attempts: 1, corrections: attempt.correctedCount + attempt.editedBeforeCommitCount)
         }
-        self.activity = PracticeCalendar(dailyCharacters: activity, through: now, calendar: calendar)
+        self.activity = PracticeCalendar(
+            dailyCharacters: activity, from: firstDay, through: today, calendar: calendar)
         totals = total
-        activeDays = activity.keys.count { $0 >= firstDay }
         var points: [Interval] = []
         var date = calendar.dateInterval(of: unit, for: firstDay)?.start ?? firstDay
         while date <= today {

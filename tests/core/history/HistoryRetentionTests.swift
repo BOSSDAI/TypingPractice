@@ -32,9 +32,8 @@ struct HistoryRetentionTests {
         try store.insert(attempt(disabled: true), completedAt: expired)
         try store.insert(attempt(), completedAt: cutoff)
 
-        let summary = try workspace.history(period: .all, mode: .all, now: now)
-        let strict = try workspace.history(period: .all, mode: .disabled, now: now)
-        let week = try workspace.history(period: .week, mode: .all, now: now)
+        let summary = try workspace.history(period: .all, now: now)
+        let week = try workspace.history(period: .week, now: now)
 
         #expect(summary.entries.map(\.completedAt) == [cutoff])
         #expect(try store.archivedDays().count == 2)
@@ -48,15 +47,10 @@ struct HistoryRetentionTests {
         #expect(
             summary.activity.days.first { $0.date == calendar.startOfDay(for: expired) }?.characters
                 == 30)
-        #expect(strict.entries.isEmpty)
-        #expect(strict.totals.attempts == 1)
-        #expect(strict.intervals.reduce(0) { $0 + $1.totals.attempts } == 1)
-        #expect(
-            strict.activity.days.first { $0.date == calendar.startOfDay(for: expired) }?.characters
-                == 10)
+        #expect(summary.intervals.reduce(0) { $0 + $1.totals.attempts } == 4)
         #expect(week.totals.attempts == 0)
         #expect(week.activeDays == 0)
-        #expect(week.activity.activeDays == summary.activity.activeDays)
+        #expect(week.activity.days.count == 7)
     }
 
     @Test("Opening a database archives stale details, including late rows for an archived day")

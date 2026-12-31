@@ -1,6 +1,6 @@
 import Foundation
 
-/// A rolling calendar year, with Monday at the top of each weekly column.
+/// The selected history period, with Monday at the top of each weekly column.
 struct PracticeCalendar {
     struct Day: Identifiable {
         let date: Date
@@ -21,7 +21,7 @@ struct PracticeCalendar {
     let columnCount: Int
     let activeDays: Int
 
-    /// Maps a grid coordinate to its day, ignoring empty cells at either end of the year.
+    /// Maps a grid coordinate to its day, ignoring empty cells at either end of the range.
     func day(column: Int, row: Int) -> Day? {
         guard (0..<columnCount).contains(column), (0..<7).contains(row),
             let first = days.first
@@ -30,10 +30,12 @@ struct PracticeCalendar {
         return days.indices.contains(index) ? days[index] : nil
     }
 
-    init(dailyCharacters: [Date: Int], through now: Date, calendar: Calendar = .current) {
+    init(
+        dailyCharacters: [Date: Int], from start: Date, through now: Date,
+        calendar: Calendar = .current
+    ) {
         let today = calendar.startOfDay(for: now)
-        let lastYear = calendar.date(byAdding: .year, value: -1, to: today) ?? today
-        var date = calendar.date(byAdding: .day, value: 1, to: lastYear) ?? today
+        var date = calendar.startOfDay(for: start)
         // Calendar weekday numbers start at 1 for Sunday.
         let offset = (calendar.component(.weekday, from: date) + 5) % 7
         var days: [Day] = []

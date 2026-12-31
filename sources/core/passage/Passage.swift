@@ -5,12 +5,25 @@ nonisolated struct Passage: Equatable {
     /// The loaded text before shuffling, used for source matching and restoring the order.
     let originalText: String
     private var shuffledText: String?
+    private(set) var isTermDrill = false
     private var originalTerms: [String]?
     private var shuffledTerms: [String]?
 
     /// The current word and character groups for a drill containing at least one phrase.
     var practiceTerms: [String]? {
         shuffledTerms ?? originalTerms
+    }
+
+    /// Returns the intended scoring units even when a drill consists entirely of single characters.
+    var drillRanges: [Range<Int>]? {
+        guard isTermDrill else { return nil }
+        guard let practiceTerms else { return (0..<characterCount).map { $0..<($0 + 1) } }
+        var start = 0
+        return practiceTerms.map { term in
+            let end = start + term.count
+            defer { start = end }
+            return start..<end
+        }
     }
 
     /// The exact character order displayed and scored for this attempt.
@@ -69,6 +82,7 @@ nonisolated struct Passage: Equatable {
     /// Keeps the selected spellings and groups mixed drills by term, including single characters.
     init(practiceTerms: [String]) {
         self.init(builtInText: practiceTerms.joined())
+        isTermDrill = true
         if practiceTerms.contains(where: { $0.count > 1 }) {
             originalTerms = practiceTerms
         }

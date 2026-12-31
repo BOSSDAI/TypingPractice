@@ -23,8 +23,14 @@ struct MistakeReviewDraft {
     private var undoStack: [[ReviewSelection]] = []
     private(set) var expanded: Set<Int> = []
 
+    /// A drill has known word boundaries. For ordinary passages use the last surviving IME commits.
+    init(session: PracticeSession) {
+        let ranges = session.passage.drillRanges ?? session.mistakeTerms.map(\.range)
+        self.init(session: session, suggestions: ranges, requireMistake: true)
+    }
+
     /// Accepts explicit, ordered, non-overlapping suggestions independently of how they were made.
-    init(session: PracticeSession, suggestions: [Range<Int>]) {
+    init(session: PracticeSession, suggestions: [Range<Int>], requireMistake: Bool = false) {
         let text = Array(session.passage.text)
         characters = text
         var marks: [Int: PassageHighlight] = [:]
@@ -41,10 +47,12 @@ struct MistakeReviewDraft {
         highlights = marks
 
         // Even a mixed suggestion must never include a number, punctuation or a line break.
-        original = suggestions.flatMap { range in
-            text[range.clamped(to: text.indices)].split { !$0.isPracticeIdeograph }.map {
+        original = suggestions.flatMap { range -> [ReviewSelection] in
+            text[range.clamped(to: text.indices)].split { !$0.isPracticeIdeograph }.compactMap {
                 let span = $0.startIndex..<$0.endIndex
                 let modes = Set(span.compactMap { marks[$0] })
+                // A mixed IME commit may contain an error only in the Latin or numeric part.
+                guard !requireMistake || !modes.isEmpty else { return nil }
                 return ReviewSelection(range: span, modes: modes)
             }
         }

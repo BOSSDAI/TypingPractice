@@ -5,6 +5,51 @@ import Testing
 
 @MainActor
 struct MistakeReviewDraftTests {
+    @Test("The real review uses final commits and drops unrelated Han runs in mixed input")
+    func reviewFinalCommits() {
+        let session = PracticeSession(passageText: "喜好，甲A乙。")
+        session.updateCommittedText("喜号")
+        session.updateCommittedText("")
+        session.updateCommittedText("喜好")
+        session.updateCommittedText("喜好，甲B丙！")
+
+        let draft = MistakeReviewDraft(session: session)
+
+        #expect(draft.includedTerms == ["喜好", "乙"])
+        #expect(draft.highlights == [1: .corrected, 5: .incorrect])
+    }
+
+    @Test("A punctuation or Latin mistake alone does not suggest nearby Han text")
+    func ignoreNonHanMistakes() {
+        let session = PracticeSession(passageText: "山A水。")
+        session.updateCommittedText("山B水！")
+
+        let draft = MistakeReviewDraft(session: session)
+
+        #expect(draft.selections.isEmpty)
+    }
+
+    @Test("A drill keeps the selected units across IME commits and excludes clean terms")
+    func reviewDrill() {
+        let session = PracticeSession(passage: Passage(practiceTerms: ["喜好", "山", "水"]))
+        session.updateCommittedText("喜")
+        session.updateCommittedText("喜号山谁")
+
+        let draft = MistakeReviewDraft(session: session)
+
+        #expect(draft.includedTerms == ["喜好", "水"])
+    }
+
+    @Test("A single commit cannot join adjacent single-character drill mistakes")
+    func reviewSingleCharacters() {
+        let session = PracticeSession(passage: Passage(practiceTerms: ["山", "水"]))
+        session.updateCommittedText("三谁")
+
+        let draft = MistakeReviewDraft(session: session)
+
+        #expect(draft.includedTerms == ["山", "水"])
+    }
+
     #if DEBUG
     @Test("The finished sample covers all error modes, repeated terms and ignored errors")
     func reviewExample() {

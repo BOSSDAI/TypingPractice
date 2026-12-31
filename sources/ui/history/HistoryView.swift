@@ -7,7 +7,6 @@ struct HistoryView: View {
     @Environment(\.practicePanelSpacing) private var panelSpacing
     @AppStorage("history.hiddenPanels") private var hidden = 0
     @State private var period = HistoryPeriod.all
-    @State private var trendMetric = PracticeMetric.committedCharacterCount
     @State private var summary: HistorySummary?
     @State private var failed = false
     @State private var choosingPanels = false
@@ -37,9 +36,7 @@ struct HistoryView: View {
                             if HistoryPanel.heatmap.isVisible(in: hidden) {
                                 HistoryHeatmap(activity: summary.activity)
                             }
-                            if HistoryPanel.trend.isVisible(in: hidden) {
-                                HistoryTrend(summary: summary, metric: $trendMetric)
-                            }
+                            trends(summary)
                             if HistoryPanel.records.isVisible(in: hidden) {
                                 HistoryRecords(entries: summary.entries, compact: compact)
                             }
@@ -55,7 +52,8 @@ struct HistoryView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .onAppear(perform: reload)
-        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in reload() }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in reload()
+        }
         .onChange(of: period, reload)
     }
 
@@ -88,6 +86,7 @@ struct HistoryView: View {
                 .popover(isPresented: $choosingPanels, arrowEdge: .bottom) {
                     VStack(alignment: .leading, spacing: 10) {
                         ForEach(HistoryPanel.allCases, id: \.self) { panel in
+                            if panel == .heatmap || panel == .records { Divider() }
                             Toggle(
                                 panel.title,
                                 isOn: Binding(
@@ -113,17 +112,42 @@ struct HistoryView: View {
 
     @ViewBuilder
     private func metrics(_ summary: HistorySummary) -> some View {
-        let panels = [HistoryPanel.volume, .duration, .speed, .accuracy].filter {
+        let panels = [HistoryPanel.volume, .duration, .speed, .keystrokes, .accuracy].filter {
             $0.isVisible(in: hidden)
         }
         if !panels.isEmpty {
-            let count = compact && panels.count == 4 ? 2 : panels.count
-            LazyVGrid(
-                columns: Array(repeating: GridItem(.flexible(), spacing: spacing), count: count),
-                spacing: spacing
-            ) {
-                ForEach(panels, id: \.self) { panel in
-                    HistoryMetric(panel: panel, summary: summary)
+            let count = compact && panels.count > 3 ? (panels.count + 1) / 2 : panels.count
+            rows(panels, columns: count) { panel in
+                HistoryMetric(panel: panel, summary: summary)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func trends(_ summary: HistorySummary) -> some View {
+        let panels = HistoryPanel.allCases.filter {
+            $0.trendMetric != nil && $0.isVisible(in: hidden)
+        }
+        if !panels.isEmpty {
+            rows(panels, columns: compact ? 1 : 2) { panel in
+                if let metric = panel.trendMetric {
+                    HistoryTrend(summary: summary, title: panel.title, metric: metric)
+                }
+            }
+        }
+    }
+
+    /// Let the last row use the full width even when panels are hidden.
+    private func rows<Content: View>(
+        _ panels: [HistoryPanel], columns: Int,
+        @ViewBuilder content: @escaping (HistoryPanel) -> Content
+    ) -> some View {
+        VStack(spacing: spacing) {
+            ForEach(Array(stride(from: 0, to: panels.count, by: columns)), id: \.self) { index in
+                HStack(spacing: spacing) {
+                    ForEach(panels[index...].prefix(columns), id: \.self) { panel in
+                        content(panel).frame(minWidth: 0, maxWidth: .infinity)
+                    }
                 }
             }
         }

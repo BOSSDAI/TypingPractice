@@ -4,9 +4,11 @@ import SwiftUI
 
 struct HistoryTrend: View {
     let summary: HistorySummary
-    @Binding var metric: PracticeMetric
+    let title: LocalizedStringKey
+    let metric: PracticeMetric
     @State private var selection: Date?
 
+    private var isPercentage: Bool { metric == .accuracy || metric == .keystrokeEfficiency }
     private var unit: Calendar.Component { summary.groupsByMonth ? .month : .day }
     private var selected: HistorySummary.Interval? {
         guard let selection else { return nil }
@@ -18,24 +20,19 @@ struct HistoryTrend: View {
     var body: some View {
         VStack(spacing: 14) {
             HStack {
-                Label(HistoryPanel.trend.title, systemImage: HistoryPanel.trend.icon)
+                Label(title, systemImage: "chart.bar")
                     .font(AppTheme.panelTitleFont)
                     .foregroundStyle(.secondary)
+                Spacer(minLength: 4)
                 if let point = selected {
                     Text("\(label(point.start)) · \(metric.formatValue(point.totals.statistics))")
                         .font(.subheadline.monospacedDigit())
+                } else if metric == .correctCharactersPerMinute {
+                    Text("字/分").font(.caption).foregroundStyle(.secondary)
                 }
-                Spacer()
-                Picker("趋势指标", selection: $metric) {
-                    Text("字数").tag(PracticeMetric.committedCharacterCount)
-                    Text("速度").tag(PracticeMetric.correctCharactersPerMinute)
-                    Text("准确率").tag(PracticeMetric.accuracy)
-                }
-                .labelsHidden()
-                .pickerStyle(.segmented)
-                .controlSize(.small)
-                .fixedSize()
             }
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
             if summary.totals.attempts == 0 {
                 Label("完成跟打后即可查看趋势", systemImage: "chart.bar")
                     .foregroundStyle(.secondary)
@@ -61,6 +58,11 @@ struct HistoryTrend: View {
                 .opacity(selected == nil || point.id == selected?.id ? 1 : 0.45)
             }
         }
+        .chartYScale(
+            domain: .automatic(includesZero: true, dataType: Double.self) { values in
+                if isPercentage { values = [0, 1] }
+            }
+        )
         .chartXScale(domain: domain)
         .chartXSelection(value: $selection)
         .chartXAxis {
@@ -78,7 +80,7 @@ struct HistoryTrend: View {
         .chartYAxis {
             AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { _ in
                 AxisGridLine()
-                if metric == .accuracy {
+                if isPercentage {
                     AxisValueLabel(format: FloatingPointFormatStyle<Double>.Percent.percent)
                 } else {
                     AxisValueLabel()
@@ -95,7 +97,10 @@ struct HistoryTrend: View {
         return first...(Calendar.current.date(byAdding: unit, value: 1, to: last) ?? last)
     }
 
-    private var tickStride: Int { max(1, (summary.intervals.count + 6) / 7) }
+    private var tickStride: Int {
+        let labels = summary.groupsByMonth ? 4 : 5
+        return max(1, (summary.intervals.count + labels - 1) / labels)
+    }
 
     private func label(_ date: Date) -> String {
         date.formatted(
@@ -107,8 +112,10 @@ struct HistoryTrend: View {
     private func value(_ stats: PracticeStatistics) -> Double? {
         switch metric {
         case .accuracy: stats.calculateAccuracy()
+        case .keystrokeEfficiency: stats.keystrokeEfficiency
         case .correctCharactersPerMinute: stats.correctCharactersPerMinute
-        default: Double(stats.committedCharacterCount)
+        case .committedCharacterCount: Double(stats.committedCharacterCount)
+        default: nil
         }
     }
 }

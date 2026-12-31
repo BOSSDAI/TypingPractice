@@ -15,18 +15,16 @@ extension EnvironmentValues {
 
 /// Presents one passage dialog per practice window without making the macOS window itself modal.
 struct PassageDialogPresenter: ViewModifier {
-    @Binding var selection: PassageDialog?
-    let session: PracticeSession
-    let onStartSession: (PracticeSession) -> Void
+    @Bindable var workspace: PracticeWorkspace
 
     func body(content: Content) -> some View {
         content
             #if os(macOS)
-            .disabled(selection != nil)
-            .allowsHitTesting(selection == nil)
-            .accessibilityHidden(selection != nil)
+            .disabled(workspace.passageDialog != nil)
+            .allowsHitTesting(workspace.passageDialog == nil)
+            .accessibilityHidden(workspace.passageDialog != nil)
             .overlay {
-                if let selection {
+                if let selection = workspace.passageDialog {
                     Color.black.opacity(0.2)
                         .ignoresSafeArea()
                     dialog(selection)
@@ -34,9 +32,9 @@ struct PassageDialogPresenter: ViewModifier {
                 }
             }
             #else
-            .sheet(item: $selection) { dialog($0) }
+            .sheet(item: $workspace.passageDialog) { dialog($0) }
             #endif
-            .environment(\.passageDialog, $selection)
+            .environment(\.passageDialog, $workspace.passageDialog)
     }
 
     @ViewBuilder
@@ -44,22 +42,21 @@ struct PassageDialogPresenter: ViewModifier {
         switch selection {
         case .editor:
             PassageEditorSheet { text in
-                onStartSession(PracticeSession(passageText: text))
+                workspace.startSession(PracticeSession(passageText: text))
             }
         case .online:
-            OnlinePassageSheet(currentPassageText: session.passage.originalText) { passage in
-                onStartSession(PracticeSession(passage: passage))
+            let original = workspace.session.passage.originalText
+            OnlinePassageSheet(currentPassageText: original) { passage in
+                workspace.startSession(PracticeSession(passage: passage))
             }
         case .builtIn:
             BuiltInPassageSheet { passage in
-                onStartSession(PracticeSession(passage: passage))
+                workspace.startSession(PracticeSession(passage: passage))
             }
         case .mistakeReview:
-            #if DEBUG
-            MistakeReviewExampleSheet()
-            #else
-            MistakeReviewSheet(session: session)
-            #endif
+            if let draft = workspace.review {
+                MistakeReviewSheet(draft: draft, onConfirm: workspace.confirmReview)
+            }
         }
     }
 }

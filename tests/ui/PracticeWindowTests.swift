@@ -43,15 +43,15 @@ struct PracticeWindowTests {
         let editor = measure(PassageEditorSheet { _ in })
         let online = measure(OnlinePassageSheet(currentPassageText: "") { _ in })
         let builtIn = measure(BuiltInPassageSheet { _ in })
-        let review = measure(MistakeReviewSheet(session: PracticeSession(passageText: "练习")))
+        let session = PracticeSession(passageText: "练习")
+        session.updateCommittedText("练西")
+        let review = measure(
+            MistakeReviewSheet(draft: MistakeReviewDraft(session: session)) { _ in })
 
         #expect(editor == expectedSize)
         #expect(online == expectedSize)
         #expect(builtIn == expectedSize)
         #expect(review == expectedSize)
-        #if DEBUG
-        #expect(measure(MistakeReviewExampleSheet()) == expectedSize)
-        #endif
     }
 
     @Test(
@@ -59,12 +59,13 @@ struct PracticeWindowTests {
         arguments: [PassageDialog.editor, .online, .builtIn, .mistakeReview])
     func keepWindowControlsAvailable(_ dialog: PassageDialog) throws {
         let session = PracticeSession(passageText: "练习")
+        let presenter = PracticeWorkspace.forTesting()
+        presenter.loadPassage("练习")
+        presenter.session.updateCommittedText("练西")
         func workspace(showing selection: PassageDialog?) -> some View {
-            TypingInputView(session: session) { _ in }
-                .modifier(
-                    PassageDialogPresenter(
-                        selection: .constant(selection), session: session,
-                        onStartSession: { _ in }))
+            presenter.passageDialog = selection
+            return TypingInputView(session: session) { _ in }
+                .modifier(PassageDialogPresenter(workspace: presenter))
         }
         let controller = NSHostingController(rootView: workspace(showing: nil))
         let window = NSWindow(contentViewController: controller)
@@ -92,15 +93,12 @@ struct PracticeWindowTests {
 
     @Test("Escape closes mistake review without changing the completed attempt")
     func dismissMistakeReview() throws {
-        @Bindable var workspace = PracticeWorkspace.forTesting()
+        let workspace = PracticeWorkspace.forTesting()
         workspace.loadPassage("练习")
         let session = workspace.session
         session.updateCommittedText("练西")
         workspace.passageDialog = .mistakeReview
-        let view = Color.clear.modifier(
-            PassageDialogPresenter(
-                selection: $workspace.passageDialog, session: session,
-                onStartSession: workspace.startSession))
+        let view = Color.clear.modifier(PassageDialogPresenter(workspace: workspace))
         let window = NSWindow(contentViewController: NSHostingController(rootView: view))
         window.setContentSize(WindowConfiguration.defaultSize)
         window.orderBack(nil)
@@ -112,6 +110,29 @@ struct PracticeWindowTests {
         #expect(workspace.session === session)
         #expect(session.isCompleted)
         #expect(session.committedText == "练西")
+        #expect(workspace.review != nil)
+        #expect(workspace.mistakeBook.draft.entries.isEmpty)
+    }
+
+    @Test("Return saves the real completed attempt from the review keyboard shortcut")
+    func confirmMistakeReview() throws {
+        let workspace = PracticeWorkspace.forTesting()
+        workspace.loadPassage("山水")
+        workspace.session.updateCommittedText("山")
+        workspace.session.updateCommittedText("山谁")
+        workspace.passageDialog = .mistakeReview
+        let view = Color.clear.modifier(PassageDialogPresenter(workspace: workspace))
+        let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+        window.setContentSize(WindowConfiguration.defaultSize)
+        window.orderBack(nil)
+        defer { window.orderOut(nil) }
+
+        try pressShortcut("\r", keyCode: 36, modifiers: [], in: window)
+
+        #expect(workspace.passageDialog == nil)
+        #expect(workspace.review == nil)
+        #expect(workspace.mistakeBook.draft.entries.map(\.text) == ["水"])
+        #expect(workspace.mistakeBook.draft.entries.first?.errors == 1)
     }
 
     @Test("The input border follows the active window and the actual text responder")

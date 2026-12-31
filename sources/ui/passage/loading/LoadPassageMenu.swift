@@ -69,12 +69,9 @@ private struct PassageOption: View {
 }
 
 #Preview("Load Passage Menu") {
-    @Previewable @State var dialog: PassageDialog?
-    let session = PracticeSession(passageText: "")
+    @Previewable @State var workspace = PracticeWorkspace { try MistakeBookStore(path: ":memory:") }
     LoadPassageMenu()
         .padding()
-        .modifier(
-            PassageDialogPresenter(selection: $dialog, session: session) { _ in }
-        )
+        .modifier(PassageDialogPresenter(workspace: workspace))
         .frame(width: 900, height: 800)
 }

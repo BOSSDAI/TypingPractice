@@ -36,7 +36,7 @@ struct PracticeView: View {
                 )
             }
             .background(AppTheme.resolveCanvasColor(for: colorScheme).ignoresSafeArea())
-            .modifier(dialogPresenter)
+            .modifier(PassageDialogPresenter(workspace: workspace))
             .environment(\.practiceWindowSize, geometry.size)
         }
         .frame(
@@ -66,15 +66,8 @@ struct PracticeView: View {
             topMargin: AppTheme.topMargin
         )
         .background(AppTheme.resolveCanvasColor(for: colorScheme).ignoresSafeArea())
-        .modifier(dialogPresenter)
+        .modifier(PassageDialogPresenter(workspace: workspace))
         #endif
-    }
-
-    private var dialogPresenter: PassageDialogPresenter {
-        PassageDialogPresenter(
-            selection: $workspace.passageDialog,
-            session: workspace.session,
-            onStartSession: workspace.startSession)
     }
 
     private func panels(

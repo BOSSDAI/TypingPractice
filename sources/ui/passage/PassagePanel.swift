@@ -35,8 +35,10 @@ struct PassagePanel: View {
         HStack(spacing: 12) {
             if session.isCompleted {
                 PassageLegend(counts: PassageHighlighter.counts(in: session))
-                MistakeReviewButton {
-                    workspace.passageDialog = .mistakeReview
+                if workspace.review != nil {
+                    MistakeReviewButton {
+                        workspace.passageDialog = .mistakeReview
+                    }
                 }
             }
             Spacer(minLength: 0)

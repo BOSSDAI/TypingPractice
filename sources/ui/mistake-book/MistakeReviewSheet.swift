@@ -1,31 +1,52 @@
 import SwiftUI
 
-/// Shows a read-only summary of this attempt while the user reviews the passage.
+/// Reviews a local copy of the suggestions. Only confirmation submits the edited ranges.
 struct MistakeReviewSheet: View {
     @Environment(\.passageDialog) private var dialog
-    @Environment(\.colorScheme) private var colorScheme
-    let session: PracticeSession
+    @Environment(\.colorScheme) private var scheme
+    @State var draft: MistakeReviewDraft
+    let onConfirm: (MistakeReviewDraft) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            MistakeReviewLabel()
-                .font(.title2.bold())
-            HStack(spacing: 0) {
-                summary
-                Divider()
-                passagePreview
-            }
-            .background(.background)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-            .overlay {
-                RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.08))
-            }
-            HStack {
-                Spacer()
-                Button("关闭", role: .cancel) {
-                    dialog.wrappedValue = nil
+        VStack(spacing: 18) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 20) {
+                    title
+                    Spacer(minLength: 0)
+                    modeSwitches
                 }
-                .keyboardShortcut(.cancelAction)
+                VStack(alignment: .leading, spacing: 14) {
+                    title
+                    modeSwitches
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            ReviewPassageView(draft: $draft)
+                .background(.primary.opacity(0.025), in: RoundedRectangle(cornerRadius: 12))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 12)
+                        .strokeBorder(.primary.opacity(0.09))
+                        .allowsHitTesting(false)
+                }
+            HStack(spacing: 12) {
+                Button("恢复自动选择", systemImage: "arrow.counterclockwise") {
+                    draft.reset()
+                }
+                .buttonStyle(.borderless)
+                .disabled(!draft.canReset)
+                Spacer()
+                Button("取消", role: .cancel) { dialog.wrappedValue = nil }
+                    .keyboardShortcut(.cancelAction)
+                Button("加入错题本") { onConfirm(draft) }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(draft.includedRanges.isEmpty)
+            }
+            .controlSize(.large)
+            .background {
+                Button("撤销") { draft.undo() }
+                    .keyboardShortcut("z")
+                    .disabled(!draft.canUndo)
+                    .hidden()
             }
         }
         .padding(24)
@@ -34,54 +55,42 @@ struct MistakeReviewSheet: View {
         #endif
     }
 
-    private var summary: some View {
-        let reviewHighlights: [PassageHighlight] = [.editedBeforeCommit, .corrected, .incorrect]
-        let counts = PassageHighlighter.counts(in: session)
-        let highlighter = PassageHighlighter(colorScheme: colorScheme)
-        return VStack(alignment: .leading, spacing: 16) {
-            Text("本次练习")
-                .font(AppTheme.panelTitleFont)
-                .foregroundStyle(.secondary)
-            ForEach(reviewHighlights, id: \.self) { result in
-                HStack {
-                    RoundedRectangle(cornerRadius: 3)
-                        .fill(highlighter.color(for: result))
-                        .frame(width: 12, height: 12)
-                        .accessibilityHidden(true)
-                    Text(result.title)
-                    Spacer()
-                    Text(counts[result, default: 0], format: .number)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                }
-                .accessibilityElement(children: .combine)
-            }
-        }
-        .padding(16)
-        .frame(width: 180, alignment: .leading)
-        .frame(maxHeight: .infinity, alignment: .top)
-        .background(.primary.opacity(0.03))
+    private var title: some View {
+        MistakeReviewLabel()
+            .font(.title2.bold())
+            .fixedSize()
     }
 
-    private var passagePreview: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("原文")
-                .font(AppTheme.panelTitleFont)
-                .foregroundStyle(.secondary)
-            ScrollView {
-                Text(PassageHighlighter(colorScheme: colorScheme).highlight(session))
-                    .font(.title3)
-                    .lineSpacing(6)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+    private var modeSwitches: some View {
+        let highlighter = PassageHighlighter(colorScheme: scheme)
+        return HStack(spacing: 15) {
+            ForEach(MistakeReviewDraft.modes, id: \.self) { mode in
+                if mode != MistakeReviewDraft.modes.first {
+                    Divider().frame(height: 16)
+                }
+                Toggle(
+                    mode.title,
+                    isOn: Binding(
+                        get: { draft.enabledModes.contains(mode) },
+                        set: { enabled in
+                            if enabled {
+                                draft.enabledModes.insert(mode)
+                            } else {
+                                draft.enabledModes.remove(mode)
+                            }
+                        })
+                )
+                .toggleStyle(.switch)
+                .tint(highlighter.color(for: mode))
             }
         }
-        .padding(16)
+        .controlSize(.small)
+        .fixedSize()
     }
 }
 
 #if DEBUG
 #Preview("Mistake Review") {
-    MistakeReviewSheet(session: .makeCompletedPreviewSession())
+    MistakeReviewSheet(draft: MistakeReviewExample.makeDraft()) { _ in }
 }
 #endif

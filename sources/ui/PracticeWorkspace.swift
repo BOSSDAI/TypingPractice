@@ -11,7 +11,7 @@ enum PracticeSection {
 final class PracticeWorkspace {
     let mistakeBook: MistakeBook
 
-    init(openBook: @escaping () throws -> MistakeBookStore = { try MistakeBookStore.openLocal() }) {
+    init(openBook: @escaping () throws -> PracticeStore = { try PracticeStore.openLocal() }) {
         mistakeBook = MistakeBook(open: openBook)
         observeCompletion()
     }

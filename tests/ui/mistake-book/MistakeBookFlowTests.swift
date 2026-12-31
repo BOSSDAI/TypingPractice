@@ -68,7 +68,7 @@ struct MistakeBookFlowTests {
 
     @Test("A failed score can be retried safely with the completed session")
     func retryFailedScore() throws {
-        let store = try MistakeBookStore(path: ":memory:")
+        let store = try PracticeStore(path: ":memory:")
         _ = try store.record([:], adding: ["山"], at: .now)
         var available = false
         let workspace = PracticeWorkspace {

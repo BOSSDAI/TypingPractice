@@ -69,7 +69,7 @@ private struct PassageOption: View {
 }
 
 #Preview("Load Passage Menu") {
-    @Previewable @State var workspace = PracticeWorkspace { try MistakeBookStore(path: ":memory:") }
+    @Previewable @State var workspace = PracticeWorkspace { try PracticeStore(path: ":memory:") }
     LoadPassageMenu()
         .padding()
         .modifier(PassageDialogPresenter(workspace: workspace))

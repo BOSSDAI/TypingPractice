@@ -7,7 +7,7 @@ import Testing
 extension PracticeWorkspace {
     /// Isolates hosted windows and sessions from the user's on-disk book.
     static func forTesting() -> PracticeWorkspace {
-        PracticeWorkspace { try MistakeBookStore(path: ":memory:") }
+        PracticeWorkspace { try PracticeStore(path: ":memory:") }
     }
 }
 
@@ -15,7 +15,7 @@ extension PracticeWorkspace {
 struct MistakeBookTests {
     @Test("Manual changes and undo persist without resetting other selections")
     func manualMembership() throws {
-        let store = try MistakeBookStore(path: ":memory:")
+        let store = try PracticeStore(path: ":memory:")
         let book = MistakeBook { store }
         book.load()
         #expect(book.draft.entries.isEmpty)
@@ -36,7 +36,7 @@ struct MistakeBookTests {
 
     @Test("Adding a previously removed term in another window recovers its stored scores")
     func recoverHiddenScore() throws {
-        let store = try MistakeBookStore(path: ":memory:")
+        let store = try PracticeStore(path: ":memory:")
         _ = try store.record(["喜好": TermScore(correct: 3, errors: 1)], adding: ["喜好"], at: .now)
         let first = MistakeBook { store }
         first.remove(["喜好"])
@@ -53,7 +53,7 @@ struct MistakeBookTests {
         var unavailable = true
         let book = MistakeBook {
             if unavailable { throw CocoaError(.fileReadNoPermission) }
-            return try MistakeBookStore(path: ":memory:")
+            return try PracticeStore(path: ":memory:")
         }
 
         #expect(!book.add("山水"))

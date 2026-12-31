@@ -2,7 +2,7 @@ import Foundation
 import SQLite3
 
 /// Owns one SQLite connection for the lifetime of the practice window.
-final class MistakeBookStore {
+final class PracticeStore {
     private let database: OpaquePointer
     private static let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
     private static let columns = """
@@ -11,13 +11,13 @@ final class MistakeBookStore {
         """
 
     /// Opens the app's sandboxed book, creating the application support directory if needed.
-    static func openLocal() throws -> MistakeBookStore {
+    static func openLocal() throws -> PracticeStore {
         let directory = try FileManager.default.url(
             for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil,
             create: true
         ).appendingPathComponent("TypingPractice", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        return try MistakeBookStore(
+        return try PracticeStore(
             path: directory.appendingPathComponent("mistake-book.sqlite").path)
     }
 
@@ -28,10 +28,10 @@ final class MistakeBookStore {
         guard status == SQLITE_OK, let connection else {
             let message = String(cString: sqlite3_errmsg(connection))
             sqlite3_close(connection)
-            throw MistakeBookSchema.SchemaError.sqlite(code: status, message: message)
+            throw PracticeSchema.SchemaError.sqlite(code: status, message: message)
         }
         database = connection
-        try MistakeBookSchema.prepare(on: connection)
+        try PracticeSchema.prepare(on: connection)
     }
 
     deinit {
@@ -198,7 +198,7 @@ final class MistakeBookStore {
 
     private func check(_ status: Int32) throws {
         guard status != SQLITE_OK else { return }
-        throw MistakeBookSchema.SchemaError.sqlite(
+        throw PracticeSchema.SchemaError.sqlite(
             code: status, message: String(cString: sqlite3_errmsg(database)))
     }
 }

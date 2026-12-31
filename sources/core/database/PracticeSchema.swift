@@ -2,7 +2,7 @@ import Foundation
 import SQLite3
 
 /// Prepares a SQLite connection for the local mistake book.
-nonisolated enum MistakeBookSchema {
+nonisolated enum PracticeSchema {
     enum SchemaError: Error {
         case missingResource
         case sqlite(code: Int32, message: String)

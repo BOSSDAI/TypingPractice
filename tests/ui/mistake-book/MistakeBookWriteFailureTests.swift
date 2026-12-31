@@ -23,7 +23,7 @@ struct MistakeBookWriteFailureTests {
     func retryCollection() throws {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: file) }
-        let store = try MistakeBookStore(path: file.path)
+        let store = try PracticeStore(path: file.path)
         let workspace = PracticeWorkspace { store }
         workspace.mistakeBook.add("好")
         workspace.loadPassage("喜好")
@@ -56,7 +56,7 @@ struct MistakeBookWriteFailureTests {
     func retryAutomaticScore() throws {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: file) }
-        let store = try MistakeBookStore(path: file.path)
+        let store = try PracticeStore(path: file.path)
         let workspace = PracticeWorkspace { store }
         workspace.mistakeBook.add("山水")
         workspace.loadPassage("山水")
@@ -80,7 +80,7 @@ struct MistakeBookWriteFailureTests {
     func keepFailedDeletionVisible() throws {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: file) }
-        let store = try MistakeBookStore(path: file.path)
+        let store = try PracticeStore(path: file.path)
         let book = MistakeBook { store }
         book.add("山水")
         book.draft.select(book.draft.entries, included: true)

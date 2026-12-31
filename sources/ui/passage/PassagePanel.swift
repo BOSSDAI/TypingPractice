@@ -88,7 +88,7 @@ private struct MistakeReviewButton: View {
 
 #if DEBUG
 #Preview("Passage Panel") {
-    @Previewable @State var workspace = PracticeWorkspace { try MistakeBookStore(path: ":memory:") }
+    @Previewable @State var workspace = PracticeWorkspace { try PracticeStore(path: ":memory:") }
     PassagePanel(workspace: workspace)
         .onAppear { workspace.startSession(.makePreviewSession()) }
         .padding()

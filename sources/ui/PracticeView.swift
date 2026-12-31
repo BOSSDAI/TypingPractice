@@ -155,5 +155,5 @@ private struct PracticePanelLayout: Layout {
 }
 
 #Preview("Practice Workspace") {
-    PracticeView(workspace: PracticeWorkspace { try MistakeBookStore(path: ":memory:") })
+    PracticeView(workspace: PracticeWorkspace { try PracticeStore(path: ":memory:") })
 }

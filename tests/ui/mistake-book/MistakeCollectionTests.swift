@@ -8,7 +8,7 @@ import Testing
 struct MistakeCollectionTests {
     @Test("Cancel keeps the completed attempt and only accepted occurrences enter the book")
     func collectEditedReview() throws {
-        let store = try MistakeBookStore(path: ":memory:")
+        let store = try PracticeStore(path: ":memory:")
         let workspace = PracticeWorkspace { store }
         workspace.loadPassage("喜好，喜好，喜好，山水。")
         workspace.session.updateCommittedText("喜号，喜号，喜号，山谁。")
@@ -55,14 +55,14 @@ struct MistakeCollectionTests {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: file) }
         do {
-            let workspace = PracticeWorkspace { try MistakeBookStore(path: file.path) }
+            let workspace = PracticeWorkspace { try PracticeStore(path: file.path) }
             workspace.loadPassage("喜好")
             workspace.session.updateCommittedText("喜号")
             workspace.passageDialog = .mistakeReview
             let review = try #require(workspace.review)
             workspace.confirmReview(review)
         }
-        let next = PracticeWorkspace { try MistakeBookStore(path: file.path) }
+        let next = PracticeWorkspace { try PracticeStore(path: file.path) }
         let book = next.mistakeBook
         book.load()
         book.draft.select(book.draft.entries, included: true)
@@ -85,7 +85,7 @@ struct MistakeCollectionTests {
 
     @Test("Confirming a phrase supersedes its characters only where the selected phrase occurred")
     func replaceOverlappingCharacters() throws {
-        let store = try MistakeBookStore(path: ":memory:")
+        let store = try PracticeStore(path: ":memory:")
         let workspace = PracticeWorkspace { store }
         workspace.mistakeBook.add("喜 好")
         workspace.loadPassage("喜好，好")

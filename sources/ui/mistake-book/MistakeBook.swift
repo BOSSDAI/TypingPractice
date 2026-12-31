@@ -6,11 +6,11 @@ import Observation
 final class MistakeBook {
     var draft = MistakeBookDraft(entries: [])
     var failure: String?
-    @ObservationIgnored private var store: MistakeBookStore?
+    @ObservationIgnored private var store: PracticeStore?
     @ObservationIgnored private var index = MistakeBookIndex(terms: [])
-    private let open: () throws -> MistakeBookStore
+    private let open: () throws -> PracticeStore
 
-    init(open: @escaping () throws -> MistakeBookStore) {
+    init(open: @escaping () throws -> PracticeStore) {
         self.open = open
     }
 
@@ -89,7 +89,7 @@ final class MistakeBook {
     }
 
     @discardableResult
-    private func perform(_ action: (MistakeBookStore) throws -> Void) -> Bool {
+    private func perform(_ action: (PracticeStore) throws -> Void) -> Bool {
         do {
             if store == nil {
                 let connection = try open()

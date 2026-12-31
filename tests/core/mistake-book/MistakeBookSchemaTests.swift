@@ -11,7 +11,7 @@ final class MistakeBookSchemaTests {
         let status = sqlite3_open(":memory:", &connection)
         database = try #require(connection)
         try #require(status == SQLITE_OK)
-        try MistakeBookSchema.prepare(on: database)
+        try PracticeSchema.prepare(on: database)
     }
 
     deinit {
@@ -22,7 +22,7 @@ final class MistakeBookSchemaTests {
     func initializeTerm() throws {
         try execute("INSERT INTO practice_term(term_text) VALUES ('晨')")
 
-        try MistakeBookSchema.prepare(on: database)
+        try PracticeSchema.prepare(on: database)
 
         try expectRow("practice_count = 0 AND accuracy IS NULL AND last_practiced_at_ms IS NULL")
     }

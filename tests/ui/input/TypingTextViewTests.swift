@@ -29,6 +29,82 @@ struct TypingTextViewTests {
         #expect(session.makeStatisticsSnapshot().backspaceCount == 1)
     }
 
+    @Test("Disabled Backspace leaves a paused attempt paused and unscored")
+    func ignorePausedBackspace() throws {
+        let (session, editor, event) = try preparePausedEditor(for: "\u{7f}")
+        editor.isBackspaceDisabled = true
+
+        editor.keyDown(with: event)
+
+        #expect(session.isPaused)
+        #expect(!editor.isEditable)
+        #expect(session.makeStatisticsSnapshot().totalKeystrokeCount == 1)
+        #expect(session.makeStatisticsSnapshot().backspaceCount == 0)
+    }
+
+    @Test(
+        "Disabling Backspace protects committed text even with modifiers or auto-repeat",
+        arguments: [NSEvent.ModifierFlags(), .option, .command], [false, true])
+    func ignoreBackspace(modifiers: NSEvent.ModifierFlags, repeating: Bool) throws {
+        let editor = TypingTextView()
+        let session = PracticeSession(passageText: "清晨。")
+        editor.session = session
+        editor.string = "清晨"
+        editor.setSelectedRange(NSRange(location: 2, length: 0))
+        editor.isBackspaceDisabled = true
+        let event = try keyEvent("\u{7f}", code: 51, modifiers: modifiers, repeating: repeating)
+
+        editor.keyDown(with: event)
+
+        #expect(editor.string == "清晨")
+        #expect(editor.selectedRange() == NSRange(location: 2, length: 0))
+        #expect(!session.isRunning)
+        #expect(session.makeStatisticsSnapshot().totalKeystrokeCount == 0)
+    }
+
+    @Test(
+        "Blocked Backspace and Escape preserve marked text and pending keystrokes",
+        arguments: [(UInt16(51), "\u{7f}"), (UInt16(53), "\u{1b}")])
+    func preserveComposition(keyCode: UInt16, key: String) throws {
+        let session = PracticeSession(passageText: "清晨")
+        let editor = TypingTextView()
+        let coordinator = TypingInputView.Coordinator(session: session)
+        defer { _ = coordinator }
+        editor.session = session
+        editor.delegate = coordinator
+        editor.textStorage?.delegate = coordinator
+        editor.isBackspaceDisabled = true
+        let selection = NSRange(location: NSNotFound, length: 0)
+        session.recordKeystroke()
+        editor.setMarkedText(
+            "qing", selectedRange: NSRange(location: 4, length: 0), replacementRange: selection)
+        let event = try keyEvent(key, code: keyCode)
+
+        editor.keyDown(with: event)
+
+        #expect(editor.hasMarkedText())
+        #expect(editor.string == "qing")
+        #expect(session.committedText.isEmpty)
+
+        editor.insertText("清", replacementRange: selection)
+
+        #expect(session.committedText == "清")
+        #expect(session.positionsEditedBeforeCommit.isEmpty)
+        #expect(session.makeStatisticsSnapshot().totalKeystrokeCount == 1)
+        #expect(session.makeStatisticsSnapshot().effectiveKeystrokeCount == 1)
+        #expect(session.makeStatisticsSnapshot().backspaceCount == 0)
+    }
+
+    private func keyEvent(
+        _ key: String, code: UInt16, modifiers: NSEvent.ModifierFlags = [], repeating: Bool = false
+    ) throws -> NSEvent {
+        try #require(
+            NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0,
+                windowNumber: 0, context: nil, characters: key,
+                charactersIgnoringModifiers: key, isARepeat: repeating, keyCode: code))
+    }
+
     @Test("Space and the left arrow leave the editor paused", arguments: [" ", "\u{f702}"])
     func stayPausedOnNonTypingKey(_ key: String) throws {
         let (session, editor, event) = try preparePausedEditor(for: key)

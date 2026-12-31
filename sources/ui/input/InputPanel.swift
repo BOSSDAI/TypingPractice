@@ -4,6 +4,7 @@ import SwiftUI
 struct InputPanel: View {
     @Environment(\.practicePanelSpacing) private var panelSpacing
     #if os(macOS)
+    @AppStorage("practice.disableBackspace") private var isBackspaceDisabled = false
     @State private var isEditorFocused = false
     #else
     @FocusState private var isEditorFocused: Bool
@@ -37,6 +38,15 @@ struct InputPanel: View {
             .font(.subheadline.weight(.medium))
             editor
                 .frame(minHeight: 64, maxHeight: .infinity)
+            #if os(macOS)
+            Toggle("禁用退格", isOn: $isBackspaceDisabled)
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.secondary)
+                .help("跟打时禁止退格，也不能按 Esc 取消组字")
+                .frame(maxWidth: .infinity, alignment: .trailing)
+            #endif
         }
         .applyPracticePanelStyle(isFocused: isEditorFocused && !session.isCompleted)
     }
@@ -44,8 +54,11 @@ struct InputPanel: View {
     @ViewBuilder
     private var editor: some View {
         #if os(macOS)
-        TypingInputView(session: session, isFocused: $isEditorFocused, onLoad: onLoadPassage)
-            .id(attemptID)
+        TypingInputView(
+            session: session, isFocused: $isEditorFocused,
+            isBackspaceDisabled: isBackspaceDisabled, onLoad: onLoadPassage
+        )
+        .id(attemptID)
         #else
         TextEditor(
             text: Binding(

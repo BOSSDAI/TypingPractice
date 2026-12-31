@@ -5,6 +5,7 @@ import Combine
 /// Checks keys typed in this editor before AppKit sends them to the IME.
 final class TypingTextView: NSTextView {
     weak var session: PracticeSession?
+    var isBackspaceDisabled = false
     var onLoad: ((String) -> Void)?
     var onFocusChange: ((Bool) -> Void)?
     private var windowActivity: AnyCancellable?
@@ -107,6 +108,11 @@ final class TypingTextView: NSTextView {
     // MARK: - Keyboard Handling
 
     override func keyDown(with event: NSEvent) {
+        // Block both ways of discarding input before clearing pending keystrokes or calling the IME.
+        let isBackspace = event.keyCode == 51
+        let isEscape = event.keyCode == 53
+        if isBackspaceDisabled && (isBackspace || isEscape) { return }
+
         // Let the IME handle Return and keypad Enter while composing text.
         if event.keyCode == 36 || event.keyCode == 76,
             event.modifierFlags.contains(.shift),
@@ -125,7 +131,7 @@ final class TypingTextView: NSTextView {
             guard Self.isTypingKey(event) else {
                 return
             }
-            if event.keyCode != 51 {
+            if !isBackspace {
                 guard let character = event.charactersIgnoringModifiers?.first,
                     character.isLetter || character.isNumber || character.isPunctuation
                         || character.isSymbol
@@ -138,11 +144,11 @@ final class TypingTextView: NSTextView {
             isEditable = true
         }
         if isEditable {
-            if event.keyCode == 53 {
+            if isEscape {
                 session?.discardPendingKeystrokes()
             } else if Self.isTypingKey(event) {
                 session?.recordKeystroke(
-                    isBackspace: event.keyCode == 51, isComposing: hasMarkedText())
+                    isBackspace: isBackspace, isComposing: hasMarkedText())
             }
         }
         super.keyDown(with: event)

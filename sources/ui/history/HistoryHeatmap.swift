@@ -16,10 +16,11 @@ struct HistoryHeatmap: View {
             HStack {
                 Label(HistoryPanel.heatmap.title, systemImage: HistoryPanel.heatmap.icon)
                     .font(AppTheme.panelTitleFont)
-                Text(hovered.map(description) ?? "练习了 \(activity.activeDays) 天")
-                    .font(.subheadline.monospacedDigit())
+                if let hovered {
+                    Text(description(hovered))
+                        .font(.subheadline.monospacedDigit())
+                }
                 Spacer()
-                legend
             }
             .foregroundStyle(.secondary)
             .lineLimit(1)
@@ -126,20 +127,6 @@ struct HistoryHeatmap: View {
                 if hovered?.date == day.date { shape.strokeBorder(Color.primary, lineWidth: 1) }
             }
             .accessibilityLabel(description(day))
-    }
-
-    private var legend: some View {
-        HStack(spacing: 4) {
-            Text("少")
-            ForEach(Self.thresholds.indices, id: \.self) { level in
-                RoundedRectangle(cornerRadius: 2)
-                    .fill(color(level))
-                    .frame(width: 10, height: 10)
-                    .help(level == 0 ? "未练习" : "至少 \(Self.thresholds[level]) 字")
-            }
-            Text("多")
-        }
-        .font(.caption)
     }
 
     private func color(_ level: Int) -> Color {

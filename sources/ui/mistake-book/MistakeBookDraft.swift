@@ -85,14 +85,18 @@ struct MistakeBookDraft {
     }
 
     /// Merge authoritative rows without discarding filters, selection or removed rows used by undo.
-    mutating func refreshScores(from rows: [MistakeBookEntry]) {
-        guard !rows.isEmpty else { return }
-        let changes = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
+    @discardableResult
+    mutating func refreshScores(from rows: [MistakeBookEntry]) -> [String: MistakeBookEntry] {
+        guard !rows.isEmpty else { return [:] }
+        var changes = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
         for index in records.indices {
-            if let entry = changes[records[index].id] {
+            let old = records[index]
+            if let entry = changes[old.id] {
                 records[index] = entry
+                changes[old.id] = old
             }
         }
+        return changes
     }
 
     var canUndo: Bool { !deletionHistory.isEmpty }

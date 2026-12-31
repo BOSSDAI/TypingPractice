@@ -21,40 +21,31 @@ final class MistakeBook {
 
     /// Updates active terms once per completed exercise, independently of opening the review.
     /// A missing result means the transaction failed and can safely be retried.
-    func score(_ session: PracticeSession, at date: Date) -> Set<Range<Int>>? {
-        var recorded: Set<Range<Int>>?
+    func score(_ session: PracticeSession, at date: Date) -> RecordedBookScore? {
+        var recorded: RecordedBookScore?
         perform { store in
             let score = index.score(session)
             let rows = try store.record(score.totals, at: date)
-            draft.refreshScores(from: rows)
-            recorded = score.occurrences
+            let previous = draft.refreshScores(from: rows)
+            recorded = RecordedBookScore(score: score, previous: previous)
         }
         return recorded
     }
 
     /// Commits only accepted occurrences. Repeated terms share a row but keep distinct scores.
     func collect(
-        _ review: MistakeReviewDraft, alreadyScored: Set<Range<Int>>, completedAt: Date
+        _ review: MistakeReviewDraft, replacing recorded: RecordedBookScore, completedAt: Date
     ) -> Bool {
-        let ranges = review.includedRanges
-        guard !ranges.isEmpty else { return false }
+        let terms = review.includedTerms
+        guard !terms.isEmpty else { return false }
         return perform { store in
-            var totals: [String: TermScore] = [:]
-            var terms: [String] = []
-            for range in ranges {
-                let text = String(review.characters[range])
-                if totals[text] == nil {
-                    terms.append(text)
-                    totals[text] = TermScore()
-                }
-                if !alreadyScored.contains(range) {
-                    totals[text, default: TermScore()].errors += 1
-                }
-            }
+            let totals = review.revisedTotals(replacing: recorded.score)
             let addedAt = Date.now
+            var seen = Set<String>()
+            let uniqueTerms = terms.filter { seen.insert($0).inserted }
             let rows = try store.record(
-                totals, adding: terms, at: completedAt, addedAt: addedAt)
-            draft.addReviewedTerms(terms, now: addedAt)
+                totals, adding: uniqueTerms, at: completedAt, addedAt: addedAt, replacing: recorded)
+            draft.addReviewedTerms(uniqueTerms, now: addedAt)
             draft.refreshScores(from: rows)
             rebuildIndex()
         }

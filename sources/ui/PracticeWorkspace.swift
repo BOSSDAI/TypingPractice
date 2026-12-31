@@ -28,9 +28,9 @@ final class PracticeWorkspace {
 
     private(set) var review: MistakeReviewDraft?
     private var completedAt: Date?
-    private var scoredOccurrences: Set<Range<Int>>?
+    private var recordedScore: RecordedBookScore?
 
-    var needsScoreRetry: Bool { completedAt != nil && scoredOccurrences == nil }
+    var needsScoreRetry: Bool { completedAt != nil && recordedScore == nil }
 
     private func observeCompletion() {
         session.onCompletion = { [weak self] completed in
@@ -52,8 +52,8 @@ final class PracticeWorkspace {
 
     /// Retries only a failed transaction. Reopening the book cannot score an attempt again.
     func saveAttempt() {
-        guard let completedAt, scoredOccurrences == nil else { return }
-        scoredOccurrences = mistakeBook.score(session, at: completedAt)
+        guard let completedAt, recordedScore == nil else { return }
+        recordedScore = mistakeBook.score(session, at: completedAt)
     }
 
     /// Closes the review only after SQLite accepts it. A second confirmation is a no-op.
@@ -62,8 +62,8 @@ final class PracticeWorkspace {
             review?.characters == edited.characters, !edited.includedRanges.isEmpty
         else { return }
         if needsScoreRetry { saveAttempt() }
-        guard let scoredOccurrences,
-            mistakeBook.collect(edited, alreadyScored: scoredOccurrences, completedAt: completedAt)
+        guard let recordedScore,
+            mistakeBook.collect(edited, replacing: recordedScore, completedAt: completedAt)
         else { return }
         review = nil
         passageDialog = nil
@@ -72,7 +72,7 @@ final class PracticeWorkspace {
     private func resetAttempt() {
         review = nil
         completedAt = nil
-        scoredOccurrences = nil
+        recordedScore = nil
         attemptID += 1
     }
 

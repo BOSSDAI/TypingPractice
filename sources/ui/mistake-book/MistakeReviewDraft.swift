@@ -87,6 +87,29 @@ struct MistakeReviewDraft {
         includedRanges.map { String(characters[$0]) }
     }
 
+    /// Confirmed ranges replace overlapping automatic matches. Repeated occurrences elsewhere
+    /// in the passage keep their original scores, even when they spell the same term.
+    func revisedTotals(replacing automatic: MistakeBookScore) -> [String: TermScore] {
+        let accepted = includedRanges
+        let positions = Set(accepted.joined())
+        var revised: [String: TermScore] = [:]
+        for range in automatic.occurrences where !positions.isDisjoint(with: range) {
+            let term = String(characters[range])
+            var score = revised[term] ?? automatic.totals[term] ?? TermScore()
+            if range.contains(where: { highlights[$0] != nil }) {
+                score.errors -= 1
+            } else {
+                score.correct -= 1
+            }
+            revised[term] = score
+        }
+        for range in accepted {
+            let term = String(characters[range])
+            revised[term, default: automatic.totals[term] ?? TermScore()].errors += 1
+        }
+        return revised
+    }
+
     /// A merged term remains visible while any of its mistake types is enabled.
     func isVisible(_ term: ReviewSelection) -> Bool {
         !term.modes.isDisjoint(with: enabledModes)

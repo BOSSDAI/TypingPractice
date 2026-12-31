@@ -83,6 +83,66 @@ struct MistakeCollectionTests {
         #expect(entry.lastPractice != nil)
     }
 
+    @Test("Confirming a phrase supersedes its characters only where the selected phrase occurred")
+    func replaceOverlappingCharacters() throws {
+        let store = try MistakeBookStore(path: ":memory:")
+        let workspace = PracticeWorkspace { store }
+        workspace.mistakeBook.add("喜 好")
+        workspace.loadPassage("喜好，好")
+        workspace.session.updateCommittedText("喜号")
+        workspace.session.updateCommittedText("喜号，好")
+        let review = try #require(workspace.review)
+        workspace.passageDialog = .mistakeReview
+
+        workspace.confirmReview(review)
+
+        let entries = try store.entries()
+        let first = try #require(entries.first { $0.text == "喜" })
+        let second = try #require(entries.first { $0.text == "好" })
+        #expect(first.attempts == 0)
+        #expect(first.lastPractice == nil)
+        #expect(second.correct == 1)
+        #expect(second.errors == 0)
+        #expect(second.lastError == nil)
+        #expect(entries.first { $0.text == "喜好" }?.errors == 1)
+    }
+
+    @Test("Splitting a known word leaves no extra error on the original word")
+    func splitKnownPhrase() throws {
+        let workspace = PracticeWorkspace.forTesting()
+        workspace.mistakeBook.add("喜好")
+        workspace.loadPassage("喜好")
+        workspace.session.updateCommittedText("洗号")
+        var review = try #require(workspace.review)
+        workspace.passageDialog = .mistakeReview
+
+        review.split(0, at: 1)
+        workspace.confirmReview(review)
+
+        let rows = workspace.mistakeBook.draft.entries
+        #expect(rows.first { $0.text == "喜好" }?.attempts == 0)
+        #expect(rows.first { $0.text == "喜" }?.errors == 1)
+        #expect(rows.first { $0.text == "好" }?.errors == 1)
+    }
+
+    @Test("Merging two repeated single terms removes both original errors in one update")
+    func mergeRepeatedCharacters() throws {
+        let workspace = PracticeWorkspace.forTesting()
+        workspace.mistakeBook.add("人")
+        workspace.loadPassage("人人")
+        workspace.session.updateCommittedText("仁")
+        workspace.session.updateCommittedText("仁任")
+        var review = try #require(workspace.review)
+        workspace.passageDialog = .mistakeReview
+
+        review.apply(review.resizing(0, edge: .right, to: 2))
+        workspace.confirmReview(review)
+
+        let rows = workspace.mistakeBook.draft.entries
+        #expect(rows.first { $0.text == "人人" }?.errors == 1)
+        #expect(rows.first { $0.text == "人" }?.attempts == 0)
+    }
+
     @Test("Excluding all terms cannot close the review or change membership")
     func ignoreEmptyReview() throws {
         let workspace = PracticeWorkspace.forTesting()

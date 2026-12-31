@@ -9,6 +9,9 @@ struct TypingProgress: Equatable {
 /// Scores committed text against a fixed passage, one Swift character at a time.
 @Observable
 final class PracticeSession {
+    /// Fires once after the last committed edit has updated every score and IME marker.
+    @ObservationIgnored var onCompletion: ((PracticeSession) -> Void)?
+
     // MARK: - Stored Properties
 
     /// The passage and its source stay the same across attempts.
@@ -239,6 +242,7 @@ final class PracticeSession {
         }
         if isCompleted {
             completionTime = timestamp
+            onCompletion?(self)
         }
     }
 

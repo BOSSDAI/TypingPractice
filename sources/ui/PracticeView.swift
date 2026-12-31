@@ -50,6 +50,9 @@ struct PracticeView: View {
                 get: { workspace.mistakeBook.failure != nil },
                 set: { if !$0 { workspace.mistakeBook.failure = nil } })
         ) {
+            if workspace.needsScoreRetry {
+                Button("重试") { workspace.saveAttempt() }
+            }
             Button("好", role: .cancel) {}
         } message: {
             Text(workspace.mistakeBook.failure ?? "")

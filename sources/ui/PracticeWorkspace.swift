@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 
 enum PracticeSection {
@@ -12,6 +13,7 @@ final class PracticeWorkspace {
 
     init(openBook: @escaping () throws -> MistakeBookStore = { try MistakeBookStore.openLocal() }) {
         mistakeBook = MistakeBook(open: openBook)
+        observeCompletion()
     }
 
     private(set) var section: PracticeSection = .practice
@@ -23,6 +25,43 @@ final class PracticeWorkspace {
         passageText: PracticeConfiguration.initialPassageText)
     /// Give the editor a new ID on each retry to clear its text and undo history.
     private(set) var attemptID = 0
+
+    private(set) var review: MistakeReviewDraft?
+    private var completedAt: Date?
+    private var scoredOccurrences: Set<Range<Int>>?
+
+    var needsScoreRetry: Bool { completedAt != nil && scoredOccurrences == nil }
+
+    private func observeCompletion() {
+        session.onCompletion = { [weak self] completed in
+            self?.finishAttempt(completed)
+        }
+    }
+
+    private func finishAttempt(_ completed: PracticeSession) {
+        guard completed === session, completedAt == nil else { return }
+        completedAt = .now
+        if !completed.positionsEverIncorrect.isEmpty
+            || !completed.positionsEditedBeforeCommit.isEmpty
+        {
+            let draft = MistakeReviewDraft(session: completed)
+            review = draft.selections.isEmpty ? nil : draft
+        }
+        saveAttempt()
+    }
+
+    /// Retries only a failed transaction. Reopening the book cannot score an attempt again.
+    func saveAttempt() {
+        guard let completedAt, scoredOccurrences == nil else { return }
+        scoredOccurrences = mistakeBook.score(session, at: completedAt)
+    }
+
+    private func resetAttempt() {
+        review = nil
+        completedAt = nil
+        scoredOccurrences = nil
+        attemptID += 1
+    }
 
     var shuffleTitle: String {
         session.passage.practiceTerms == nil ? "乱序" : "按词乱序"
@@ -62,14 +101,17 @@ final class PracticeWorkspace {
     /// - Parameter newSession: The session prepared for the newly loaded passage.
     func startSession(_ newSession: PracticeSession) {
         section = .practice
+        session.onCompletion = nil
         session = newSession
-        attemptID += 1
+        resetAttempt()
+        observeCompletion()
+        if session.isCompleted { finishAttempt(session) }
     }
 
     /// Clears the input and score without changing the current character order.
     func restartAttempt() {
         session.restartAttempt()
-        attemptID += 1
+        resetAttempt()
     }
 
     /// Starts a new exercise with the same passage in a different order.

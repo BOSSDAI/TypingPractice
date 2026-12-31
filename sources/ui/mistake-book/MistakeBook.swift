@@ -19,6 +19,19 @@ final class MistakeBook {
         perform { _ in }
     }
 
+    /// Updates active terms once per completed exercise, independently of opening the review.
+    /// A missing result means the transaction failed and can safely be retried.
+    func score(_ session: PracticeSession, at date: Date) -> Set<Range<Int>>? {
+        var recorded: Set<Range<Int>>?
+        perform { store in
+            let score = index.score(session)
+            let rows = try store.record(score.totals, at: date)
+            draft.refreshScores(from: rows)
+            recorded = score.occurrences
+        }
+        return recorded
+    }
+
     /// Adds a manual batch without giving unpracticed terms a score.
     @discardableResult
     func add(_ input: String) -> Bool {

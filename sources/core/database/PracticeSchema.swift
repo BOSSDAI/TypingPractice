@@ -22,7 +22,7 @@ nonisolated enum PracticeSchema {
                 code: registration, message: String(cString: sqlite3_errmsg(database)))
         }
 
-        for resource in ["mistake-book", "practice-history"] {
+        for resource in ["mistake-book", "practice-history", "personal-articles"] {
             guard let url = Bundle.main.url(forResource: resource, withExtension: "sql") else {
                 throw SchemaError.missingResource
             }

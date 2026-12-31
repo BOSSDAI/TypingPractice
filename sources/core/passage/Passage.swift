@@ -5,7 +5,13 @@ nonisolated struct Passage: Equatable {
     /// The loaded text before shuffling, used for source matching and restoring the order.
     let originalText: String
     private var shuffledText: String?
-    private(set) var isTermDrill = false
+    nonisolated enum Source: String {
+        case initial, editor, clipboard, builtIn, online, mistakeBook
+    }
+
+    private(set) var source: Source = .editor
+    var isTermDrill: Bool { source == .mistakeBook }
+
     private var originalTerms: [String]?
     private var shuffledTerms: [String]?
 
@@ -72,6 +78,7 @@ nonisolated struct Passage: Equatable {
     ///
     /// - Parameter builtInText: The practice text without headings or separators.
     init(builtInText: String) {
+        source = .builtIn
         originalText = builtInText
         category = nil
         metadata = nil
@@ -82,7 +89,7 @@ nonisolated struct Passage: Equatable {
     /// Keeps the selected spellings and groups mixed drills by term, including single characters.
     init(practiceTerms: [String]) {
         self.init(builtInText: practiceTerms.joined())
-        isTermDrill = true
+        source = .mistakeBook
         if practiceTerms.contains(where: { $0.count > 1 }) {
             originalTerms = practiceTerms
         }
@@ -91,8 +98,10 @@ nonisolated struct Passage: Equatable {
     /// Creates a passage from text entered or pasted by the user.
     ///
     /// - Parameter text: Raw practice text without publication details.
-    init(text: String) {
+    /// - Parameter source: The origin to retain across shuffles and restarts.
+    init(text: String, source: Source = .editor) {
         self.init(normalizedText: Self.normalizeText(text), category: nil, metadata: nil, isExcerpt: false)
+        self.source = source
     }
 
     /// Creates a whole work or an excerpt with details about the original work.
@@ -207,6 +216,7 @@ nonisolated struct Passage: Equatable {
     /// - Parameter position: Character offsets in the normalized source.
     /// - Parameter source: The passage that provides the category and source details.
     private init(excerpt: String, position: ExcerptPosition, from source: Passage) {
+        self.source = source.source
         excerptPosition = position
         originalText = excerpt
         category = source.category
@@ -227,6 +237,7 @@ nonisolated struct Passage: Equatable {
         originalText = normalizedText.simplifiedChinese
         wasConvertedToSimplifiedChinese = originalText != normalizedText
         self.category = category
+        if metadata != nil { source = .online }
         self.metadata = metadata
         self.isExcerpt = isExcerpt
     }

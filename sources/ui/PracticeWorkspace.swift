@@ -11,9 +11,24 @@ enum PracticeSection {
 final class PracticeWorkspace {
     let mistakeBook: MistakeBook
 
-    init(openBook: @escaping () throws -> PracticeStore = { try PracticeStore.openLocal() }) {
-        mistakeBook = MistakeBook(open: openBook)
+    private let openStore: () throws -> PracticeStore
+
+    init(open: @escaping () throws -> PracticeStore = { try PracticeStore.openLocal() }) {
+        // Both sections use one connection. Failed opens remain retryable.
+        var connection: PracticeStore?
+        openStore = {
+            if let connection { return connection }
+            let store = try open()
+            connection = store
+            return store
+        }
+        mistakeBook = MistakeBook(open: openStore)
         observeCompletion()
+    }
+
+    /// Reads only the chosen date range when the history section requests it.
+    func history(since start: Date?) throws -> [HistoryEntry] {
+        try openStore().history(since: start)
     }
 
     private(set) var section: PracticeSection = .practice
@@ -22,7 +37,7 @@ final class PracticeWorkspace {
     static let textSizeSteps = -3...5
 
     private(set) var session = PracticeSession(
-        passageText: PracticeConfiguration.initialPassageText)
+        passage: Passage(text: PracticeConfiguration.initialPassageText, source: .initial))
     /// Give the editor a new ID on each retry to clear its text and undo history.
     private(set) var attemptID = 0
 
@@ -100,7 +115,7 @@ final class PracticeWorkspace {
         guard !passageText.allSatisfy(\.isWhitespace) else {
             return
         }
-        startSession(PracticeSession(passageText: passageText))
+        startSession(PracticeSession(passage: Passage(text: passageText, source: .clipboard)))
     }
 
     /// Starts a single pass over the selected terms in the book's current sort order.

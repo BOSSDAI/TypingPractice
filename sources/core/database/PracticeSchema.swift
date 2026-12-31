@@ -1,22 +1,18 @@
 import Foundation
 import SQLite3
 
-/// Prepares a SQLite connection for the local mistake book.
+/// Prepares a SQLite connection for the local practice data.
 nonisolated enum PracticeSchema {
     enum SchemaError: Error {
         case missingResource
         case sqlite(code: Int32, message: String)
     }
 
-    /// Registers the character check on each connection and creates the table on first use.
+    /// Registers the character check on each connection and creates missing tables on first use.
     ///
     /// - Parameter database: An open connection owned by the caller.
     /// - Throws: An error if the bundled schema cannot be read or SQLite rejects setup.
     static func prepare(on database: OpaquePointer) throws {
-        guard let url = Bundle.main.url(forResource: "mistake-book", withExtension: "sql") else {
-            throw SchemaError.missingResource
-        }
-        let sql = try String(contentsOf: url, encoding: .utf8)
         let registration = sqlite3_create_function_v2(
             database, "is_single_character", 1,
             SQLITE_UTF8 | SQLITE_DETERMINISTIC | SQLITE_INNOCUOUS, nil,
@@ -26,10 +22,16 @@ nonisolated enum PracticeSchema {
                 code: registration, message: String(cString: sqlite3_errmsg(database)))
         }
 
-        let result = sqlite3_exec(database, sql, nil, nil, nil)
-        guard result == SQLITE_OK else {
-            throw SchemaError.sqlite(
-                code: result, message: String(cString: sqlite3_errmsg(database)))
+        for resource in ["mistake-book", "practice-history"] {
+            guard let url = Bundle.main.url(forResource: resource, withExtension: "sql") else {
+                throw SchemaError.missingResource
+            }
+            let sql = try String(contentsOf: url, encoding: .utf8)
+            let result = sqlite3_exec(database, sql, nil, nil, nil)
+            guard result == SQLITE_OK else {
+                throw SchemaError.sqlite(
+                    code: result, message: String(cString: sqlite3_errmsg(database)))
+            }
         }
     }
 }

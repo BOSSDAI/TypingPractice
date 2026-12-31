@@ -4,7 +4,7 @@ import SQLite3
 /// Owns one SQLite connection for the lifetime of the practice window.
 final class PracticeStore {
     private let database: OpaquePointer
-    private static let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+    static let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
     private static let columns = """
         term_text, added_at_ms, correct_count, error_count, last_practiced_at_ms,
         last_correct_at_ms, last_error_at_ms
@@ -76,9 +76,10 @@ final class PracticeStore {
     /// Returns the rows affected by scoring without scanning the entire table for each attempt.
     func record(
         _ totals: [String: TermScore], adding terms: [String] = [], at date: Date,
-        addedAt: Date? = nil, replacing recorded: RecordedBookScore? = nil
+        addedAt: Date? = nil, replacing recorded: RecordedBookScore? = nil,
+        attempt: PracticeAttempt? = nil
     ) throws -> [MistakeBookEntry] {
-        guard !totals.isEmpty || !terms.isEmpty else { return [] }
+        guard attempt != nil || !totals.isEmpty || !terms.isEmpty else { return [] }
         let sql = """
             UPDATE practice_term SET
                 correct_count = correct_count + ?2, error_count = error_count + ?3,
@@ -94,6 +95,8 @@ final class PracticeStore {
             RETURNING \(Self.columns)
             """
         return try transaction {
+            if let attempt { try insert(attempt, completedAt: date) }
+            guard !totals.isEmpty || !terms.isEmpty else { return [] }
             try add(terms.map { ($0, addedAt ?? date) })
             var updated: [MistakeBookEntry] = []
             try withStatement(sql) { statement in
@@ -150,7 +153,7 @@ final class PracticeStore {
             lastPractice: optionalDate(4), lastCorrect: optionalDate(5), lastError: optionalDate(6))
     }
 
-    private func bind(_ date: Date?, to statement: OpaquePointer, at index: Int32) throws {
+    func bind(_ date: Date?, to statement: OpaquePointer, at index: Int32) throws {
         if let date {
             try check(sqlite3_bind_int64(statement, index, milliseconds(date)))
         } else {
@@ -174,7 +177,7 @@ final class PracticeStore {
         }
     }
 
-    private func withStatement(_ sql: String, perform: (OpaquePointer) throws -> Void) throws {
+    func withStatement(_ sql: String, perform: (OpaquePointer) throws -> Void) throws {
         var statement: OpaquePointer?
         try check(sqlite3_prepare_v2(database, sql, -1, &statement, nil))
         guard let statement else { return }
@@ -189,14 +192,14 @@ final class PracticeStore {
     }
 
     @discardableResult
-    private func step(_ statement: OpaquePointer) throws -> Bool {
+    func step(_ statement: OpaquePointer) throws -> Bool {
         let status = sqlite3_step(statement)
         if status == SQLITE_ROW { return true }
         if status != SQLITE_DONE { try check(status) }
         return false
     }
 
-    private func check(_ status: Int32) throws {
+    func check(_ status: Int32) throws {
         guard status != SQLITE_OK else { return }
         throw PracticeSchema.SchemaError.sqlite(
             code: status, message: String(cString: sqlite3_errmsg(database)))

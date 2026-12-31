@@ -45,7 +45,7 @@ struct PracticeView: View {
         )
         .onAppear { workspace.mistakeBook.load() }
         .alert(
-            "错题本",
+            workspace.needsScoreRetry ? "练习结果未保存" : "错题本",
             isPresented: Binding(
                 get: { workspace.mistakeBook.failure != nil },
                 set: { if !$0 { workspace.mistakeBook.failure = nil } })

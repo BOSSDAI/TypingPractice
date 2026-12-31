@@ -19,13 +19,22 @@ final class MistakeBook {
         perform { _ in }
     }
 
-    /// Updates active terms once per completed exercise, independently of opening the review.
+    /// Saves the history row and updates active terms independently of opening the review.
     /// A missing result means the transaction failed and can safely be retried.
     func score(_ session: PracticeSession, at date: Date) -> RecordedBookScore? {
+        guard session.isCompleted else { return nil }
         var recorded: RecordedBookScore?
         perform { store in
             let score = index.score(session)
-            let rows = try store.record(score.totals, at: date)
+            let counts = PassageHighlighter.counts(in: session)
+            let attempt = PracticeAttempt(
+                source: session.passage.source, title: session.passage.metadata?.title,
+                passageLength: session.passageCharacterCount, isShuffled: session.passage.isShuffled,
+                isBackspaceDisabled: session.isBackspaceDisabled,
+                statistics: session.makeStatisticsSnapshot(),
+                correctedCount: counts[.corrected, default: 0],
+                editedBeforeCommitCount: counts[.editedBeforeCommit, default: 0])
+            let rows = try store.record(score.totals, at: date, attempt: attempt)
             let previous = draft.refreshScores(from: rows)
             recorded = RecordedBookScore(score: score, previous: previous)
         }
@@ -102,7 +111,7 @@ final class MistakeBook {
             failure = nil
             return true
         } catch {
-            failure = store == nil ? "无法打开本机错题本，请检查存储空间和访问权限。" : "本次修改未保存，请重试。"
+            failure = store == nil ? "无法打开本机练习数据库，请检查存储空间和访问权限。" : "本次修改未保存，请重试。"
             return false
         }
     }

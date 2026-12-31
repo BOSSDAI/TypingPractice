@@ -46,6 +46,7 @@ struct MistakeBookWriteFailureTests {
         workspace.confirmReview(review)
 
         let rows = try store.entries()
+        #expect(try store.history().count == 1)
         #expect(workspace.passageDialog == nil)
         #expect(workspace.mistakeBook.failure == nil)
         #expect(rows.first { $0.text == "好" }?.attempts == 0)
@@ -65,6 +66,8 @@ struct MistakeBookWriteFailureTests {
             workspace.session.updateCommittedText("山水")
 
             #expect(workspace.needsScoreRetry)
+            let attempts = try store.history()
+            #expect(attempts.isEmpty)
             #expect(workspace.mistakeBook.draft.entries.first?.attempts == 0)
         }
 
@@ -72,6 +75,7 @@ struct MistakeBookWriteFailureTests {
         workspace.saveAttempt()
 
         #expect(!workspace.needsScoreRetry)
+        #expect(try store.history().count == 1)
         #expect(workspace.mistakeBook.failure == nil)
         #expect(try store.entries().first?.correct == 1)
     }

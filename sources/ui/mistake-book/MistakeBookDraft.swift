@@ -1,19 +1,6 @@
 #if os(macOS)
 import Foundation
 
-/// A row in the in-memory book. Statistics belong to the original term, not its row position.
-struct MistakeBookEntry: Identifiable, Equatable {
-    let text: String
-    var added: Date
-    let correct: Int
-    let errors: Int
-    let lastPractice: Date?
-
-    var id: String { text }
-    var attempts: Int { correct + errors }
-    var accuracy: Double? { attempts == 0 ? nil : Double(correct) / Double(attempts) }
-}
-
 /// Keeps the selection independent of search results and sort order for this window.
 struct MistakeBookDraft {
     enum Scope: String, CaseIterable {

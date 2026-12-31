@@ -1,0 +1,144 @@
+import Foundation
+import SQLite3
+
+/// Owns one SQLite connection for the lifetime of the practice window.
+final class MistakeBookStore {
+    private let database: OpaquePointer
+    private static let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+    private static let columns = """
+        term_text, added_at_ms, correct_count, error_count, last_practiced_at_ms
+        """
+
+    /// Opens the app's sandboxed book, creating the application support directory if needed.
+    static func openLocal() throws -> MistakeBookStore {
+        let directory = try FileManager.default.url(
+            for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil,
+            create: true
+        ).appendingPathComponent("TypingPractice", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        return try MistakeBookStore(
+            path: directory.appendingPathComponent("mistake-book.sqlite").path)
+    }
+
+    /// Opens a file or a private SQLite memory database and registers the bundled schema.
+    init(path: String) throws {
+        var connection: OpaquePointer?
+        let status = sqlite3_open(path, &connection)
+        guard status == SQLITE_OK, let connection else {
+            let message = String(cString: sqlite3_errmsg(connection))
+            sqlite3_close(connection)
+            throw MistakeBookSchema.SchemaError.sqlite(code: status, message: message)
+        }
+        database = connection
+        try MistakeBookSchema.prepare(on: connection)
+    }
+
+    deinit {
+        sqlite3_close(database)
+    }
+
+    /// Loads only active entries. Removed terms retain their scores in SQLite.
+    func entries() throws -> [MistakeBookEntry] {
+        var entries: [MistakeBookEntry] = []
+        let sql = """
+            SELECT \(Self.columns) FROM practice_term
+            WHERE added_at_ms IS NOT NULL ORDER BY added_at_ms DESC, id
+            """
+        try withStatement(sql) { statement in
+            while try step(statement) {
+                entries.append(entry(from: statement))
+            }
+        }
+        return entries
+    }
+
+    /// Commits a batch of additions or removals together. Undo supplies the original dates.
+    func updateMembership(adding entries: [MistakeBookEntry], removing terms: Set<String>) throws
+        -> [MistakeBookEntry]
+    {
+        try transaction {
+            try add(entries.map { ($0.text, $0.added) })
+            if !terms.isEmpty {
+                let sql = "UPDATE practice_term SET added_at_ms = NULL WHERE term_text = ?"
+                try withStatement(sql) { statement in
+                    for term in terms {
+                        try bind(term, to: statement)
+                        try step(statement)
+                    }
+                }
+            }
+            return try self.entries()
+        }
+    }
+
+    private func add(_ terms: [(String, Date)]) throws {
+        guard !terms.isEmpty else { return }
+        let sql = """
+            INSERT INTO practice_term(term_text, added_at_ms) VALUES (?, ?)
+            ON CONFLICT(term_text) DO UPDATE SET added_at_ms = excluded.added_at_ms
+            WHERE practice_term.added_at_ms IS NULL
+            """
+        try withStatement(sql) { statement in
+            for (term, date) in terms {
+                try bind(term, to: statement)
+                try check(sqlite3_bind_int64(statement, 2, milliseconds(date)))
+                try step(statement)
+            }
+        }
+    }
+
+    private func entry(from statement: OpaquePointer) -> MistakeBookEntry {
+        func date(_ column: Int32) -> Date {
+            Date(timeIntervalSince1970: Double(sqlite3_column_int64(statement, column)) / 1000)
+        }
+        return MistakeBookEntry(
+            text: String(cString: sqlite3_column_text(statement, 0)), added: date(1),
+            correct: Int(sqlite3_column_int64(statement, 2)),
+            errors: Int(sqlite3_column_int64(statement, 3)),
+            lastPractice: sqlite3_column_type(statement, 4) == SQLITE_NULL ? nil : date(4))
+    }
+
+    private func milliseconds(_ date: Date) -> Int64 {
+        Int64((date.timeIntervalSince1970 * 1000).rounded())
+    }
+
+    private func transaction<T>(_ changes: () throws -> T) throws -> T {
+        try check(sqlite3_exec(database, "BEGIN IMMEDIATE", nil, nil, nil))
+        do {
+            let result = try changes()
+            try check(sqlite3_exec(database, "COMMIT", nil, nil, nil))
+            return result
+        } catch {
+            sqlite3_exec(database, "ROLLBACK", nil, nil, nil)
+            throw error
+        }
+    }
+
+    private func withStatement(_ sql: String, perform: (OpaquePointer) throws -> Void) throws {
+        var statement: OpaquePointer?
+        try check(sqlite3_prepare_v2(database, sql, -1, &statement, nil))
+        guard let statement else { return }
+        defer { sqlite3_finalize(statement) }
+        try perform(statement)
+    }
+
+    private func bind(_ term: String, to statement: OpaquePointer) throws {
+        try check(sqlite3_reset(statement))
+        let normalized = term.precomposedStringWithCanonicalMapping
+        try check(sqlite3_bind_text(statement, 1, normalized, -1, Self.transient))
+    }
+
+    @discardableResult
+    private func step(_ statement: OpaquePointer) throws -> Bool {
+        let status = sqlite3_step(statement)
+        if status == SQLITE_ROW { return true }
+        if status != SQLITE_DONE { try check(status) }
+        return false
+    }
+
+    private func check(_ status: Int32) throws {
+        guard status != SQLITE_OK else { return }
+        throw MistakeBookSchema.SchemaError.sqlite(
+            code: status, message: String(cString: sqlite3_errmsg(database)))
+    }
+}

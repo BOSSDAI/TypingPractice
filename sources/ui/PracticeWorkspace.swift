@@ -8,6 +8,12 @@ enum PracticeSection {
 /// Owns the exercise and controls shared by a single window and its menu commands.
 @Observable
 final class PracticeWorkspace {
+    let mistakeBook: MistakeBook
+
+    init(openBook: @escaping () throws -> MistakeBookStore = { try MistakeBookStore.openLocal() }) {
+        mistakeBook = MistakeBook(open: openBook)
+    }
+
     private(set) var section: PracticeSection = .practice
     var passageDialog: PassageDialog?
     var textSizeStep = 0

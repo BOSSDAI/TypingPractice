@@ -1,4 +1,3 @@
-#if os(macOS)
 import Foundation
 
 /// Keeps the selection independent of search results and sort order for this window.
@@ -83,6 +82,17 @@ struct MistakeBookDraft {
 
     init(entries: [MistakeBookEntry]) {
         records = entries
+    }
+
+    /// Merge authoritative rows without discarding filters, selection or removed rows used by undo.
+    mutating func refreshScores(from rows: [MistakeBookEntry]) {
+        guard !rows.isEmpty else { return }
+        let changes = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
+        for index in records.indices {
+            if let entry = changes[records[index].id] {
+                records[index] = entry
+            }
+        }
     }
 
     var canUndo: Bool { !deletionHistory.isEmpty }
@@ -211,4 +221,3 @@ struct MistakeBookDraft {
         selected.formUnion(ids)
     }
 }
-#endif

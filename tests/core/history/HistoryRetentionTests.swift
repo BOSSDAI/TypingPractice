@@ -45,14 +45,18 @@ struct HistoryRetentionTests {
         #expect(summary.totals.statistics.backspaceCount == 3)
         #expect(summary.totals.statistics.effectiveKeystrokeCount == 72)
         #expect(summary.totals.firstTryAccuracy == 0.675)
-        #expect(summary.dailyCharacters[calendar.startOfDay(for: expired)] == 30)
+        #expect(
+            summary.activity.days.first { $0.date == calendar.startOfDay(for: expired) }?.characters
+                == 30)
         #expect(strict.entries.isEmpty)
         #expect(strict.totals.attempts == 1)
         #expect(strict.intervals.reduce(0) { $0 + $1.totals.attempts } == 1)
-        #expect(strict.dailyCharacters[calendar.startOfDay(for: expired)] == 10)
+        #expect(
+            strict.activity.days.first { $0.date == calendar.startOfDay(for: expired) }?.characters
+                == 10)
         #expect(week.totals.attempts == 0)
         #expect(week.activeDays == 0)
-        #expect(week.dailyCharacters == summary.dailyCharacters)
+        #expect(week.activity.activeDays == summary.activity.activeDays)
     }
 
     @Test("Opening a database archives stale details, including late rows for an archived day")

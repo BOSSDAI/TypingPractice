@@ -35,6 +35,9 @@ struct HistoryView: View {
                     ScrollView {
                         LazyVStack(spacing: spacing) {
                             metrics(summary)
+                            if HistoryPanel.heatmap.isVisible(in: hidden) {
+                                HistoryHeatmap(activity: summary.activity)
+                            }
                             if HistoryPanel.trend.isVisible(in: hidden) {
                                 HistoryTrend(summary: summary, metric: $trendMetric)
                             }

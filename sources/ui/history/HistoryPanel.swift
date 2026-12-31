@@ -7,6 +7,7 @@ enum HistoryPanel: Int, CaseIterable {
     case duration = 1
     case speed = 2
     case accuracy = 3
+    case heatmap = 6
     case trend = 4
     case records = 5
 
@@ -16,6 +17,7 @@ enum HistoryPanel: Int, CaseIterable {
         case .duration: "练习用时"
         case .speed: "平均速度"
         case .accuracy: "准确率"
+        case .heatmap: "练习热力图"
         case .trend: "练习趋势"
         case .records: "练习明细"
         }
@@ -27,6 +29,7 @@ enum HistoryPanel: Int, CaseIterable {
         case .duration: "timer"
         case .speed: "speedometer"
         case .accuracy: "target"
+        case .heatmap: "calendar"
         case .trend: "chart.bar"
         case .records: "list.bullet"
         }

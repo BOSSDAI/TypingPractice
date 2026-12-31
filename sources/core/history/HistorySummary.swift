@@ -65,7 +65,7 @@ struct HistorySummary {
     let entries: [HistoryEntry]
     let totals: HistoryTotals
     let activeDays: Int
-    let dailyCharacters: [Date: Int]
+    let activity: PracticeCalendar
     let intervals: [Interval]
     let groupsByMonth: Bool
 
@@ -110,7 +110,7 @@ struct HistorySummary {
                 on: calendar.startOfDay(for: entry.completedAt), stats: attempt.statistics,
                 attempts: 1, corrections: attempt.correctedCount + attempt.editedBeforeCommitCount)
         }
-        dailyCharacters = activity
+        self.activity = PracticeCalendar(dailyCharacters: activity, through: now, calendar: calendar)
         totals = total
         activeDays = activity.keys.count { $0 >= firstDay }
         var points: [Interval] = []

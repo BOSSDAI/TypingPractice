@@ -280,7 +280,7 @@ struct LongPassageTests {
         var showsHint = false
         var viewport = CGRect.zero
         var charactersPerLine = 0
-        let view = PracticeView()
+        let view = PracticeView(workspace: .forTesting())
             .onPreferenceChange(Text.LayoutKey.self) { layouts in
                 // This passage uses one glyph per character. Measure its actual wrapping.
                 guard let firstLine = layouts.first(where: { $0.layout.count > 3 })?.layout.first
@@ -341,7 +341,7 @@ struct LongPassageTests {
     @Test("Resizing both panels preserves the new page after a jump across wrapped lines")
     func resizePracticeWindow() async throws {
         var viewport = CGRect.zero
-        let view = PracticeView()
+        let view = PracticeView(workspace: .forTesting())
             .onScrollGeometryChange(for: CGRect.self) {
                 $0.visibleRect
             } action: { _, rect in

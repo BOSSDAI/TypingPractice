@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Browses and selects terms without mutating the paused typing session.
 struct MistakeBookView: View {
-    @Binding var book: MistakeBookDraft
+    @Bindable var model: MistakeBook
     let compact: Bool
     @Environment(\.practicePanelSpacing) private var panelSpacing
     let onPractice: ([String]) -> Void
@@ -16,12 +16,12 @@ struct MistakeBookView: View {
     private var editingText: Bool { searching || adding || focusedBound != nil }
 
     var body: some View {
-        let rows = book.results()
+        let rows = model.draft.results()
         GeometryReader { geometry in
             let panelInset: CGFloat = compact ? 12 : 20
             VStack(spacing: panelSpacing) {
                 BookFilterPanel(
-                    filter: $book.filter, focusedBound: $focusedBound, compact: compact,
+                    filter: $model.draft.filter, focusedBound: $focusedBound, compact: compact,
                     availableWidth: max(0, geometry.size.width - 2 * panelInset)
                 )
                 .padding(.horizontal, panelInset)
@@ -33,7 +33,8 @@ struct MistakeBookView: View {
                         .padding(.horizontal, panelInset)
                         .padding(.top, compact ? 10 : 14)
                     MistakeBookList(
-                        book: $book, rows: rows, compact: compact, horizontalInset: panelInset
+                        book: $model.draft, rows: rows, compact: compact,
+                        horizontalInset: panelInset
                     ) { id in
                         pendingRemoval = [id]
                     }
@@ -45,7 +46,7 @@ struct MistakeBookView: View {
                 .modifier(PanelStyle())
             }
         }
-        .onChange(of: book.scope) {
+        .onChange(of: model.draft.scope) {
             searching = false
             focusedBound = nil
         }
@@ -57,7 +58,7 @@ struct MistakeBookView: View {
             presenting: pendingRemoval
         ) { terms in
             Button("取消", role: .cancel) {}
-            Button("移除", role: .destructive) { book.remove(terms) }
+            Button("移除", role: .destructive) { model.remove(terms) }
         } message: { terms in
             Text(terms.sorted().prefix(6).joined(separator: "、") + (terms.count > 6 ? "…" : ""))
         }
@@ -71,8 +72,8 @@ struct MistakeBookView: View {
                 .monospacedDigit()
                 .lineLimit(1)
             Spacer(minLength: 0)
-            if book.canUndo {
-                Button("撤销移除", systemImage: "arrow.uturn.backward") { book.undoRemoval() }
+            if model.draft.canUndo {
+                Button("撤销移除", systemImage: "arrow.uturn.backward") { model.undoRemoval() }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.borderless)
                     .keyboardShortcut("z")
@@ -87,10 +88,10 @@ struct MistakeBookView: View {
                 }
                 .help("添加字词")
                 .accessibilityLabel("添加字词")
-                .popover(isPresented: $adding) { AddBookTerms(book: $book) }
+                .popover(isPresented: $adding) { AddBookTerms(model: model) }
                 Divider().frame(height: 15)
                 Button {
-                    pendingRemoval = book.selected
+                    pendingRemoval = model.draft.selected
                 } label: {
                     Image(systemName: "trash").frame(width: 36, height: 30).contentShape(
                         Rectangle())
@@ -98,7 +99,7 @@ struct MistakeBookView: View {
                 .keyboardShortcut(
                     editingText ? nil : KeyboardShortcut(.delete, modifiers: .command)
                 )
-                .disabled(book.selected.isEmpty)
+                .disabled(model.draft.selected.isEmpty)
                 .help("移除全部已选字词（⌘⌫）")
                 .accessibilityLabel("移除全部已选字词")
             }
@@ -113,15 +114,15 @@ struct MistakeBookView: View {
                     .keyboardShortcut("f")
                     .labelStyle(.iconOnly)
                     .help("查找（⌘F）")
-                TextField("搜索字词", text: $book.query)
+                TextField("搜索字词", text: $model.draft.query)
                     .textFieldStyle(.plain)
                     .focused($searching)
                     .onExitCommand {
-                        book.query = ""
+                        model.draft.query = ""
                         searching = false
                     }
-                if !book.query.isEmpty {
-                    Button("清除搜索", systemImage: "xmark.circle.fill") { book.query = "" }
+                if !model.draft.query.isEmpty {
+                    Button("清除搜索", systemImage: "xmark.circle.fill") { model.draft.query = "" }
                         .labelStyle(.iconOnly)
                 }
             }
@@ -141,7 +142,9 @@ struct MistakeBookView: View {
     }
 
     private var scopePicker: some View {
-        Picker("字词范围", selection: Binding(get: { book.scope }, set: { book.show($0) })) {
+        Picker(
+            "字词范围", selection: Binding(get: { model.draft.scope }, set: { model.draft.show($0) })
+        ) {
             ForEach(MistakeBookDraft.Scope.allCases, id: \.self) { scope in
                 Text(scope.rawValue).tag(scope)
             }
@@ -152,20 +155,20 @@ struct MistakeBookView: View {
     }
 
     private func selectionBar(_ rows: [MistakeBookEntry]) -> some View {
-        let selectedCount = rows.count { book.selected.contains($0.id) }
+        let selectedCount = rows.count { model.draft.selected.contains($0.id) }
         let all = selectedCount == rows.count && !rows.isEmpty
         let mark =
             all ? "checkmark.square.fill" : selectedCount == 0 ? "square" : "minus.square.fill"
         return HStack(spacing: 12) {
             Button {
-                book.select(rows, included: !all)
+                model.draft.select(rows, included: !all)
             } label: {
                 HStack(spacing: 12) {
                     Image(systemName: mark)
                         .font(.system(size: 16, weight: .medium))
                         .foregroundStyle(selectedCount == 0 ? Color.secondary : .accentColor)
                         .frame(width: 17)
-                    Text(book.isRestricted ? "全选当前结果" : "全选")
+                    Text(model.draft.isRestricted ? "全选当前结果" : "全选")
                 }.contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -173,25 +176,27 @@ struct MistakeBookView: View {
             .accessibilityValue("已选 \(selectedCount) 项，共 \(rows.count) 项")
             .background {
                 if !editingText {
-                    Button("全选当前结果") { book.select(rows, included: true) }
+                    Button("全选当前结果") { model.draft.select(rows, included: true) }
                         .keyboardShortcut("a").hidden()
                 }
             }
-            if !book.selected.isEmpty {
+            if !model.draft.selected.isEmpty {
                 Divider().frame(height: 14)
-                Text("已选 \(book.selected.count) 项 · \(book.selected.reduce(0) { $0 + $1.count }) 字")
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                Text(
+                    "已选 \(model.draft.selected.count) 项 · \(model.draft.selected.reduce(0) { $0 + $1.count }) 字"
+                )
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
             }
             Spacer()
             Button("练习所选", systemImage: "keyboard") {
                 searching = false
                 focusedBound = nil
-                onPractice(book.selectedTerms)
+                onPractice(model.draft.selectedTerms)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
-            .disabled(book.selected.isEmpty)
+            .disabled(model.draft.selected.isEmpty)
         }
         .frame(height: 34)
     }

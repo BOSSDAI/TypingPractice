@@ -1,15 +1,15 @@
 #if os(macOS)
 import SwiftUI
 
-/// Batch addition is local to this window and never updates the database.
+/// Dismiss only after the entire batch is saved.
 struct AddBookTerms: View {
-    @Binding var book: MistakeBookDraft
+    let model: MistakeBook
     @Environment(\.dismiss) private var dismiss
     @State private var input = ""
     @FocusState private var editing: Bool
 
     var body: some View {
-        let count = book.newTerms(in: input).count
+        let count = model.draft.newTerms(in: input).count
         VStack(alignment: .leading, spacing: 14) {
             Text("添加字词").font(.headline)
             TextField("用空格、标点或换行分隔", text: $input, axis: .vertical)
@@ -22,8 +22,7 @@ struct AddBookTerms: View {
                 Spacer()
                 Button("取消") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(count == 0 ? "添加" : "添加 \(count) 项") {
-                    book.add(input)
-                    dismiss()
+                    if model.add(input) { dismiss() }
                 }.keyboardShortcut(.defaultAction).disabled(count == 0)
             }
         }

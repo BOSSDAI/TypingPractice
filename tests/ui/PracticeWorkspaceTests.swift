@@ -6,7 +6,7 @@ import Testing
 struct PracticeWorkspaceTests {
     @Test("The workspace opens in practice and cannot navigate away from a passage dialog")
     func keepPassageDialogActive() {
-        let workspace = PracticeWorkspace()
+        let workspace = PracticeWorkspace.forTesting()
         workspace.passageDialog = .builtIn
 
         workspace.selectSection(.mistakeBook)
@@ -17,7 +17,7 @@ struct PracticeWorkspaceTests {
 
     @Test("Practicing a selection starts immediately with no dialog or separator characters")
     func startSelectedTerms() {
-        let workspace = PracticeWorkspace()
+        let workspace = PracticeWorkspace.forTesting()
         workspace.loadPassage("原来的练习")
         workspace.session.updateCommittedText("原来")
         workspace.selectSection(.mistakeBook)
@@ -39,7 +39,7 @@ struct PracticeWorkspaceTests {
 
     @Test("An empty selection leaves the current exercise intact")
     func ignoreEmptySelection() {
-        let workspace = PracticeWorkspace()
+        let workspace = PracticeWorkspace.forTesting()
         workspace.selectSection(.mistakeBook)
         let session = workspace.session
 
@@ -51,7 +51,7 @@ struct PracticeWorkspaceTests {
 
     @Test("Restart keeps the shuffled word boundaries and restore resets them")
     func restartMixedDrill() {
-        let workspace = PracticeWorkspace()
+        let workspace = PracticeWorkspace.forTesting()
         workspace.practiceSelectedTerms(["喜好", "韵"])
 
         workspace.shufflePassage()
@@ -68,7 +68,7 @@ struct PracticeWorkspaceTests {
 
     @Test("Visiting the mistake book preserves an existing pause")
     func preserveManualPause() {
-        let workspace = PracticeWorkspace()
+        let workspace = PracticeWorkspace.forTesting()
         workspace.loadPassage("练习")
         workspace.session.updateCommittedText("练")
         workspace.session.togglePause()
@@ -81,7 +81,7 @@ struct PracticeWorkspaceTests {
 
     @Test("Pause and resume are available only during an unfinished attempt")
     func enablePauseDuringAttempt() {
-        let workspace = PracticeWorkspace()
+        let workspace = PracticeWorkspace.forTesting()
         workspace.loadPassage("练习")
         #expect(!workspace.canTogglePause)
 
@@ -101,7 +101,7 @@ struct PracticeWorkspaceTests {
 
     @Test("Retry keeps the shuffled order and restore returns to the original passage")
     func restartShuffledAttempt() {
-        let workspace = PracticeWorkspace()
+        let workspace = PracticeWorkspace.forTesting()
         workspace.loadPassage("甲乙")
         workspace.shufflePassage()
         let shuffledAttempt = workspace.attemptID
@@ -122,7 +122,7 @@ struct PracticeWorkspaceTests {
 
     @Test("Unavailable ordering commands leave the current attempt intact")
     func ignoreUnavailableOrderingCommands() {
-        let workspace = PracticeWorkspace()
+        let workspace = PracticeWorkspace.forTesting()
         workspace.loadPassage("甲甲")
         workspace.session.updateCommittedText("甲")
         let attempt = workspace.attemptID

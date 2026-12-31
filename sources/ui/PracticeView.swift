@@ -3,11 +3,16 @@ import SwiftUI
 /// Keeps the current exercise mounted while the user browses the mistake book.
 struct PracticeView: View {
     @Environment(\.colorScheme) private var colorScheme
-    @State private var workspace = PracticeWorkspace()
+    @State private var workspace: PracticeWorkspace
     @State private var isSidebarExpanded = true
-    #if DEBUG && os(macOS)
-    @State private var mistakeBook = MistakeBookExample.makeDraft()
-    #endif
+
+    init(workspace: PracticeWorkspace) {
+        _workspace = State(initialValue: workspace)
+    }
+
+    init() {
+        self.init(workspace: PracticeWorkspace())
+    }
 
     var body: some View {
         #if os(macOS)
@@ -38,6 +43,17 @@ struct PracticeView: View {
             minWidth: WindowConfiguration.minimumSize.width,
             minHeight: WindowConfiguration.minimumSize.height
         )
+        .onAppear { workspace.mistakeBook.load() }
+        .alert(
+            "错题本",
+            isPresented: Binding(
+                get: { workspace.mistakeBook.failure != nil },
+                set: { if !$0 { workspace.mistakeBook.failure = nil } })
+        ) {
+            Button("好", role: .cancel) {}
+        } message: {
+            Text(workspace.mistakeBook.failure ?? "")
+        }
         .environment(\.practiceFont, AppTheme.practiceFont(sizeStep: workspace.textSizeStep))
         .focusedSceneValue(
             workspace.section == .practice && workspace.passageDialog == nil ? workspace : nil)
@@ -77,12 +93,9 @@ struct PracticeView: View {
 
                 #if os(macOS)
                 if !showsPractice {
-                    #if DEBUG
                     MistakeBookView(
-                        book: $mistakeBook, compact: compact, onPractice: workspace.practiceSelectedTerms)
-                    #else
-                    ContentUnavailableView("暂无错题", systemImage: "text.book.closed")
-                    #endif
+                        model: workspace.mistakeBook, compact: compact,
+                        onPractice: workspace.practiceSelectedTerms)
                 }
                 #endif
             }
@@ -146,5 +159,5 @@ private struct PracticePanelLayout: Layout {
 }
 
 #Preview("Practice Workspace") {
-    PracticeView()
+    PracticeView(workspace: PracticeWorkspace { try MistakeBookStore(path: ":memory:") })
 }

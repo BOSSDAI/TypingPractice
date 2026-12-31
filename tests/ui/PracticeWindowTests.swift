@@ -92,7 +92,7 @@ struct PracticeWindowTests {
 
     @Test("Escape closes mistake review without changing the completed attempt")
     func dismissMistakeReview() throws {
-        @Bindable var workspace = PracticeWorkspace()
+        @Bindable var workspace = PracticeWorkspace.forTesting()
         workspace.loadPassage("练习")
         let session = workspace.session
         session.updateCommittedText("练西")
@@ -176,7 +176,7 @@ struct PracticeWindowTests {
 
     @Test("Returning from the mistake book restores the same editor and paused attempt")
     func returnFromMistakeBook() throws {
-        let controller = NSHostingController(rootView: PracticeView())
+        let controller = NSHostingController(rootView: PracticeView(workspace: .forTesting()))
         let window = NSWindow(contentViewController: controller)
         window.setContentSize(WindowConfiguration.defaultSize)
         window.orderBack(nil)
@@ -205,7 +205,7 @@ struct PracticeWindowTests {
 
     @Test("Collapsing the sidebar widens the editor without taking keyboard focus")
     func collapseSidebar() async throws {
-        let controller = NSHostingController(rootView: PracticeView())
+        let controller = NSHostingController(rootView: PracticeView(workspace: .forTesting()))
         let window = NSWindow(contentViewController: controller)
         window.setContentSize(WindowConfiguration.minimumSize)
         window.orderBack(nil)
@@ -259,7 +259,7 @@ struct PracticeWindowTests {
         defer { defaults.removePersistentDomain(forName: suite) }
         let mask = showAllMetrics ? ~0 : PracticeMetric.defaultVisibilityMask
         defaults.set(mask, forKey: "practice.visibleMetrics")
-        let view = PracticeView().defaultAppStorage(defaults)
+        let view = PracticeView(workspace: .forTesting()).defaultAppStorage(defaults)
         let controller = NSHostingController(rootView: view)
         let window = NSWindow(contentViewController: controller)
         window.orderBack(nil)

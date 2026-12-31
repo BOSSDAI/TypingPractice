@@ -1,9 +1,13 @@
 import Foundation
 import Observation
+#if os(macOS)
+import AppKit
+#endif
 
 enum PracticeSection {
     case practice
     case mistakeBook
+    case personalArticles
     case history
 }
 
@@ -11,6 +15,7 @@ enum PracticeSection {
 @Observable
 final class PracticeWorkspace {
     let mistakeBook: MistakeBook
+    let personalLibrary: PersonalLibrary
 
     private let openStore: () throws -> PracticeStore
 
@@ -24,6 +29,7 @@ final class PracticeWorkspace {
             return store
         }
         mistakeBook = MistakeBook(open: openStore)
+        personalLibrary = PersonalLibrary(open: openStore)
         observeCompletion()
     }
 
@@ -111,6 +117,12 @@ final class PracticeWorkspace {
     /// Pauses an active attempt until the user returns and starts typing again.
     func selectSection(_ section: PracticeSection) {
         guard passageDialog == nil, self.section != section else { return }
+        #if os(macOS)
+        if self.section == .practice, TypingTextView.isComposingInKeyWindow {
+            NSSound.beep()
+            return
+        }
+        #endif
         if section != .practice, session.isRunning {
             session.togglePause()
         }
@@ -125,6 +137,11 @@ final class PracticeWorkspace {
             return
         }
         startSession(PracticeSession(passage: Passage(text: passageText, source: .clipboard)))
+    }
+
+    /// Starts a fresh attempt without copying the private title or content into history.
+    func practiceArticle(_ article: PersonalArticle) {
+        startSession(PracticeSession(passage: Passage(personalArticle: article)))
     }
 
     /// Starts a single pass over the selected terms in the book's current sort order.

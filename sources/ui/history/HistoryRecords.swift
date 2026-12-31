@@ -88,6 +88,7 @@ extension Passage.Source {
         case .online: "网络文章"
         case .builtIn: "内置文章"
         case .mistakeBook: "错题本"
+        case .personalArticle: "个人文章"
         }
     }
 }

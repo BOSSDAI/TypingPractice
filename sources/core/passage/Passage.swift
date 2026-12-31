@@ -6,7 +6,7 @@ nonisolated struct Passage: Equatable {
     let originalText: String
     private var shuffledText: String?
     nonisolated enum Source: String {
-        case initial, editor, clipboard, builtIn, online, mistakeBook
+        case initial, editor, clipboard, builtIn, online, mistakeBook, personalArticle
     }
 
     private(set) var source: Source = .editor
@@ -84,6 +84,12 @@ nonisolated struct Passage: Equatable {
         metadata = nil
         isExcerpt = false
         wasConvertedToSimplifiedChinese = false
+    }
+
+    /// Preserve the user's spelling and punctuation while normalizing paragraph breaks.
+    init(personalArticle: PersonalArticle) {
+        self.init(builtInText: Self.normalizeText(personalArticle.content))
+        source = .personalArticle
     }
 
     /// Keeps the selected spellings and groups mixed drills by term, including single characters.

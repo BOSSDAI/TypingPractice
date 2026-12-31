@@ -7,6 +7,9 @@ struct MistakeBookEntry: Identifiable, Equatable {
     let correct: Int
     let errors: Int
     let lastPractice: Date?
+    // Retain both timestamps so a review can undo an automatically matched occurrence.
+    var lastCorrect: Date?
+    var lastError: Date?
 
     var id: String { text }
     var attempts: Int { correct + errors }

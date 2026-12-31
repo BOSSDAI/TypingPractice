@@ -19,6 +19,12 @@ struct MistakeBookScore {
     }
 }
 
+/// The automatic matches and their previous values are needed only until review or restart.
+struct RecordedBookScore {
+    let score: MistakeBookScore
+    let previous: [String: MistakeBookEntry]
+}
+
 /// A prefix tree built when book membership changes, never on individual keystrokes.
 struct MistakeBookIndex {
     private struct Node {

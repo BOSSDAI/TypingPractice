@@ -79,6 +79,24 @@ struct MistakeBookStoreTests {
         #expect(restored == practice)
     }
 
+    @Test("Revising an automatic match restores both prior practice dates and counts")
+    func reviseScores() throws {
+        let store = try MistakeBookStore(path: ":memory:")
+        _ = try store.record(["好": TermScore(correct: 2)], adding: ["好"], at: date)
+        let earlier = try store.record(["好": TermScore(errors: 3)], at: date.addingTimeInterval(10))
+        let previous = try #require(earlier.first)
+        let end = date.addingTimeInterval(30)
+        var score = MistakeBookScore()
+        score.record("好", at: 0..<1, isError: true)
+        score.record("好", at: 2..<3, isError: false)
+        _ = try store.record(score.totals, at: end)
+        let recorded = RecordedBookScore(score: score, previous: ["好": previous])
+
+        _ = try store.record(["好": TermScore()], at: end, replacing: recorded)
+
+        #expect(try store.entries() == earlier)
+    }
+
     @Test("If scoring fails, neither a new membership nor a partial score can be committed")
     func rollbackScores() throws {
         let store = try MistakeBookStore(path: ":memory:")

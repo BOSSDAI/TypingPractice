@@ -6,7 +6,8 @@ final class MistakeBookStore {
     private let database: OpaquePointer
     private static let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
     private static let columns = """
-        term_text, added_at_ms, correct_count, error_count, last_practiced_at_ms
+        term_text, added_at_ms, correct_count, error_count, last_practiced_at_ms,
+        last_correct_at_ms, last_error_at_ms
         """
 
     /// Opens the app's sandboxed book, creating the application support directory if needed.
@@ -75,15 +76,21 @@ final class MistakeBookStore {
     /// Returns the rows affected by scoring without scanning the entire table for each attempt.
     func record(
         _ totals: [String: TermScore], adding terms: [String] = [], at date: Date,
-        addedAt: Date? = nil
+        addedAt: Date? = nil, replacing recorded: RecordedBookScore? = nil
     ) throws -> [MistakeBookEntry] {
         guard !totals.isEmpty || !terms.isEmpty else { return [] }
         let sql = """
             UPDATE practice_term SET
                 correct_count = correct_count + ?2, error_count = error_count + ?3,
-                last_correct_at_ms = CASE WHEN ?2 > 0 THEN ?4 ELSE last_correct_at_ms END,
-                last_error_at_ms = CASE WHEN ?3 > 0 THEN ?4 ELSE last_error_at_ms END
-            WHERE term_text = ?1 AND added_at_ms IS NOT NULL
+                last_correct_at_ms = CASE
+                    WHEN ?2 > 0 THEN ?4
+                    WHEN ?2 < 0 AND last_correct_at_ms = ?4 THEN ?5
+                    ELSE last_correct_at_ms END,
+                last_error_at_ms = CASE
+                    WHEN ?3 > 0 THEN ?4
+                    WHEN ?3 < 0 AND last_error_at_ms = ?4 THEN ?6
+                    ELSE last_error_at_ms END
+            WHERE term_text = ?1 AND (added_at_ms IS NOT NULL OR ?2 < 0 OR ?3 < 0)
             RETURNING \(Self.columns)
             """
         return try transaction {
@@ -92,11 +99,20 @@ final class MistakeBookStore {
             try withStatement(sql) { statement in
                 for (term, score) in totals {
                     try bind(term, to: statement)
-                    try check(sqlite3_bind_int64(statement, 2, Int64(score.correct)))
-                    try check(sqlite3_bind_int64(statement, 3, Int64(score.errors)))
-                    try check(sqlite3_bind_int64(statement, 4, milliseconds(date)))
+                    let automatic = recorded?.score.totals[term] ?? TermScore()
+                    let previous = recorded?.previous[term]
+                    try check(
+                        sqlite3_bind_int64(statement, 2, Int64(score.correct - automatic.correct)))
+                    try check(
+                        sqlite3_bind_int64(statement, 3, Int64(score.errors - automatic.errors)))
+                    try bind(date, to: statement, at: 4)
+                    try bind(score.correct > 0 ? date : previous?.lastCorrect, to: statement, at: 5)
+                    try bind(score.errors > 0 ? date : previous?.lastError, to: statement, at: 6)
                     while try step(statement) {
-                        updated.append(entry(from: statement))
+                        // The user can remove a term between finishing and opening review.
+                        if sqlite3_column_type(statement, 1) != SQLITE_NULL {
+                            updated.append(entry(from: statement))
+                        }
                     }
                 }
             }
@@ -121,14 +137,25 @@ final class MistakeBookStore {
     }
 
     private func entry(from statement: OpaquePointer) -> MistakeBookEntry {
-        func date(_ column: Int32) -> Date {
-            Date(timeIntervalSince1970: Double(sqlite3_column_int64(statement, column)) / 1000)
+        func optionalDate(_ column: Int32) -> Date? {
+            guard sqlite3_column_type(statement, column) != SQLITE_NULL else { return nil }
+            return Date(
+                timeIntervalSince1970: Double(sqlite3_column_int64(statement, column)) / 1000)
         }
         return MistakeBookEntry(
-            text: String(cString: sqlite3_column_text(statement, 0)), added: date(1),
+            text: String(cString: sqlite3_column_text(statement, 0)),
+            added: Date(timeIntervalSince1970: Double(sqlite3_column_int64(statement, 1)) / 1000),
             correct: Int(sqlite3_column_int64(statement, 2)),
             errors: Int(sqlite3_column_int64(statement, 3)),
-            lastPractice: sqlite3_column_type(statement, 4) == SQLITE_NULL ? nil : date(4))
+            lastPractice: optionalDate(4), lastCorrect: optionalDate(5), lastError: optionalDate(6))
+    }
+
+    private func bind(_ date: Date?, to statement: OpaquePointer, at index: Int32) throws {
+        if let date {
+            try check(sqlite3_bind_int64(statement, index, milliseconds(date)))
+        } else {
+            try check(sqlite3_bind_null(statement, index))
+        }
     }
 
     private func milliseconds(_ date: Date) -> Int64 {

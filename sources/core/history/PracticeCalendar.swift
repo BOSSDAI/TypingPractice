@@ -11,6 +11,7 @@ struct PracticeCalendar {
     }
 
     struct Month: Identifiable {
+        let year: Int
         let number: Int
         let column: Int
         var id: Int { column }
@@ -44,7 +45,10 @@ struct PracticeCalendar {
             let position = offset + days.count
             let column = position / 7
             if calendar.component(.day, from: date) == 1 {
-                months.append(Month(number: calendar.component(.month, from: date), column: column))
+                months.append(
+                    Month(
+                        year: calendar.component(.year, from: date),
+                        number: calendar.component(.month, from: date), column: column))
             }
             days.append(
                 Day(

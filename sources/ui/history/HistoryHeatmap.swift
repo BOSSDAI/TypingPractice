@@ -42,9 +42,9 @@ struct HistoryHeatmap: View {
                     cell(day)
                         .frame(height: 22)
                     Text(
-                        day.date,
-                        format: activity.days.count <= 10
-                            ? .dateTime.month(.defaultDigits).day() : .dateTime.day()
+                        activity.days.count <= 10
+                            ? day.date.formatted(.dateTime.month(.defaultDigits).day())
+                            : String(Calendar.current.component(.day, from: day.date))
                     )
                     .font(.system(size: 10).monospacedDigit())
                     .foregroundStyle(.secondary)
@@ -85,9 +85,12 @@ struct HistoryHeatmap: View {
         ZStack(alignment: .topLeading) {
             ForEach(activity.months) { month in
                 if CGFloat(activity.columnCount - month.column) * step >= 24 {
-                    Text("\(month.number)月")
-                        .fixedSize()
-                        .offset(x: CGFloat(month.column) * step)
+                    Text(
+                        verbatim: month.number == 1 && activity.days.count > 366
+                            ? String(month.year) : "\(month.number)月"
+                    )
+                    .fixedSize()
+                    .offset(x: CGFloat(month.column) * step)
                 }
             }
             ForEach(activity.days) { day in

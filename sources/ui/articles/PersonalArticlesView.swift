@@ -73,13 +73,6 @@ struct PersonalArticlesView: View {
             TextField("搜索标题或正文", text: $library.query)
                 .textFieldStyle(.roundedBorder)
                 .frame(maxWidth: 210)
-            Picker("排序", selection: $library.order) {
-                Text("拼音").tag(PersonalArticle.SortOrder.pinyin)
-                Text("字数从少到多").tag(PersonalArticle.SortOrder.shortestFirst)
-                Text("字数从多到少").tag(PersonalArticle.SortOrder.longestFirst)
-            }
-            .labelsHidden()
-            .fixedSize()
             let full = library.articles.count >= PersonalArticle.capacity
             Button("添加文章", systemImage: "plus") { editor = Editor(original: nil) }
                 .buttonStyle(PanelActionStyle(layout: .action))
@@ -88,23 +81,49 @@ struct PersonalArticlesView: View {
         }
     }
 
+    private var sortMenu: some View {
+        Menu {
+            Picker("排序方式", selection: $library.order) {
+                ForEach(PersonalArticle.SortOrder.allCases, id: \.self) { order in
+                    Text(order.label).tag(order)
+                }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } label: {
+            Label(library.order.label, systemImage: "arrow.up.arrow.down")
+                .labelStyle(.titleAndIcon)
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
+        .accessibilityLabel("文章排序")
+        .accessibilityValue(library.order.label)
+    }
+
     private var browser: some View {
         let rows = library.results
         let selected = rows.first { $0.id == library.selection } ?? rows.first
         return GeometryReader { proxy in
             HStack(spacing: 0) {
-                List(rows, selection: $library.selection) { article in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(article.title).fontWeight(.medium).lineLimit(1)
-                        Text("\(article.characterCount) 字").font(.caption).foregroundStyle(
-                            .secondary)
+                VStack(spacing: 0) {
+                    sortMenu
+                    Divider().padding(.horizontal, 14)
+                    List(rows, selection: $library.selection) { article in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(article.title).fontWeight(.medium).lineLimit(1)
+                            Text("\(article.characterCount) 字").font(.caption).foregroundStyle(
+                                .secondary)
+                        }
+                        .padding(.vertical, 5)
+                        .help(article.title)
                     }
-                    .padding(.vertical, 5)
-                    .help(article.title)
+                    .listStyle(.inset)
+                    .scrollContentBackground(.hidden)
+                    .padding(.horizontal, 7)
                 }
-                .listStyle(.inset)
-                .scrollContentBackground(.hidden)
-                .padding(7)
                 .frame(width: min(260, proxy.size.width * 0.32))
                 Divider()
                 if let selected {
@@ -149,6 +168,16 @@ struct PersonalArticlesView: View {
             }
         }
         .padding(20)
+    }
+}
+
+private extension PersonalArticle.SortOrder {
+    var label: String {
+        switch self {
+        case .pinyin: "按拼音排序"
+        case .shortestFirst: "字数升序"
+        case .longestFirst: "字数降序"
+        }
     }
 }
 #endif

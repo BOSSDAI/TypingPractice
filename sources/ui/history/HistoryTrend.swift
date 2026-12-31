@@ -36,7 +36,7 @@ struct HistoryTrend: View {
                 .controlSize(.small)
                 .fixedSize()
             }
-            if summary.entries.isEmpty {
+            if summary.totals.attempts == 0 {
                 Label("完成跟打后即可查看趋势", systemImage: "chart.bar")
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, minHeight: 132)

@@ -9,6 +9,8 @@ struct HistoryRecords: View {
         LazyVStack(spacing: 0) {
             HStack {
                 Label(HistoryPanel.records.title, systemImage: HistoryPanel.records.icon)
+                Text("保留 90 天")
+                    .font(.caption)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Text("字数").frame(width: 54, alignment: .trailing)
                 Text("用时").frame(width: 70, alignment: .trailing)

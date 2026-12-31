@@ -44,6 +44,9 @@ struct PracticeView: View {
             minHeight: WindowConfiguration.minimumSize.height
         )
         .onAppear { workspace.mistakeBook.load() }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
+            if workspace.section != .history { workspace.expireHistoryDetails() }
+        }
         .alert(
             workspace.needsScoreRetry ? "练习结果未保存" : "错题本",
             isPresented: Binding(

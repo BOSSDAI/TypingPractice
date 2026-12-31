@@ -23,3 +23,20 @@ CREATE TABLE IF NOT EXISTS practice_attempt (
 ) STRICT;
 
 CREATE INDEX IF NOT EXISTS practice_attempt_by_time ON practice_attempt(completed_at_ms DESC, id DESC);
+
+-- After 90 local calendar days, retain only daily counters per editing rule.
+-- The civil date has no time of day, title, source, or individual attempt identifier.
+CREATE TABLE IF NOT EXISTS practice_day (
+    practice_date              TEXT NOT NULL,
+    is_backspace_disabled      INTEGER NOT NULL CHECK (is_backspace_disabled IN (0, 1)),
+    attempt_count              INTEGER NOT NULL CHECK (attempt_count > 0),
+    duration_ms                INTEGER NOT NULL,
+    committed_character_count  INTEGER NOT NULL,
+    correct_character_count    INTEGER NOT NULL,
+    corrected_character_count  INTEGER NOT NULL,
+    edited_before_commit_count INTEGER NOT NULL,
+    keystroke_count            INTEGER NOT NULL,
+    effective_keystroke_count  INTEGER NOT NULL,
+    backspace_count            INTEGER NOT NULL,
+    PRIMARY KEY (practice_date, is_backspace_disabled)
+) STRICT, WITHOUT ROWID;

@@ -32,6 +32,7 @@ final class PracticeStore {
         }
         database = connection
         try PracticeSchema.prepare(on: connection)
+        try archiveExpiredAttempts()
     }
 
     deinit {
@@ -165,7 +166,7 @@ final class PracticeStore {
         Int64((date.timeIntervalSince1970 * 1000).rounded())
     }
 
-    private func transaction<T>(_ changes: () throws -> T) throws -> T {
+    func transaction<T>(_ changes: () throws -> T) throws -> T {
         try check(sqlite3_exec(database, "BEGIN IMMEDIATE", nil, nil, nil))
         do {
             let result = try changes()

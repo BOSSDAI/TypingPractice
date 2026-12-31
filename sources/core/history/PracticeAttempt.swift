@@ -18,3 +18,12 @@ struct HistoryEntry: Identifiable {
     let completedAt: Date
     let attempt: PracticeAttempt
 }
+
+/// Daily counters for an editing rule once the individual attempts expire.
+struct PracticeDay {
+    let start: Date
+    let isBackspaceDisabled: Bool
+    let attempts: Int
+    let statistics: PracticeStatistics
+    let corrections: Int
+}

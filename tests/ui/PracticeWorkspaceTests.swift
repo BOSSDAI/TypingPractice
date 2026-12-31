@@ -16,14 +16,14 @@ struct PracticeWorkspaceTests {
 
         #expect(workspace.session.isPaused)
         #expect(workspace.session.isBackspaceDisabled)
-        #expect(try workspace.history(since: nil).isEmpty)
+        #expect(try workspace.history(period: .all, mode: .all).entries.isEmpty)
 
         workspace.selectSection(.practice)
         workspace.session.togglePause()
         workspace.session.updateCommittedText("今天")
         workspace.selectSection(.history)
 
-        let rows = try workspace.history(since: nil)
+        let rows = try workspace.history(period: .all, mode: .all).entries
         #expect(rows.count == 1)
         #expect(rows.first?.attempt.isBackspaceDisabled == true)
     }

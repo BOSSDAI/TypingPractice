@@ -53,15 +53,14 @@ struct HistoryView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .onAppear(perform: reload)
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in reload() }
         .onChange(of: period, reload)
         .onChange(of: mode, reload)
     }
 
     private func reload() {
-        let now = Date.now
         do {
-            let rows = try workspace.history(since: period.start(through: now))
-            summary = HistorySummary(entries: rows, period: period, mode: mode, now: now)
+            summary = try workspace.history(period: period, mode: mode)
             failed = false
         } catch {
             failed = true

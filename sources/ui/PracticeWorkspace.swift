@@ -27,9 +27,17 @@ final class PracticeWorkspace {
         observeCompletion()
     }
 
-    /// Reads only the chosen date range when the history section requests it.
-    func history(since start: Date?) throws -> [HistoryEntry] {
-        try openStore().history(since: start)
+    /// Includes older daily counters in long-term statistics without recreating detail rows.
+    func history(period: HistoryPeriod, mode: BackspaceMode, now: Date = .now) throws -> HistorySummary {
+        let store = try openStore()
+        return try HistorySummary(
+            entries: store.history(now: now), archived: store.archivedDays(),
+            period: period, mode: mode, now: now)
+    }
+
+    /// A failed background cleanup is retried on the next history read or database open.
+    func expireHistoryDetails() {
+        try? openStore().archiveExpiredAttempts()
     }
 
     private(set) var section: PracticeSection = .practice

@@ -81,7 +81,7 @@ struct PracticeHistoryTests {
         try store.insert(attempt, completedAt: instant)
         try store.insert(attempt, completedAt: instant)
 
-        let rows = try store.history(since: instant)
+        let rows = try store.history(since: instant, now: instant)
         #expect(rows.map(\.id) == [3, 2])
         #expect(rows.first?.attempt.title == "春晓")
     }

@@ -37,7 +37,8 @@ extension PracticeStore {
     }
 
     /// Reads completed exercises newest first, including the first instant of the requested day.
-    func history(since start: Date? = nil) throws -> [HistoryEntry] {
+    func history(since start: Date? = nil, now: Date = .now) throws -> [HistoryEntry] {
+        try archiveExpiredAttempts(now: now)
         let filter = start == nil ? "" : "WHERE completed_at_ms >= ?"
         let sql = """
             SELECT id, \(Self.attemptColumns) FROM practice_attempt

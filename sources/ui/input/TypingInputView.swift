@@ -6,7 +6,6 @@ import SwiftUI
 struct TypingInputView: NSViewRepresentable {
     let session: PracticeSession
     var isFocused: Binding<Bool> = .constant(false)
-    var isBackspaceDisabled = false
     let onLoad: (String) -> Void
 
     // MARK: - Editor Configuration
@@ -48,7 +47,6 @@ struct TypingInputView: NSViewRepresentable {
         if editor.font != context.environment.practiceFont {
             editor.font = context.environment.practiceFont
         }
-        editor.isBackspaceDisabled = isBackspaceDisabled
         editor.setPracticeEnabled(context.environment.isEnabled)
         editor.isEditable = editor.isSelectable && !session.isCompleted && !session.isPaused
     }

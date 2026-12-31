@@ -31,8 +31,8 @@ struct TypingTextViewTests {
 
     @Test("Disabled Backspace leaves a paused attempt paused and unscored")
     func ignorePausedBackspace() throws {
-        let (session, editor, event) = try preparePausedEditor(for: "\u{7f}")
-        editor.isBackspaceDisabled = true
+        let (session, editor, event) = try preparePausedEditor(
+            for: "\u{7f}", backspaceDisabled: true)
 
         editor.keyDown(with: event)
 
@@ -51,7 +51,7 @@ struct TypingTextViewTests {
         editor.session = session
         editor.string = "清晨"
         editor.setSelectedRange(NSRange(location: 2, length: 0))
-        editor.isBackspaceDisabled = true
+        session.setBackspaceDisabled(true)
         let event = try keyEvent("\u{7f}", code: 51, modifiers: modifiers, repeating: repeating)
 
         editor.keyDown(with: event)
@@ -73,7 +73,7 @@ struct TypingTextViewTests {
         editor.session = session
         editor.delegate = coordinator
         editor.textStorage?.delegate = coordinator
-        editor.isBackspaceDisabled = true
+        session.setBackspaceDisabled(true)
         let selection = NSRange(location: NSNotFound, length: 0)
         session.recordKeystroke()
         editor.setMarkedText(
@@ -335,12 +335,13 @@ struct TypingTextViewTests {
         #expect(!session.isPaused)
     }
 
-    private func preparePausedEditor(for key: String) throws -> (
+    private func preparePausedEditor(for key: String, backspaceDisabled: Bool = false) throws -> (
         PracticeSession, TypingTextView, NSEvent
     ) {
         let session = PracticeSession(passageText: "测试")
         let editor = TypingTextView()
         editor.session = session
+        session.setBackspaceDisabled(backspaceDisabled)
         session.recordKeystroke()
         session.togglePause()
         editor.isEditable = false

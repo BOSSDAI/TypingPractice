@@ -4,7 +4,7 @@ import SwiftUI
 struct InputPanel: View {
     @Environment(\.practicePanelSpacing) private var panelSpacing
     #if os(macOS)
-    @AppStorage("practice.disableBackspace") private var isBackspaceDisabled = false
+    @AppStorage("practice.disableBackspace") private var preferredBackspaceDisabled = false
     @State private var isEditorFocused = false
     #else
     @FocusState private var isEditorFocused: Bool
@@ -39,12 +39,23 @@ struct InputPanel: View {
             editor
                 .frame(minHeight: 64, maxHeight: .infinity)
             #if os(macOS)
-            Toggle("禁用退格", isOn: $isBackspaceDisabled)
+            Toggle("禁用退格", isOn: Binding(
+                get: { session.isBackspaceDisabled },
+                set: { disabled in
+                    guard !session.hasStarted else { return }
+                    session.setBackspaceDisabled(disabled)
+                    preferredBackspaceDisabled = disabled
+                }
+            ))
+                .onChange(of: attemptID, initial: true) {
+                    session.setBackspaceDisabled(preferredBackspaceDisabled)
+                }
+                .disabled(session.hasStarted)
                 .toggleStyle(.switch)
                 .controlSize(.small)
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.secondary)
-                .help("跟打时禁止退格，也不能按 Esc 取消组字")
+                .help(session.hasStarted ? "重打或换文后可修改" : "跟打时禁止退格，也不能按 Esc 取消组字")
                 .frame(maxWidth: .infinity, alignment: .trailing)
             #endif
         }
@@ -56,7 +67,7 @@ struct InputPanel: View {
         #if os(macOS)
         TypingInputView(
             session: session, isFocused: $isEditorFocused,
-            isBackspaceDisabled: isBackspaceDisabled, onLoad: onLoadPassage
+            onLoad: onLoadPassage
         )
         .id(attemptID)
         #else

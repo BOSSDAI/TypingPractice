@@ -74,8 +74,19 @@ final class PracticeSession {
         pauseStartTime != nil
     }
 
+    private(set) var isBackspaceDisabled = false
+
+    /// The first counted key starts the attempt, even while the IME is composing.
+    var hasStarted: Bool { adjustedStartTime != nil }
+
+    /// Keeps one editing rule for the whole attempt, including pauses.
+    func setBackspaceDisabled(_ disabled: Bool) {
+        guard !hasStarted else { return }
+        isBackspaceDisabled = disabled
+    }
+
     var isRunning: Bool {
-        adjustedStartTime != nil && completionTime == nil && !isPaused
+        hasStarted && completionTime == nil && !isPaused
     }
 
     /// Whether the input has reached the length of a nonempty passage, even with errors.
@@ -148,7 +159,7 @@ final class PracticeSession {
         isBackspace: Bool = false, isComposing: Bool = false,
         at timestamp: ContinuousClock.Instant = .now
     ) {
-        guard completionTime == nil, !isPaused else {
+        guard completionTime == nil, !isPaused, !(isBackspace && isBackspaceDisabled) else {
             return
         }
         if let adjustedStartTime {

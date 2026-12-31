@@ -5,6 +5,40 @@ import Testing
 /// Tests scoring with confirmed text so the tests work with any input method.
 @MainActor
 struct PracticeSessionTests {
+    @Test("Backspace policy locks at the first key and unlocks on restart", arguments: [true, false])
+    func lockBackspacePolicy(disabled: Bool) {
+        let session = PracticeSession(passageText: "清晨")
+        session.setBackspaceDisabled(disabled)
+
+        session.recordKeystroke()
+        session.setBackspaceDisabled(!disabled)
+        #expect(session.isBackspaceDisabled == disabled)
+
+        session.togglePause()
+        session.setBackspaceDisabled(!disabled)
+        #expect(session.isBackspaceDisabled == disabled)
+
+        session.togglePause()
+        session.updateCommittedText("清晨")
+        session.setBackspaceDisabled(!disabled)
+        #expect(session.isBackspaceDisabled == disabled)
+
+        session.restartAttempt()
+        session.setBackspaceDisabled(!disabled)
+        #expect(session.isBackspaceDisabled == !disabled)
+    }
+
+    @Test("Clearing all committed text does not reset the editing rule")
+    func keepPolicyAfterDeletion() {
+        let session = PracticeSession(passageText: "清晨")
+        session.updateCommittedText("清")
+
+        session.updateCommittedText("")
+        session.setBackspaceDisabled(true)
+
+        #expect(!session.isBackspaceDisabled)
+    }
+
     @Test("Loading a passage keeps one newline between nonblank lines")
     func normalizePassageLines() {
         let passageText = "\n清晨，\r\n阳光\n\n穿过\r树叶。\u{2028} \t\n  Hello world\n\n"

@@ -4,6 +4,30 @@ import Testing
 
 @MainActor
 struct PracticeWorkspaceTests {
+    @Test("History pauses a live attempt without unlocking its editing rule or recording it")
+    func showHistory() throws {
+        let workspace = PracticeWorkspace.forTesting()
+        workspace.loadPassage("今天")
+        workspace.session.setBackspaceDisabled(true)
+        workspace.session.updateCommittedText("今")
+
+        workspace.selectSection(.history)
+        workspace.session.setBackspaceDisabled(false)
+
+        #expect(workspace.session.isPaused)
+        #expect(workspace.session.isBackspaceDisabled)
+        #expect(try workspace.history(since: nil).isEmpty)
+
+        workspace.selectSection(.practice)
+        workspace.session.togglePause()
+        workspace.session.updateCommittedText("今天")
+        workspace.selectSection(.history)
+
+        let rows = try workspace.history(since: nil)
+        #expect(rows.count == 1)
+        #expect(rows.first?.attempt.isBackspaceDisabled == true)
+    }
+
     @Test("The workspace opens in practice and cannot navigate away from a passage dialog")
     func keepPassageDialogActive() {
         let workspace = PracticeWorkspace.forTesting()

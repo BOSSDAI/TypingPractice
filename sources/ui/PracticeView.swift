@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Keeps the current exercise mounted while the user browses the mistake book.
+/// Keeps the current exercise mounted while the user browses other sections.
 struct PracticeView: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var workspace: PracticeWorkspace
@@ -88,10 +88,12 @@ struct PracticeView: View {
                     .accessibilityHidden(!showsPractice)
 
                 #if os(macOS)
-                if !showsPractice {
+                if workspace.section == .mistakeBook {
                     MistakeBookView(
                         model: workspace.mistakeBook, compact: compact,
                         onPractice: workspace.practiceSelectedTerms)
+                } else if workspace.section == .history {
+                    HistoryView(workspace: workspace, compact: compact)
                 }
                 #endif
             }

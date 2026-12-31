@@ -1,7 +1,7 @@
 #if os(macOS)
 import SwiftUI
 
-/// Keeps both destinations available when the sidebar is collapsed.
+/// Keeps all destinations available when the sidebar is collapsed.
 struct PracticeSidebar: View {
     let workspace: PracticeWorkspace
     @Binding var isExpanded: Bool
@@ -24,6 +24,8 @@ struct PracticeSidebar: View {
                 .keyboardShortcut("1")
             destination(.mistakeBook, title: "错题本", icon: "text.book.closed")
                 .keyboardShortcut("2")
+            destination(.history, title: "历史记录", icon: "clock")
+                .keyboardShortcut("3")
 
             Spacer()
 
@@ -65,7 +67,7 @@ struct PracticeSidebar: View {
     {
         let isSelected = workspace.section == section
         return Button {
-            if section == .mistakeBook, TypingTextView.isComposingInKeyWindow {
+            if section != .practice, TypingTextView.isComposingInKeyWindow {
                 NSSound.beep()
                 return
             }

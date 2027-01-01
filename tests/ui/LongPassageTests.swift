@@ -275,12 +275,18 @@ struct LongPassageTests {
         try await waitUntil { viewport.minY == 0 }
     }
 
+    /// These tests read the split panel's SwiftUI layout, regardless of the user's saved mode.
+    private func splitPracticeView() throws -> some View {
+        let defaults = try #require(UserDefaults(suiteName: "LongPassageTests-\(UUID().uuidString)"))
+        return PracticeView(workspace: .forTesting()).defaultAppStorage(defaults)
+    }
+
     @Test("Widening a wrapped line keeps its warning until the next page")
     func preservePageTurnHintAcrossWidthChanges() async throws {
         var showsHint = false
         var viewport = CGRect.zero
         var charactersPerLine = 0
-        let view = PracticeView(workspace: .forTesting())
+        let view = try splitPracticeView()
             .onPreferenceChange(Text.LayoutKey.self) { layouts in
                 // This passage uses one glyph per character. Measure its actual wrapping.
                 guard let firstLine = layouts.first(where: { $0.layout.count > 3 })?.layout.first
@@ -341,7 +347,7 @@ struct LongPassageTests {
     @Test("Resizing both panels preserves the new page after a jump across wrapped lines")
     func resizePracticeWindow() async throws {
         var viewport = CGRect.zero
-        let view = PracticeView(workspace: .forTesting())
+        let view = try splitPracticeView()
             .onScrollGeometryChange(for: CGRect.self) {
                 $0.visibleRect
             } action: { _, rect in

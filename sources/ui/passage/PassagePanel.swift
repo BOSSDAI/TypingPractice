@@ -5,34 +5,78 @@ struct PassagePanel: View {
     @Environment(\.practicePanelSpacing) private var panelSpacing
     @State private var showsPageTurnHint = false
     let workspace: PracticeWorkspace
+    @Binding var pairedLines: Bool
 
     private var session: PracticeSession { workspace.session }
 
     var body: some View {
         VStack(alignment: .leading, spacing: min(10, panelSpacing)) {
-            HStack {
-                Label("原文", systemImage: "book")
-                    .font(AppTheme.panelTitleFont)
-                    .foregroundStyle(.secondary)
-                PassageSourceButton(passage: session.passage)
-                Spacer()
-                #if os(macOS)
-                Text("⌘V 从剪贴板载文")
-                    .foregroundStyle(Color.secondary)
-                #endif
-                LoadPassageMenu(workspace: workspace)
-            }
-            .font(.subheadline.weight(.medium))
+            PassageHeader(workspace: workspace, pairedLines: $pairedLines)
             PassageTextView(session: session, attemptID: workspace.attemptID)
                 .onPreferenceChange(PassagePageTurnHint.self) { showsPageTurnHint = $0 }
-            passageFooter
+            PassageFooter(workspace: workspace, showsPageTurnHint: showsPageTurnHint)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .applyPracticePanelStyle()
     }
+}
 
-    private var passageFooter: some View {
+struct PassageHeader: View {
+    let workspace: PracticeWorkspace
+    @Binding var pairedLines: Bool
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Label(pairedLines ? "跟打" : "原文", systemImage: pairedLines ? "keyboard" : "book")
+                .font(AppTheme.panelTitleFont)
+                .foregroundStyle(.secondary)
+                .fixedSize()
+            PassageSourceButton(passage: workspace.session.passage)
+            Spacer(minLength: 0)
+            #if os(macOS)
+            if !pairedLines && workspace.session.passage.metadata == nil {
+                ViewThatFits {
+                    Text("⌘V 从剪贴板载文").foregroundStyle(.secondary).fixedSize()
+                    Color.clear.frame(width: 0, height: 0)
+                }
+            }
+            if pairedLines {
+                Button(
+                    "重打", systemImage: "arrow.counterclockwise", action: workspace.restartAttempt
+                )
+                .buttonStyle(PanelActionStyle(layout: .action))
+                .fixedSize()
+                .help("重打（⌘R）")
+            }
+            Picker("跟打布局", selection: $pairedLines) {
+                Text("分区").tag(false)
+                Text("逐行").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .help("分区显示原文和输入，或在每行原文下方跟打")
+            #endif
+            LoadPassageMenu(workspace: workspace)
+        }
+        .font(.subheadline.weight(.medium))
+    }
+}
+
+struct PassageFooter: View {
+    let workspace: PracticeWorkspace
+    let showsPageTurnHint: Bool
+    var pairedLines = false
+    private var session: PracticeSession { workspace.session }
+
+    var body: some View {
         HStack(spacing: 12) {
+            if pairedLines && !session.isCompleted {
+                Text(session.isPaused ? "已暂停，输入继续" : "Shift + 回车暂停")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(session.isPaused ? Color.accentColor : .secondary)
+                    .lineLimit(1)
+            }
             if session.isCompleted {
                 PassageLegend(counts: PassageHighlighter.counts(in: session))
                 if workspace.review != nil {
@@ -42,6 +86,11 @@ struct PassagePanel: View {
                 }
             }
             Spacer(minLength: 0)
+            #if os(macOS)
+            if pairedLines && !session.isCompleted {
+                BackspaceToggle(session: session, attemptID: workspace.attemptID)
+            }
+            #endif
             if session.passage.isShuffled {
                 Button("恢复原序", action: workspace.restoreOriginalOrder)
                     .buttonStyle(.borderless)
@@ -89,7 +138,7 @@ private struct MistakeReviewButton: View {
 #if DEBUG
 #Preview("Passage Panel") {
     @Previewable @State var workspace = PracticeWorkspace { try PracticeStore(path: ":memory:") }
-    PassagePanel(workspace: workspace)
+    PassagePanel(workspace: workspace, pairedLines: .constant(false))
         .onAppear { workspace.startSession(.makePreviewSession()) }
         .padding()
         .frame(width: 720)

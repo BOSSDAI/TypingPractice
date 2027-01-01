@@ -3,6 +3,7 @@ import SwiftUI
 
 /// Routes application menu commands to the practice window.
 struct PracticeCommands: Commands {
+    @AppStorage("practice.pairedLines") private var pairedLines = false
     @FocusedValue(PracticeWorkspace.self) private var workspace
 
     private let projectURL = URL(string: "https://github.com/BOSSDAI/TypingPractice")!
@@ -56,6 +57,13 @@ struct PracticeCommands: Commands {
         }
 
         CommandGroup(after: .toolbar) {
+            Picker("跟打布局", selection: $pairedLines) {
+                Text("分区跟打").tag(false)
+                Text("逐行跟打").tag(true)
+            }
+            .pickerStyle(.inline)
+            .disabled(workspace == nil)
+            Divider()
             Button("放大字号") { workspace?.textSizeStep += 1 }
                 .keyboardShortcut("+")
                 .disabled(workspace == nil || textSizeStep >= sizeRange.upperBound)

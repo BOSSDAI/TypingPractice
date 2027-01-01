@@ -4,6 +4,7 @@ import SwiftUI
 struct PracticeView: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var workspace: PracticeWorkspace
+    @AppStorage("practice.pairedLines") private var pairedLines = false
     @State private var isSidebarExpanded = true
 
     init(workspace: PracticeWorkspace) {
@@ -116,11 +117,10 @@ struct PracticeView: View {
         VStack(spacing: spacing) {
             StatisticsPanel(session: workspace.session, compactMetrics: compactMetrics)
             PracticePanelLayout(spacing: spacing) {
-                PassagePanel(workspace: workspace)
-                InputPanel(
-                    session: workspace.session, attemptID: workspace.attemptID,
-                    onLoadPassage: workspace.loadPassage, onRestartAttempt: workspace.restartAttempt
-                )
+                if !pairedLines {
+                    PassagePanel(workspace: workspace, pairedLines: $pairedLines)
+                }
+                InputPanel(workspace: workspace, pairedLines: $pairedLines)
             }
         }
     }
@@ -133,6 +133,9 @@ private struct PracticePanelLayout: Layout {
     private let minimumHeightDifference: CGFloat = 12
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        if subviews.count == 1 {
+            return subviews[0].sizeThatFits(proposal)
+        }
         let minimum = ProposedViewSize(width: proposal.width, height: 0)
         let passage = subviews[0].sizeThatFits(minimum)
         let input = subviews[1].sizeThatFits(minimum)
@@ -147,6 +150,10 @@ private struct PracticePanelLayout: Layout {
     func placeSubviews(
         in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
     ) {
+        if subviews.count == 1 {
+            subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+            return
+        }
         let availableHeight = bounds.height - spacing
         let minimum = ProposedViewSize(width: bounds.width, height: 0)
         let minimumPassageHeight = subviews[0].sizeThatFits(minimum).height

@@ -117,11 +117,13 @@ final class PairedLinesView: NSView {
             }
             for index in row.range {
                 let slot = lines.slots[index]
+                if typed < input.endIndex {
+                    let result = PassageHighlighter.result(at: index, in: session)
+                    NSColor(colors.color(for: result)).setFill()
+                    slot.fill()
+                }
                 drawAnnotations(at: index, in: slot, lines: lines)
                 guard typed < input.endIndex else { continue }
-                let result = PassageHighlighter.result(at: index, in: session)
-                NSColor(colors.color(for: result)).setFill()
-                slot.fill()
                 let target = lines.inputRect(at: index)
                 if selection?.contains(typed) == true {
                     NSColor.selectedTextBackgroundColor.setFill()
@@ -185,13 +187,19 @@ final class PairedLinesView: NSView {
             ).fill()
         }
         if lines.characters[index].isNewline {
-            ("↩" as NSString).draw(
-                at: CGPoint(x: slot.minX, y: slot.midY - 8),
-                withAttributes: [
-                    .foregroundColor: NSColor.secondaryLabelColor,
-                    .font: NSFont.systemFont(ofSize: 13),
-                ])
+            drawReturnMark(in: slot)
         }
+    }
+
+    private func drawReturnMark(in slot: CGRect) {
+        let mark = NSAttributedString(
+            string: "↩",
+            attributes: [
+                .foregroundColor: NSColor.secondaryLabelColor,
+                .font: NSFont.systemFont(ofSize: 13),
+            ])
+        let size = mark.size()
+        mark.draw(at: CGPoint(x: slot.midX - size.width / 2, y: slot.midY - size.height / 2))
     }
 
     private func draw(_ line: CTLine, baseline: CGFloat, in context: CGContext) {
@@ -208,10 +216,13 @@ final class PairedLinesView: NSView {
     private func drawInputGlyph(_ typed: Character, in rect: CGRect, using lines: PairedLineLayout)
     {
         guard rect.width > 0, let context = NSGraphicsContext.current?.cgContext else { return }
-        let text = typed.isNewline ? "↩" : String(typed)
+        if typed.isNewline {
+            drawReturnMark(in: rect)
+            return
+        }
         let glyph = CTLineCreateWithAttributedString(
             NSAttributedString(
-                string: text,
+                string: String(typed),
                 attributes: [
                     .font: lines.font,
                     .foregroundColor: NSColor.labelColor.withAlphaComponent(0.78),

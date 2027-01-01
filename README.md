@@ -8,7 +8,7 @@
 
 支持 **macOS 15 及以上版本**，适用于 Apple 芯片和 Intel 处理器的 Mac。
 
-**[下载 V2 beta1（DMG）](https://github.com/BOSSDAI/TypingPractice/releases/tag/V2beta1)** · [安装与运行](#install) · [开始跟打](#practice) · [六种载文方式](#passages) · [查看成绩](#statistics) · [历史记录](#history)
+**[下载 V2 beta2（DMG）](https://github.com/BOSSDAI/TypingPractice/releases/tag/V2beta2)** · [安装与运行](#install) · [开始跟打](#practice) · [六种载文方式](#passages) · [查看成绩](#statistics) · [历史记录](#history)
 
 ---
 
@@ -37,6 +37,8 @@
 > 嘛钱不钱的，乐呵乐呵得了！
 
 <img src="docs/screenshots/workspace.png" width="620" alt="跟打主窗口，依次是跟打统计、原文和输入区">
+
+想让输入贴着原文？在菜单栏的「显示」里选「逐行跟打」，每行原文下面就是对应的输入。选「分区跟打」就能切回原来的布局。
 
 您在**输入区**敲下第一键，表就走了。输入法还在等您挑字，跟打器倒不催，等字上了屏，它才来判对错。
 
@@ -211,7 +213,7 @@
 
 ## 第五回　安装与运行
 
-从 [V2 beta1 发布页](https://github.com/BOSSDAI/TypingPractice/releases/tag/V2beta1) 下载 `TypingPractice-V2beta1.dmg`，如果正在使用旧版，请先退出跟打器。下载完成后，双击打开 `.dmg` 文件，把里面的**打着玩儿跟打器**拖到访达的**应用程序**文件夹里。复制完，推出安装磁盘，再从**应用程序**打开跟打器。
+从 [V2 beta2 发布页](https://github.com/BOSSDAI/TypingPractice/releases/tag/V2beta2) 下载 `TypingPractice-V2beta2.dmg`，如果正在使用旧版，请先退出跟打器。下载完成后，双击打开 `.dmg` 文件，把里面的**打着玩儿跟打器**拖到访达的**应用程序**文件夹里。复制完，推出安装磁盘，再从**应用程序**打开跟打器。
 
 ### 首次打开跟打器时，苹果提示无法验证怎么办？
 
@@ -224,6 +226,12 @@
 3. 找到「打着玩儿跟打器」对应的拦截记录，点「仍要打开」（Open Anyway）。核对应用名称后，按系统提示确认并认证。
 
 **找不到按钮？** [Apple 说明](https://support.apple.com/zh-cn/guide/mac-help/mh40616/mac)提到，按钮只在尝试打开后的一小时内可用。可以再从「应用程序」打开一次，然后回到设置查看。若仍未出现，请参阅 [Apple 的安全打开指南](https://support.apple.com/zh-cn/102445)。
+
+### 检查更新
+
+从 V2 beta2 开始，点菜单栏的「打着玩儿跟打器」→「检查更新…」即可手动检查。「自动检查更新」默认关闭，勾选后跟打器在运行时每天检查一次。发现更新后，等您确认才会下载。
+
+发现新版本后，先完成当前练习并保存正在编辑的文章，再点「安装更新」。跟打器会下载、验证、安装并自动重启。V2 beta1 和更早版本需要先手动安装一次带更新功能的版本。
 
 ### 从源码运行
 

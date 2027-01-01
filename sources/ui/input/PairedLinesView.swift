@@ -105,6 +105,7 @@ final class PairedLinesView: NSView {
             ? .dark : .light
         let colors = PassageHighlighter(colorScheme: scheme)
         let input = session.committedText
+        let results = session.characterResults
         let selection =
             editor.selectedRange().length > 0 ? Range(editor.selectedRange(), in: input) : nil
         let first = max(0, Int(dirtyRect.minY / lines.stride))
@@ -131,7 +132,7 @@ final class PairedLinesView: NSView {
             for index in row.range {
                 let slot = lines.slots[index]
                 if typed < input.endIndex {
-                    let result = PassageHighlighter.result(at: index, in: session)
+                    let result = results[index]
                     NSColor(colors.color(for: result)).setFill()
                     slot.fill()
                 }

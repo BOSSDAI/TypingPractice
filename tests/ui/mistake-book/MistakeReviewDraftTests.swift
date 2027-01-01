@@ -75,11 +75,11 @@ struct MistakeReviewDraftTests {
     @Test(
         "Each switch limits outlines and the confirmation to its own mistake type",
         arguments: [
-            (PassageHighlight.editedBeforeCommit, ["长", "广播", "地方"]),
+            (CharacterResult.editedBeforeCommit, ["长", "广播", "地方"]),
             (.corrected, ["清晨", "冷", "地方", "喜欢读书", "喜好"]),
             (.incorrect, ["到", "金色", "再见"]),
         ])
-    func isolateMode(mode: PassageHighlight, expected: [String]) {
+    func isolateMode(mode: CharacterResult, expected: [String]) {
         var draft = MistakeReviewExample.makeDraft()
 
         draft.enabledModes = [mode]

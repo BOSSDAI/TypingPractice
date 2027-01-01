@@ -1,9 +1,6 @@
 import SwiftUI
 
-/// Mutually exclusive results in the order shown after practice.
-enum PassageHighlight: CaseIterable {
-    case correct, editedBeforeCommit, corrected, incorrect
-
+extension CharacterResult {
     var title: LocalizedStringKey {
         switch self {
         case .correct: "一次正确"
@@ -31,7 +28,7 @@ struct PassageHighlighter {
     }
 
     /// Returns the same background for a passage character and its legend swatch.
-    func color(for highlight: PassageHighlight) -> Color {
+    func color(for highlight: CharacterResult) -> Color {
         switch highlight {
         case .correct: correct
         case .editedBeforeCommit: editedBeforeCommit
@@ -47,41 +44,11 @@ struct PassageHighlighter {
     func highlight(_ session: PracticeSession) -> AttributedString {
         var text = AttributedString(session.passage.text)
         var runStart = text.startIndex
-        Self.forEachRun(in: session) { highlight, length in
+        session.characterResults.forEachRun { highlight, length in
             let runEnd = text.characters.index(runStart, offsetBy: length)
             text[runStart..<runEnd].backgroundColor = color(for: highlight)
             runStart = runEnd
         }
         return text
-    }
-
-    /// Counts highlighted passage characters, excluding any extra input beyond the passage.
-    static func counts(in session: PracticeSession) -> [PassageHighlight: Int] {
-        var counts: [PassageHighlight: Int] = [:]
-        forEachRun(in: session) { highlight, length in
-            counts[highlight, default: 0] += length
-        }
-        return counts
-    }
-
-    static func result(at position: Int, in session: PracticeSession) -> PassageHighlight {
-        guard session.currentCorrectnessByPosition[position] else { return .incorrect }
-        if session.positionsEverIncorrect.contains(position) { return .corrected }
-        return session.positionsEditedBeforeCommit.contains(position) ? .editedBeforeCommit : .correct
-    }
-
-    private static func forEachRun(
-        in session: PracticeSession, _ visit: (PassageHighlight, Int) -> Void
-    ) {
-        let matches = session.currentCorrectnessByPosition
-        var position = 0
-        while position < matches.count {
-            let highlight = result(at: position, in: session)
-            let first = position
-            repeat {
-                position += 1
-            } while position < matches.count && result(at: position, in: session) == highlight
-            visit(highlight, position - first)
-        }
     }
 }

@@ -192,7 +192,7 @@ struct TypingTextViewTests {
 
         #expect(session.committedText == "清晨阳光")
         #expect(session.positionsEditedBeforeCommit == [0, 1])
-        #expect(PassageHighlighter.counts(in: session) == [.editedBeforeCommit: 2, .correct: 2])
+        #expect(session.characterResults.counts == [.editedBeforeCommit: 2, .correct: 2])
         #expect(session.makeStatisticsSnapshot().effectiveKeystrokeCount == 2)
         #expect(session.makeStatisticsSnapshot().backspaceCount == 1)
     }

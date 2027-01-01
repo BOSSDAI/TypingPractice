@@ -78,7 +78,7 @@ struct PassageFooter: View {
                     .lineLimit(1)
             }
             if session.isCompleted {
-                PassageLegend(counts: PassageHighlighter.counts(in: session))
+                PassageLegend(counts: session.characterResults.counts)
                 if workspace.review != nil {
                     MistakeReviewButton {
                         workspace.passageDialog = .mistakeReview

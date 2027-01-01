@@ -73,9 +73,7 @@ final class PracticeWorkspace {
     private func finishAttempt(_ completed: PracticeSession) {
         guard completed === session, completedAt == nil else { return }
         completedAt = .now
-        if !completed.positionsEverIncorrect.isEmpty
-            || !completed.positionsEditedBeforeCommit.isEmpty
-        {
+        if completed.characterResults.hasMistakes {
             let draft = MistakeReviewDraft(session: completed)
             review = draft.selections.isEmpty ? nil : draft
         }

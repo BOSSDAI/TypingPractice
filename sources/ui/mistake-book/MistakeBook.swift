@@ -26,7 +26,7 @@ final class MistakeBook {
         var recorded: RecordedBookScore?
         perform { store in
             let score = index.score(session)
-            let counts = PassageHighlighter.counts(in: session)
+            let counts = session.characterResults.counts
             let attempt = PracticeAttempt(
                 source: session.passage.source, title: session.passage.metadata?.title,
                 passageLength: session.passageCharacterCount, isShuffled: session.passage.isShuffled,

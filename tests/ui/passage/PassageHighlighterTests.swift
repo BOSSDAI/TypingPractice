@@ -39,7 +39,7 @@ struct PassageHighlighterTests {
         session.updateCommittedText("清晨阳广")
 
         let text = highlighter.highlight(session)
-        let counts = PassageHighlighter.counts(in: session)
+        let counts = session.characterResults.counts
 
         #expect(counts == [.correct: 1, .editedBeforeCommit: 1, .corrected: 1, .incorrect: 1])
         #expect(
@@ -59,7 +59,7 @@ struct PassageHighlighterTests {
         session.updateCommittedText("👩‍💻清晨")
         session.updateCommittedText("👩‍💻清晨，阳光明妹")
 
-        let counts = PassageHighlighter.counts(in: session)
+        let counts = session.characterResults.counts
 
         #expect(counts == [.correct: 5, .editedBeforeCommit: 1, .corrected: 1, .incorrect: 1])
     }
@@ -87,7 +87,7 @@ struct PassageHighlighterTests {
 
         let text = highlighter.highlight(session)
 
-        #expect(PassageHighlighter.counts(in: session) == [.correct: 3_000])
+        #expect(session.characterResults.counts == [.correct: 3_000])
         #expect(text.runs.map(\.backgroundColor) == [highlighter.correct])
         #expect(text.characters.count == 3_000)
     }

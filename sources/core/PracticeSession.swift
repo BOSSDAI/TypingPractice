@@ -68,11 +68,14 @@ final class PracticeSession {
         committedText.suffix(max(0, committedCharacterCount - passageCharacterCount))
     }
 
+    /// Shared first-try outcomes for both editors, history and the mistake book.
+    var characterResults: CharacterResults {
+        CharacterResults(self)
+    }
+
     /// Groups the highlighted mistakes by their final commits, using the passage spelling.
     var mistakeTerms: [MistakeTerm] {
-        mistakeClassifier.classify(
-            in: passageCharacters,
-            mistakePositions: positionsEverIncorrect.union(positionsEditedBeforeCommit))
+        mistakeClassifier.classify(in: passageCharacters, results: characterResults)
     }
 
     var isPaused: Bool {

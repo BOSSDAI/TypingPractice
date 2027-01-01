@@ -25,6 +25,31 @@ struct MistakeBookFlowTests {
         #expect(workspace.review?.includedTerms == ["喜好", "山水"])
     }
 
+    @Test("The same outcomes drive review, book scores and first-try history")
+    func sharedCharacterResults() throws {
+        let store = try PracticeStore(path: ":memory:")
+        let workspace = PracticeWorkspace { store }
+        workspace.mistakeBook.add("清 晨 阳 光")
+        workspace.loadPassage("清晨阳光")
+        let session = workspace.session
+        session.updateCommittedText("清城")
+        session.updateCommittedText("清")
+        session.recordKeystroke(isBackspace: true, isComposing: true)
+
+        session.updateCommittedText("清晨阳广")
+
+        let results = session.characterResults
+        #expect(results.counts == [.correct: 1, .corrected: 1, .editedBeforeCommit: 1, .incorrect: 1])
+        let review = try #require(workspace.review)
+        #expect(review.highlights == [1: .corrected, 2: .editedBeforeCommit, 3: .incorrect])
+        let entries = try store.entries()
+        #expect(entries.first { $0.text == "清" }?.correct == 1)
+        #expect(Set(entries.filter { $0.errors == 1 }.map(\.text)) == ["晨", "阳", "光"])
+        let totals = try workspace.history(period: .all).totals
+        #expect(totals.firstTryAccuracy == 0.25)
+        #expect(totals.statistics.calculateAccuracy() == 0.75)
+    }
+
     @Test("An unfinished or superseded session cannot add attempts")
     func discardAbandonedSession() throws {
         let workspace = PracticeWorkspace.forTesting()

@@ -254,6 +254,23 @@ struct PracticeSessionTests {
         #expect(session.makeStatisticsSnapshot().effectiveKeystrokeCount == 0)
     }
 
+    @Test("Deleting and retyping a mistake changes only subsequent results")
+    func characterResultsAfterDeletion() {
+        let session = PracticeSession(passageText: "春风又绿")
+        session.updateCommittedText("春天")
+        let initial = session.characterResults
+
+        session.updateCommittedText("春")
+        let deleted = session.characterResults
+        session.updateCommittedText("春风")
+
+        #expect(initial[1] == .incorrect)
+        #expect(!deleted.hasMistakes)
+        #expect(deleted.counts == [.correct: 1])
+        #expect(session.characterResults.hasMistakes)
+        #expect(session.characterResults[1] == .corrected)
+    }
+
     @Test("Retry clears both committed and pending composition edits")
     func restartAfterCompositionEdit() {
         let session = PracticeSession(passageText: "清晨阳光")

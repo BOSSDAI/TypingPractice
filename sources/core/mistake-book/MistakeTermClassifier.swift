@@ -24,9 +24,9 @@ struct MistakeTermClassifier {
 
     /// Returns one suggestion per affected run, in passage order, even for repeated terms.
     /// Punctuation and whitespace stand alone so a trailing comma never becomes part of a word.
-    func classify(in passage: [Character], mistakePositions: Set<Int>) -> [MistakeTerm] {
-        guard !mistakePositions.isEmpty else { return [] }
-        let count = min(passage.count, commitIDs.count)
+    func classify(in passage: [Character], results: CharacterResults) -> [MistakeTerm] {
+        guard results.hasMistakes else { return [] }
+        let count = results.indices.count
         var terms: [MistakeTerm] = []
         var start = 0
         while start < count {
@@ -38,7 +38,7 @@ struct MistakeTermClassifier {
             }
 
             let range = start..<end
-            let mistakes = range.filter(mistakePositions.contains)
+            let mistakes = range.filter { results[$0] != .correct }
             if !mistakes.isEmpty {
                 terms.append(
                     MistakeTerm(

@@ -56,12 +56,12 @@ struct MistakeBookIndex {
         var result = MistakeBookScore()
         guard session.isCompleted, nodes.count > 1 else { return result }
         let characters = Array(session.passage.text)
-        let errors = session.positionsEverIncorrect.union(session.positionsEditedBeforeCommit)
+        let outcomes = session.characterResults
         if let ranges = session.passage.drillRanges {
             // Never join adjacent drill terms or count a shorter word inside an assigned phrase.
             for range in ranges {
                 if let match = longestMatch(in: characters[range]), match.range == range {
-                    result.record(match.term, at: range, isError: !errors.isDisjoint(with: range))
+                    result.record(match.term, at: range, isError: outcomes.containsMistake(in: range))
                 }
             }
         } else {
@@ -72,7 +72,7 @@ struct MistakeBookIndex {
                     continue
                 }
                 result.record(
-                    match.term, at: match.range, isError: !errors.isDisjoint(with: match.range))
+                    match.term, at: match.range, isError: outcomes.containsMistake(in: match.range))
                 index = match.range.upperBound
             }
         }

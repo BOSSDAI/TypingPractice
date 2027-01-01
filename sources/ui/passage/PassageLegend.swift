@@ -3,7 +3,7 @@ import SwiftUI
 /// Explains all four backgrounds, including results absent from this attempt.
 struct PassageLegend: View {
     @Environment(\.colorScheme) private var colorScheme
-    let counts: [PassageHighlight: Int]
+    let counts: [CharacterResult: Int]
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -27,14 +27,14 @@ struct PassageLegend: View {
 
     private func row(spacing: CGFloat) -> some View {
         HStack(spacing: spacing) {
-            ForEach(PassageHighlight.allCases, id: \.self) { highlight in
+            ForEach(CharacterResult.allCases, id: \.self) { highlight in
                 item(highlight)
             }
         }
         .fixedSize()
     }
 
-    private func item(_ highlight: PassageHighlight) -> some View {
+    private func item(_ highlight: CharacterResult) -> some View {
         let highlighter = PassageHighlighter(colorScheme: colorScheme)
         let count = counts[highlight, default: 0]
         return HStack(spacing: 5) {

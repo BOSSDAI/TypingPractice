@@ -3,7 +3,7 @@ import Foundation
 /// A selection belongs to a passage occurrence. Equal words can be edited independently.
 struct ReviewSelection: Equatable, Identifiable {
     let range: Range<Int>
-    let modes: Set<PassageHighlight>
+    let modes: Set<CharacterResult>
     var isIncluded = true
     var id: Int { range.lowerBound }
 }
@@ -12,11 +12,11 @@ struct ReviewSelection: Equatable, Identifiable {
 struct MistakeReviewDraft {
     enum Edge { case left, right }
 
-    static let modes: [PassageHighlight] = [.editedBeforeCommit, .corrected, .incorrect]
+    static let modes: [CharacterResult] = [.editedBeforeCommit, .corrected, .incorrect]
     var enabledModes = Set(modes)
 
     let characters: [Character]
-    let highlights: [Int: PassageHighlight]
+    let highlights: [Int: CharacterResult]
     let original: [ReviewSelection]
     let omissions: [Range<Int>]
     private(set) var selections: [ReviewSelection]
@@ -33,16 +33,11 @@ struct MistakeReviewDraft {
     init(session: PracticeSession, suggestions: [Range<Int>], requireMistake: Bool = false) {
         let text = Array(session.passage.text)
         characters = text
-        var marks: [Int: PassageHighlight] = [:]
-        for (position, matches) in session.currentCorrectnessByPosition.enumerated()
-        where text[position].isPracticeIdeograph {
-            if !matches {
-                marks[position] = .incorrect
-            } else if session.positionsEverIncorrect.contains(position) {
-                marks[position] = .corrected
-            } else if session.positionsEditedBeforeCommit.contains(position) {
-                marks[position] = .editedBeforeCommit
-            }
+        let results = session.characterResults
+        var marks: [Int: CharacterResult] = [:]
+        for position in results.indices where text[position].isPracticeIdeograph {
+            let result = results[position]
+            if result != .correct { marks[position] = result }
         }
         highlights = marks
 

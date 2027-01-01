@@ -110,6 +110,17 @@ struct PairedLineLayout {
             nextLine: frame(row + 1), secondLineAhead: frame(row + 2))
     }
 
+    /// Keep an arrow move on the requested row even when a soft wrap leaves space at its end.
+    func insertionIndex(from position: Int, movingBy delta: Int, atX x: CGFloat) -> Int {
+        guard !slots.isEmpty else { return 0 }
+        let row = rowIndices[min(position, slots.count - 1)] + delta
+        if row < 0 { return 0 }
+        if row >= rows.count { return slots.count }
+        let target = insertionIndex(at: CGPoint(x: x, y: rows[row].originY + inputOffset))
+        let end = rows[row].range.upperBound
+        return end == slots.count ? target : min(target, end - 1)
+    }
+
     func insertionIndex(at point: CGPoint) -> Int {
         let row = min(max(0, Int(point.y / stride)), rows.count - 1)
         guard row >= 0 else { return 0 }

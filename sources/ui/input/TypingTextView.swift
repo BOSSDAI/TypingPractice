@@ -130,6 +130,28 @@ final class TypingTextView: NSTextView {
         onLoad?(text)
     }
 
+    // MARK: - Paired line navigation
+
+    override func moveUp(_ sender: Any?) {
+        if pairedView?.moveVertically(by: -1, extending: false) != true { super.moveUp(sender) }
+    }
+
+    override func moveDown(_ sender: Any?) {
+        if pairedView?.moveVertically(by: 1, extending: false) != true { super.moveDown(sender) }
+    }
+
+    override func moveUpAndModifySelection(_ sender: Any?) {
+        if pairedView?.moveVertically(by: -1, extending: true) != true {
+            super.moveUpAndModifySelection(sender)
+        }
+    }
+
+    override func moveDownAndModifySelection(_ sender: Any?) {
+        if pairedView?.moveVertically(by: 1, extending: true) != true {
+            super.moveDownAndModifySelection(sender)
+        }
+    }
+
     // MARK: - Keyboard Handling
 
     override func keyDown(with event: NSEvent) {

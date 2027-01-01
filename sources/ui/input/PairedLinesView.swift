@@ -11,6 +11,14 @@ final class PairedLinesView: NSView {
     private var viewport = CGSize.zero
     private var lastCursor: Int?
     private var anchor = 0
+    // Keep the desired column through short rows. AppKit's selection is in UTF-16.
+    private struct VerticalMove {
+        let x: CGFloat
+        let anchor: Int
+        let position: Int
+        let selection: NSRange
+    }
+    private var verticalMove: VerticalMove?
     private let termEnds: Set<Int>
     override var isFlipped: Bool { true }
 
@@ -42,7 +50,12 @@ final class PairedLinesView: NSView {
         }
         guard let lines, !lines.rows.isEmpty else { return }
         needsDisplay = true
-        let position = min(session.cursorPosition, lines.slots.count - 1)
+        if let verticalMove,
+            reflow || editor.hasMarkedText() || editor.selectedRange() != verticalMove.selection
+        {
+            self.verticalMove = nil
+        }
+        let position = min(verticalMove?.position ?? session.cursorPosition, lines.slots.count - 1)
         guard reflow || viewport != size || lastCursor != position else { return }
         lastCursor = position
         viewport = size
@@ -239,9 +252,39 @@ final class PairedLinesView: NSView {
         context.restoreGState()
     }
 
+    /// Moves the active selection end using visible rows. Return false for native IME handling.
+    func moveVertically(by delta: Int, extending: Bool) -> Bool {
+        guard let editor, editor.isSelectable, !editor.hasMarkedText(),
+            let session = editor.session,
+            let lines, !lines.slots.isEmpty
+        else { return false }
+        let input = session.committedText
+        let selection = editor.selectedRange()
+        guard let range = Range(selection, in: input) else { return false }
+        let previous = verticalMove?.selection == selection ? verticalMove : nil
+        let edge = delta < 0 ? range.lowerBound : range.upperBound
+        let position = previous?.position ?? input[..<edge].count
+        let x =
+            previous?.x
+            ?? (position < lines.slots.count
+                ? lines.slots[position].minX : lines.slots[lines.slots.count - 1].maxX)
+        let target = lines.insertionIndex(from: position, movingBy: delta, atX: x)
+        let next = min(target, session.committedCharacterCount)
+        let offset = input.prefix(next).utf16.count
+        let fixedEnd = previous?.anchor ?? (delta < 0 ? NSMaxRange(selection) : selection.location)
+        let anchor = extending ? fixedEnd : offset
+        let updated = NSRange(min(anchor, offset)..<max(anchor, offset))
+
+        verticalMove = VerticalMove(x: x, anchor: anchor, position: next, selection: updated)
+        editor.setSelectedRange(updated)
+        refresh()
+        return true
+    }
+
     override func mouseDown(with event: NSEvent) {
         guard let editor, editor.isSelectable, !editor.hasMarkedText() else { return }
         window?.makeFirstResponder(editor)
+        verticalMove = nil
         anchor =
             event.modifierFlags.contains(.shift)
             ? editor.selectedRange().location : offset(for: event)

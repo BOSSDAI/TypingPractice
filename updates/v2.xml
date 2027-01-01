@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?><!-- sparkle-sign-warning:
+IMPORTANT: This file was signed by Sparkle. Any modifications to this file requires re-signing this file with generate_appcast or sign_update! The signed signature will be embedded at the end of this file.
+--><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+    <channel>
+        <title>打着玩儿跟打器</title>
+        <sparkle:bundleIdentifier>devplaceholder.EOBLPF5K.TypingPractice</sparkle:bundleIdentifier>
+    </channel>
+</rss><!-- sparkle-signatures:
+edSignature: oWNBgHmpsB0iUOvoZUXTXLQa/8d3lHLa2DCId31OhGudo/PHkrA9ZE4KaUUIuNEdlu3f5kn1ejytOV3RFaBVDA==
+length: 559
+-->

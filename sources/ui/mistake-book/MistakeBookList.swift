@@ -12,6 +12,8 @@ struct MistakeBookList: View {
     @State private var hovered: String?
 
     private let selectionInset: CGFloat = 6
+    private let checkboxSpace: CGFloat = 29
+    private let sortArrowSpace: CGFloat = 15
 
     var body: some View {
         VStack(spacing: 0) {
@@ -70,23 +72,26 @@ struct MistakeBookList: View {
 
     private func header(_ column: Column) -> some View {
         let active = book.column == column
-        let leading = column == .text || column == .accuracy
         return Button {
             book.sort(by: column)
         } label: {
-            HStack(spacing: 3) {
+            HStack(spacing: 0) {
                 Text(column.rawValue)
+                    .lineLimit(1)
                 Image(systemName: book.ascending ? "arrow.up" : "arrow.down")
                     .font(.system(size: 11, weight: .semibold))
-                    .frame(width: 12)
+                    .frame(width: sortArrowSpace, alignment: .trailing)
                     .opacity(active ? 1 : 0)
                     .accessibilityHidden(true)
             }
             .font(.system(size: 12, weight: .medium))
             .foregroundStyle(active ? Color.accentColor : .secondary)
-            .padding(.leading, column == .text ? 29 : 0)
-            .frame(width: width(column), height: 32, alignment: leading ? .leading : .trailing)
-            .frame(maxWidth: column == .text ? .infinity : nil, alignment: .leading)
+            .padding(.leading, column == .text ? checkboxSpace : sortArrowSpace)
+            .frame(
+                minWidth: minimumWidth(column), maxWidth: .infinity,
+                alignment: column == .text ? .leading : .center
+            )
+            .frame(height: 32)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -97,12 +102,11 @@ struct MistakeBookList: View {
         }
     }
 
-    private func width(_ column: Column) -> CGFloat? {
+    private func minimumWidth(_ column: Column) -> CGFloat {
         switch column {
-        case .text: return nil
-        case .accuracy: return compact ? 98 : 120
-        case .attempts, .errors: return 70
-        case .lastPractice, .added: return compact ? 90 : 104
+        case .text: return 110
+        case .accuracy: return compact ? 104 : 128
+        case .attempts, .errors, .lastPractice, .added: return 80
         }
     }
 
@@ -116,24 +120,28 @@ struct MistakeBookList: View {
             book.toggle(entry.id, extending: NSEvent.modifierFlags.contains(.shift), in: rows)
         } label: {
             HStack(spacing: 0) {
-                Image(systemName: selected ? "checkmark.square.fill" : "square")
-                    .font(.system(size: 16, weight: .medium))
-                    .foregroundStyle(selected ? Color.accentColor : .secondary)
-                    .frame(width: 17)
-                    .padding(.trailing, 12)
-                    .accessibilityHidden(true)
-                Text(entry.text)
-                    .font(.system(size: 18, weight: .medium))
-                    .lineLimit(2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                score(entry).frame(width: width(.accuracy), alignment: .leading)
-                Text(entry.attempts, format: .number).frame(
-                    width: width(.attempts), alignment: .trailing)
-                Text(entry.errors, format: .number).frame(
-                    width: width(.errors), alignment: .trailing)
-                date(entry.lastPractice).frame(width: width(.lastPractice), alignment: .trailing)
+                HStack(spacing: 0) {
+                    Image(systemName: selected ? "checkmark.square.fill" : "square")
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(selected ? Color.accentColor : .secondary)
+                        .frame(width: checkboxSpace, alignment: .leading)
+                        .accessibilityHidden(true)
+                    Text(entry.text)
+                        .font(.system(size: 18, weight: .medium))
+                        .lineLimit(2)
+                }
+                .frame(minWidth: minimumWidth(.text), maxWidth: .infinity, alignment: .leading)
+                score(entry)
+                    .frame(minWidth: minimumWidth(.accuracy), maxWidth: .infinity)
+                Text(entry.attempts, format: .number)
+                    .frame(minWidth: minimumWidth(.attempts), maxWidth: .infinity)
+                Text(entry.errors, format: .number)
+                    .frame(minWidth: minimumWidth(.errors), maxWidth: .infinity)
+                date(entry.lastPractice)
+                    .frame(minWidth: minimumWidth(.lastPractice), maxWidth: .infinity)
                 if !compact {
-                    date(entry.added).frame(width: width(.added), alignment: .trailing)
+                    date(entry.added)
+                        .frame(minWidth: minimumWidth(.added), maxWidth: .infinity)
                 }
             }
             .monospacedDigit()

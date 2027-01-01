@@ -1,3 +1,5 @@
+import Foundation
+
 /// Aggregated per term, without retaining what the user typed or how a mistake was made.
 struct TermScore: Equatable {
     var correct = 0
@@ -21,6 +23,7 @@ struct MistakeBookScore {
 
 /// The automatic matches and their previous values are needed only until review or restart.
 struct RecordedBookScore {
+    let completedAt: Date
     let score: MistakeBookScore
     let previous: [String: MistakeBookEntry]
 }
@@ -61,7 +64,8 @@ struct MistakeBookIndex {
             // Never join adjacent drill terms or count a shorter word inside an assigned phrase.
             for range in ranges {
                 if let match = longestMatch(in: characters[range]), match.range == range {
-                    result.record(match.term, at: range, isError: outcomes.containsMistake(in: range))
+                    result.record(
+                        match.term, at: range, isError: outcomes.containsMistake(in: range))
                 }
             }
         } else {

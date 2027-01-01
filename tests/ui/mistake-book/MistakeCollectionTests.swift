@@ -107,6 +107,34 @@ struct MistakeCollectionTests {
         #expect(entries.first { $0.text == "喜好" }?.errors == 1)
     }
 
+    @Test("Reviewing a phrase also reverses the score of a character removed after completion")
+    func removedBeforeReview() throws {
+        let store = try PracticeStore(path: ":memory:")
+        let workspace = PracticeWorkspace { store }
+        let book = workspace.mistakeBook
+        book.add("好")
+        workspace.loadPassage("喜好")
+        workspace.session.updateCommittedText("喜号")
+        let review = try #require(workspace.review)
+        try #require(book.draft.entries.first?.errors == 1)
+        book.remove(["好"])
+        workspace.passageDialog = .mistakeReview
+
+        workspace.confirmReview(review)
+
+        let rows = try store.entries()
+        #expect(rows.map(\.text) == ["喜好"])
+        #expect(rows.first?.errors == 1)
+        #expect(try store.history().count == 1)
+
+        book.undoRemoval()
+
+        let restored = try #require(book.draft.entries.first { $0.text == "好" })
+        #expect(restored.attempts == 0)
+        #expect(restored.lastPractice == nil)
+        #expect(try store.entries().first { $0.text == "好" } == restored)
+    }
+
     @Test("Splitting a known word leaves no extra error on the original word")
     func splitKnownPhrase() throws {
         let workspace = PracticeWorkspace.forTesting()

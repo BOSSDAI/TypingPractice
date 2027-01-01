@@ -200,10 +200,13 @@ struct MistakeBookDraft {
         insert(newTerms(in: input), now: now)
     }
 
-    /// Review terms already have exact boundaries, so no parsing or conversion is needed.
-    mutating func addReviewedTerms(_ terms: [String], now: Date) {
+    /// Return whether the accepted terms changed the set of words in the search index.
+    mutating func addReviewedTerms(_ terms: [String], now: Date) -> Bool {
         var known = Set(entries.map(\.id))
-        insert(terms.filter { known.insert($0).inserted }, now: now)
+        let additions = terms.filter { known.insert($0).inserted }
+        guard !additions.isEmpty else { return false }
+        insert(additions, now: now)
+        return true
     }
 
     private mutating func insert(_ terms: [String], now: Date) {

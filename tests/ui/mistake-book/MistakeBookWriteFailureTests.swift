@@ -74,10 +74,13 @@ struct MistakeBookWriteFailureTests {
         workspace.saveAttempt()
         workspace.saveAttempt()
 
+        let history = try store.history()
+        let term = try #require(store.entries().first)
         #expect(!workspace.needsScoreRetry)
-        #expect(try store.history().count == 1)
+        #expect(history.count == 1)
         #expect(workspace.mistakeBook.failure == nil)
-        #expect(try store.entries().first?.correct == 1)
+        #expect(term.correct == 1)
+        #expect(term.lastCorrect == history.first?.completedAt)
     }
 
     @Test("A failed removal leaves selection, undo history and disk in agreement")

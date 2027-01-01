@@ -73,14 +73,32 @@ final class PracticeStore {
         }
     }
 
-    /// Applies a completed attempt or confirmed review atomically. Only confirmation adds terms.
-    /// Returns the rows affected by scoring without scanning the entire table for each attempt.
-    func record(
-        _ totals: [String: TermScore], adding terms: [String] = [], at date: Date,
-        addedAt: Date? = nil, replacing recorded: RecordedBookScore? = nil,
-        attempt: PracticeAttempt? = nil
+    /// Save one history row and its automatic scores together, even when no terms matched.
+    func recordCompletedAttempt(
+        _ attempt: PracticeAttempt, at date: Date, scores: [String: TermScore]
     ) throws -> [MistakeBookEntry] {
-        guard attempt != nil || !totals.isEmpty || !terms.isEmpty else { return [] }
+        try transaction {
+            try insert(attempt, completedAt: date)
+            return try updateScores(scores, at: date, replacing: nil)
+        }
+    }
+
+    /// Add accepted terms at review time and revise only their scores for the original attempt.
+    func applyMistakeReview(
+        _ totals: [String: TermScore], adding terms: [String], at addedAt: Date,
+        replacing recorded: RecordedBookScore
+    ) throws -> [MistakeBookEntry] {
+        try transaction {
+            try add(terms.map { ($0, addedAt) })
+            return try updateScores(totals, at: recorded.completedAt, replacing: recorded)
+        }
+    }
+
+    /// Apply the difference from any automatic matches and return only affected active rows.
+    private func updateScores(
+        _ totals: [String: TermScore], at date: Date, replacing recorded: RecordedBookScore?
+    ) throws -> [MistakeBookEntry] {
+        guard !totals.isEmpty else { return [] }
         let sql = """
             UPDATE practice_term SET
                 correct_count = correct_count + ?2, error_count = error_count + ?3,
@@ -95,33 +113,28 @@ final class PracticeStore {
             WHERE term_text = ?1 AND (added_at_ms IS NOT NULL OR ?2 < 0 OR ?3 < 0)
             RETURNING \(Self.columns)
             """
-        return try transaction {
-            if let attempt { try insert(attempt, completedAt: date) }
-            guard !totals.isEmpty || !terms.isEmpty else { return [] }
-            try add(terms.map { ($0, addedAt ?? date) })
-            var updated: [MistakeBookEntry] = []
-            try withStatement(sql) { statement in
-                for (term, score) in totals {
-                    try bind(term, to: statement)
-                    let automatic = recorded?.score.totals[term] ?? TermScore()
-                    let previous = recorded?.previous[term]
-                    try check(
-                        sqlite3_bind_int64(statement, 2, Int64(score.correct - automatic.correct)))
-                    try check(
-                        sqlite3_bind_int64(statement, 3, Int64(score.errors - automatic.errors)))
-                    try bind(date, to: statement, at: 4)
-                    try bind(score.correct > 0 ? date : previous?.lastCorrect, to: statement, at: 5)
-                    try bind(score.errors > 0 ? date : previous?.lastError, to: statement, at: 6)
-                    while try step(statement) {
-                        // The user can remove a term between finishing and opening review.
-                        if sqlite3_column_type(statement, 1) != SQLITE_NULL {
-                            updated.append(entry(from: statement))
-                        }
+        var updated: [MistakeBookEntry] = []
+        try withStatement(sql) { statement in
+            for (term, score) in totals {
+                try bind(term, to: statement)
+                let automatic = recorded?.score.totals[term] ?? TermScore()
+                let previous = recorded?.previous[term]
+                try check(
+                    sqlite3_bind_int64(statement, 2, Int64(score.correct - automatic.correct)))
+                try check(
+                    sqlite3_bind_int64(statement, 3, Int64(score.errors - automatic.errors)))
+                try bind(date, to: statement, at: 4)
+                try bind(score.correct > 0 ? date : previous?.lastCorrect, to: statement, at: 5)
+                try bind(score.errors > 0 ? date : previous?.lastError, to: statement, at: 6)
+                while try step(statement) {
+                    // The user can remove a term between finishing and opening review.
+                    if sqlite3_column_type(statement, 1) != SQLITE_NULL {
+                        updated.append(entry(from: statement))
                     }
                 }
             }
-            return updated
         }
+        return updated
     }
 
     private func add(_ terms: [(String, Date)]) throws {

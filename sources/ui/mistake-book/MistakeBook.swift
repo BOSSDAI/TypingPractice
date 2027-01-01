@@ -19,32 +19,24 @@ final class MistakeBook {
         perform { _ in }
     }
 
-    /// Saves the history row and updates active terms independently of opening the review.
-    /// A missing result means the transaction failed and can safely be retried.
-    func score(_ session: PracticeSession, at date: Date) -> RecordedBookScore? {
+    /// Match active terms and publish their new counters only after the attempt is saved.
+    func recordCompletedAttempt(_ session: PracticeSession, at date: Date) -> RecordedBookScore? {
         guard session.isCompleted else { return nil }
         var recorded: RecordedBookScore?
         perform { store in
             let score = index.score(session)
-            let counts = session.characterResults.counts
-            let attempt = PracticeAttempt(
-                source: session.passage.source, title: session.passage.metadata?.title,
-                passageLength: session.passageCharacterCount, isShuffled: session.passage.isShuffled,
-                isBackspaceDisabled: session.isBackspaceDisabled,
-                statistics: session.makeStatisticsSnapshot(),
-                correctedCount: counts[.corrected, default: 0],
-                editedBeforeCommitCount: counts[.editedBeforeCommit, default: 0])
-            let rows = try store.record(score.totals, at: date, attempt: attempt)
+            let rows = try store.recordCompletedAttempt(
+                PracticeAttempt(completed: session), at: date, scores: score.totals)
             let previous = draft.refreshScores(from: rows)
-            recorded = RecordedBookScore(score: score, previous: previous)
+            recorded = RecordedBookScore(completedAt: date, score: score, previous: previous)
         }
         return recorded
     }
 
-    /// Commits only accepted occurrences. Repeated terms share a row but keep distinct scores.
-    func collect(
-        _ review: MistakeReviewDraft, replacing recorded: RecordedBookScore, completedAt: Date
-    ) -> Bool {
+    /// Commit accepted occurrences, keeping repeated scores on one row per term.
+    func applyMistakeReview(_ review: MistakeReviewDraft, replacing recorded: RecordedBookScore)
+        -> Bool
+    {
         let terms = review.includedTerms
         guard !terms.isEmpty else { return false }
         return perform { store in
@@ -52,11 +44,11 @@ final class MistakeBook {
             let addedAt = Date.now
             var seen = Set<String>()
             let uniqueTerms = terms.filter { seen.insert($0).inserted }
-            let rows = try store.record(
-                totals, adding: uniqueTerms, at: completedAt, addedAt: addedAt, replacing: recorded)
-            draft.addReviewedTerms(uniqueTerms, now: addedAt)
+            let rows = try store.applyMistakeReview(
+                totals, adding: uniqueTerms, at: addedAt, replacing: recorded)
+            let membershipChanged = draft.addReviewedTerms(uniqueTerms, now: addedAt)
             draft.refreshScores(from: rows)
-            rebuildIndex()
+            if membershipChanged { rebuildIndex() }
         }
     }
 

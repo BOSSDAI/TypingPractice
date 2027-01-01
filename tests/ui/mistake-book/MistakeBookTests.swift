@@ -37,9 +37,11 @@ struct MistakeBookTests {
     @Test("Adding a previously removed term in another window recovers its stored scores")
     func recoverHiddenScore() throws {
         let store = try PracticeStore(path: ":memory:")
-        _ = try store.record(["喜好": TermScore(correct: 3, errors: 1)], adding: ["喜好"], at: .now)
-        let first = MistakeBook { store }
-        first.remove(["喜好"])
+        let first = PracticeWorkspace { store }
+        first.mistakeBook.add("喜好")
+        first.loadPassage("喜好喜好喜好喜好")
+        first.session.updateCommittedText("喜好喜好喜好喜号")
+        first.mistakeBook.remove(["喜好"])
 
         let reopened = MistakeBook { store }
         reopened.add("喜好")

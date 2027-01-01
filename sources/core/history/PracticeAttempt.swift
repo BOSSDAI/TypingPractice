@@ -12,6 +12,20 @@ struct PracticeAttempt {
     let editedBeforeCommitCount: Int
 }
 
+extension PracticeAttempt {
+    /// Capture the final statistics and public metadata without retaining the passage or input.
+    init(completed session: PracticeSession) {
+        let counts = session.characterResults.counts
+        self.init(
+            source: session.passage.source, title: session.passage.metadata?.title,
+            passageLength: session.passageCharacterCount, isShuffled: session.passage.isShuffled,
+            isBackspaceDisabled: session.isBackspaceDisabled,
+            statistics: session.makeStatisticsSnapshot(),
+            correctedCount: counts[.corrected, default: 0],
+            editedBeforeCommitCount: counts[.editedBeforeCommit, default: 0])
+    }
+}
+
 /// The row ID breaks ties when two exercises finish in the same millisecond.
 struct HistoryEntry: Identifiable {
     let id: Int64

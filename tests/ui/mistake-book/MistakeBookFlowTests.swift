@@ -39,7 +39,8 @@ struct MistakeBookFlowTests {
         session.updateCommittedText("清晨阳广")
 
         let results = session.characterResults
-        #expect(results.counts == [.correct: 1, .corrected: 1, .editedBeforeCommit: 1, .incorrect: 1])
+        #expect(
+            results.counts == [.correct: 1, .corrected: 1, .editedBeforeCommit: 1, .incorrect: 1])
         let review = try #require(workspace.review)
         #expect(review.highlights == [1: .corrected, 2: .editedBeforeCommit, 3: .incorrect])
         let entries = try store.entries()
@@ -94,7 +95,7 @@ struct MistakeBookFlowTests {
     @Test("A failed score can be retried safely with the completed session")
     func retryFailedScore() throws {
         let store = try PracticeStore(path: ":memory:")
-        _ = try store.record([:], adding: ["山"], at: .now)
+        MistakeBook { store }.add("山")
         var available = false
         let workspace = PracticeWorkspace {
             guard available else { throw CocoaError(.fileReadNoPermission) }

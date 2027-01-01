@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+
 #if os(macOS)
 import AppKit
 #endif
@@ -59,10 +60,19 @@ final class PracticeWorkspace {
     private(set) var attemptID = 0
 
     private(set) var review: MistakeReviewDraft?
-    private var completedAt: Date?
-    private var recordedScore: RecordedBookScore?
 
-    var needsScoreRetry: Bool { completedAt != nil && recordedScore == nil }
+    private enum AttemptState {
+        case practicing
+        case pending(completedAt: Date)
+        case recorded(RecordedBookScore)
+    }
+
+    private var attemptState = AttemptState.practicing
+
+    var needsScoreRetry: Bool {
+        if case .pending = attemptState { return true }
+        return false
+    }
 
     private func observeCompletion() {
         session.onCompletion = { [weak self] completed in
@@ -71,8 +81,8 @@ final class PracticeWorkspace {
     }
 
     private func finishAttempt(_ completed: PracticeSession) {
-        guard completed === session, completedAt == nil else { return }
-        completedAt = .now
+        guard completed === session, case .practicing = attemptState else { return }
+        attemptState = .pending(completedAt: .now)
         if completed.characterResults.hasMistakes {
             let draft = MistakeReviewDraft(session: completed)
             review = draft.selections.isEmpty ? nil : draft
@@ -82,18 +92,20 @@ final class PracticeWorkspace {
 
     /// Retries only a failed transaction. Reopening the book cannot score an attempt again.
     func saveAttempt() {
-        guard let completedAt, recordedScore == nil else { return }
-        recordedScore = mistakeBook.score(session, at: completedAt)
+        guard case .pending(let completedAt) = attemptState,
+            let recorded = mistakeBook.recordCompletedAttempt(session, at: completedAt)
+        else { return }
+        attemptState = .recorded(recorded)
     }
 
     /// Closes the review only after SQLite accepts it. A second confirmation is a no-op.
     func confirmReview(_ edited: MistakeReviewDraft) {
-        guard passageDialog == .mistakeReview, let completedAt,
-            review?.characters == edited.characters, !edited.includedRanges.isEmpty
+        guard passageDialog == .mistakeReview, review?.characters == edited.characters,
+            !edited.includedRanges.isEmpty
         else { return }
         if needsScoreRetry { saveAttempt() }
-        guard let recordedScore,
-            mistakeBook.collect(edited, replacing: recordedScore, completedAt: completedAt)
+        guard case .recorded(let recorded) = attemptState,
+            mistakeBook.applyMistakeReview(edited, replacing: recorded)
         else { return }
         review = nil
         passageDialog = nil
@@ -101,8 +113,7 @@ final class PracticeWorkspace {
 
     private func resetAttempt() {
         review = nil
-        completedAt = nil
-        recordedScore = nil
+        attemptState = .practicing
         attemptID += 1
     }
 

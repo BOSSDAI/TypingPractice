@@ -1,11 +1,21 @@
-<?xml version="1.0" encoding="UTF-8" standalone="yes"?><!-- sparkle-sign-warning:
+<?xml version="1.0" standalone="yes"?><!-- sparkle-sign-warning:
 IMPORTANT: This file was signed by Sparkle. Any modifications to this file requires re-signing this file with generate_appcast or sign_update! The signed signature will be embedded at the end of this file.
 --><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
     <channel>
         <title>打着玩儿跟打器</title>
         <sparkle:bundleIdentifier>devplaceholder.EOBLPF5K.TypingPractice</sparkle:bundleIdentifier>
+        <item>
+            <title>2.0-beta2</title>
+            <pubDate>Fri, 01 Jan 2027 15:04:59 -0800</pubDate>
+            <sparkle:version>4</sparkle:version>
+            <sparkle:shortVersionString>2.0-beta2</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[<p>安装更新会自动重启跟打器。请先完成练习并保存正在编辑的文章。</p>
+]]></description>
+            <enclosure url="https://github.com/BOSSDAI/TypingPractice/releases/download/V2beta2/TypingPractice-V2beta2.dmg" length="6784890" type="application/octet-stream" sparkle:edSignature="QtPjo+2GeUBNYl++E2ZmiDLrw2OM5F3C3W3peExxXXEhmNFHL7NaR/i8tgjMqFXpINHg2T1VNazRrwYT1+A/BQ=="></enclosure>
+        </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: oWNBgHmpsB0iUOvoZUXTXLQa/8d3lHLa2DCId31OhGudo/PHkrA9ZE4KaUUIuNEdlu3f5kn1ejytOV3RFaBVDA==
-length: 559
+edSignature: vdnOUtVb+BwhLxSRN/yDegsuxTgGj1iMfcjQBfQ4acQ1RZU0Mqdqj5c7nYHq8BkUhBSOIHyEZRCN/Xmi2+gaAQ==
+length: 1326
 -->

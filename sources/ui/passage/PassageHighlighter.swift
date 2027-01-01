@@ -64,25 +64,23 @@ struct PassageHighlighter {
         return counts
     }
 
+    static func result(at position: Int, in session: PracticeSession) -> PassageHighlight {
+        guard session.currentCorrectnessByPosition[position] else { return .incorrect }
+        if session.positionsEverIncorrect.contains(position) { return .corrected }
+        return session.positionsEditedBeforeCommit.contains(position) ? .editedBeforeCommit : .correct
+    }
+
     private static func forEachRun(
         in session: PracticeSession, _ visit: (PassageHighlight, Int) -> Void
     ) {
         let matches = session.currentCorrectnessByPosition
-        let mistakes = session.positionsEverIncorrect
-        let compositionEdits = session.positionsEditedBeforeCommit
-        func result(at position: Int) -> PassageHighlight {
-            guard matches[position] else { return .incorrect }
-            if mistakes.contains(position) { return .corrected }
-            return compositionEdits.contains(position) ? .editedBeforeCommit : .correct
-        }
-
         var position = 0
         while position < matches.count {
-            let highlight = result(at: position)
+            let highlight = result(at: position, in: session)
             let first = position
             repeat {
                 position += 1
-            } while position < matches.count && result(at: position) == highlight
+            } while position < matches.count && result(at: position, in: session) == highlight
             visit(highlight, position - first)
         }
     }

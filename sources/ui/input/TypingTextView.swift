@@ -4,6 +4,31 @@ import Combine
 
 /// Checks keys typed in this editor before AppKit sends them to the IME.
 final class TypingTextView: NSTextView {
+    weak var pairedView: PairedLinesView?
+
+    /// Keep the input method's candidate window beside the visible insertion point.
+    override func firstRect(
+        forCharacterRange range: NSRange, actualRange: NSRangePointer?
+    ) -> NSRect {
+        if let pairedView, let window, let rect = pairedView.caretRect {
+            actualRange?.pointee = range
+            return window.convertToScreen(pairedView.convert(rect, to: nil))
+        }
+        return super.firstRect(forCharacterRange: range, actualRange: actualRange)
+    }
+
+    override func setMarkedText(
+        _ string: Any, selectedRange: NSRange, replacementRange: NSRange
+    ) {
+        super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
+        pairedView?.refresh()
+    }
+
+    override func unmarkText() {
+        super.unmarkText()
+        pairedView?.refresh()
+    }
+
     weak var session: PracticeSession?
     var onLoad: ((String) -> Void)?
     var onFocusChange: ((Bool) -> Void)?
@@ -54,6 +79,7 @@ final class TypingTextView: NSTextView {
     private func updateFocus() {
         DispatchQueue.main.async { [weak self] in
             guard let self, let window else { return }
+            pairedView?.needsDisplay = true
             onFocusChange?(window.isKeyWindow && window.firstResponder === self)
         }
     }

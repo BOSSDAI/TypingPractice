@@ -6,12 +6,15 @@ import SwiftUI
 struct TypingInputView: NSViewRepresentable {
     let session: PracticeSession
     var isFocused: Binding<Bool> = .constant(false)
+    var pairedLines = false
+    var showsHint: Binding<Bool> = .constant(false)
     let onLoad: (String) -> Void
 
     // MARK: - Editor Configuration
 
-    func makeNSView(context: Context) -> NSScrollView {
-        let scrollView = TypingTextView.scrollableTextView()
+    func makeNSView(context: Context) -> PracticeEditorHost {
+        let host = PracticeEditorHost(frame: .zero)
+        let scrollView = host.input
         scrollView.drawsBackground = false
         if let editor = scrollView.documentView as? TypingTextView {
             editor.drawsBackground = false
@@ -37,11 +40,11 @@ struct TypingInputView: NSViewRepresentable {
             editor.textStorage?.delegate = context.coordinator
             editor.setAccessibilityLabel(String(localized: "跟打输入区"))
         }
-        return scrollView
+        return host
     }
 
-    func updateNSView(_ scrollView: NSScrollView, context: Context) {
-        guard let editor = scrollView.documentView as? TypingTextView else {
+    func updateNSView(_ host: PracticeEditorHost, context: Context) {
+        guard let editor = host.input.documentView as? TypingTextView else {
             return
         }
         if editor.font != context.environment.practiceFont {
@@ -49,6 +52,7 @@ struct TypingInputView: NSViewRepresentable {
         }
         editor.setPracticeEnabled(context.environment.isEnabled)
         editor.isEditable = editor.isSelectable && !session.isCompleted && !session.isPaused
+        host.displayPairs(pairedLines, hint: showsHint)
     }
 
     // MARK: - Coordinator
@@ -165,6 +169,7 @@ struct TypingInputView: NSViewRepresentable {
 
         /// Positions the passage cursor at the start of the selection.
         private func updateCursor(in editor: NSTextView) {
+            defer { (editor as? TypingTextView)?.pairedView?.refresh() }
             if editor.selectedRange().location == committedUTF16Length {
                 session.movePassageCursor(to: session.committedCharacterCount)
                 return

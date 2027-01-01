@@ -36,9 +36,11 @@ final class PracticeWorkspace {
     /// Includes older daily counters in long-term statistics without recreating detail rows.
     func history(period: HistoryPeriod, now: Date = .now) throws -> HistorySummary {
         let store = try openStore()
+        let start = period.start(through: now)
+        // Reading details archives expired attempts before we query the daily counters.
+        let entries = try store.history(since: start, now: now)
         return try HistorySummary(
-            entries: store.history(since: period.start(through: now), now: now), archived: store.archivedDays(),
-            period: period, now: now)
+            entries: entries, archived: store.archivedDays(since: start), period: period, now: now)
     }
 
     /// A failed background cleanup is retried on the next history read or database open.

@@ -53,6 +53,30 @@ struct HistoryRetentionTests {
         #expect(week.activity.days.count == 7)
     }
 
+    @Test("Archive queries include both editing rules from the first local day")
+    func archiveRange() throws {
+        let store = try PracticeStore(path: ":memory:")
+        let first = try #require(HistoryPeriod.year.start(through: now, calendar: calendar))
+        try store.insert(attempt(), completedAt: first.addingTimeInterval(-1))
+        try store.insert(attempt(), completedAt: first)
+        try store.insert(attempt(disabled: true), completedAt: first.addingTimeInterval(60))
+        try store.insert(attempt(), completedAt: now)
+        let workspace = PracticeWorkspace { store }
+
+        let year = try workspace.history(period: .year, now: now)
+        let archive = try store.archivedDays(since: first)
+        let recent = try store.archivedDays(since: HistoryPeriod.month.start(through: now))
+        let all = try workspace.history(period: .all, now: now)
+
+        #expect(archive.map(\.start) == [first, first])
+        #expect(Set(archive.map(\.isBackspaceDisabled)) == [true, false])
+        #expect(recent.isEmpty)
+        #expect(year.totals.attempts == 3)
+        #expect(year.activeDays == 2)
+        #expect(all.totals.attempts == 4)
+        #expect(all.activeDays == 3)
+    }
+
     @Test("Opening a database archives stale details, including late rows for an archived day")
     func archiveOnOpen() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

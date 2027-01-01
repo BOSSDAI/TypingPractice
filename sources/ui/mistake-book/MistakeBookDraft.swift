@@ -36,13 +36,22 @@ struct MistakeBookDraft {
             return ratio >= Double(minimum) / 100 && ratio <= Double(maximum ?? 100) / 100
         }
 
-        /// Count calendar days, including today as day zero, regardless of the time of day.
-        func containsDays(since date: Date, today: Date) -> Bool {
-            guard isActive else { return true }
-            let calendar = Calendar.current
-            let days = calendar.dateComponents(
-                [.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: today))
-            return days.day.map(contains) ?? false
+        /// Convert inclusive day counts to local midnights once per search, including DST changes.
+        func dates(through today: Date, calendar: Calendar) -> Range<Date>? {
+            guard isActive else { return nil }
+            // The numeric fields accept Int.max, beyond the range of calendar arithmetic.
+            let availableDays =
+                calendar.dateComponents([.day], from: .distantPast, to: today).day ?? 0
+            func midnight(daysAgo: Int) -> Date {
+                guard daysAgo <= availableDays,
+                    let date = calendar.date(byAdding: .day, value: -daysAgo, to: today)
+                else { return .distantPast }
+                return calendar.startOfDay(for: date)
+            }
+
+            let start = maximum.map { midnight(daysAgo: $0) } ?? .distantPast
+            let end = midnight(daysAgo: minimum - 1)
+            return start..<max(start, end)
         }
     }
 
@@ -53,17 +62,20 @@ struct MistakeBookDraft {
         var inactiveDays = FilterRange()
         var daysSinceAdded = FilterRange()
 
-        func matches(_ entry: MistakeBookEntry, today: Date) -> Bool {
-            guard daysSinceAdded.containsDays(since: entry.added, today: today) else {
-                return false
-            }
-            guard attempts.contains(entry.attempts), errors.contains(entry.errors),
-                accuracy.containsAccuracy(entry.accuracy)
-            else { return false }
+        /// Prepare the date bounds before visiting any records.
+        func makePredicate(today: Date, calendar: Calendar) -> (MistakeBookEntry) -> Bool {
+            let additionDates = daysSinceAdded.dates(through: today, calendar: calendar)
+            let practiceDates = inactiveDays.dates(through: today, calendar: calendar)
+            return { entry in
+                guard attempts.contains(entry.attempts), errors.contains(entry.errors),
+                    accuracy.containsAccuracy(entry.accuracy),
+                    additionDates?.contains(entry.added) ?? true
+                else { return false }
 
-            // A term never practiced can match a minimum wait, but has no finite last practice.
-            guard let date = entry.lastPractice else { return inactiveDays.maximum == nil }
-            return inactiveDays.containsDays(since: date, today: today)
+                // A never-practiced term has no finite upper bound on its wait.
+                guard let date = entry.lastPractice else { return inactiveDays.maximum == nil }
+                return practiceDates?.contains(date) ?? true
+            }
         }
     }
 
@@ -107,11 +119,12 @@ struct MistakeBookDraft {
     }
 
     /// Returns matching terms in display order. Missing scores and dates always sort last.
-    func results(today: Date = .now) -> [MistakeBookEntry] {
+    func results(today: Date = .now, calendar: Calendar = .current) -> [MistakeBookEntry] {
         let search = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        return entries.filter { entry in
-            guard search.isEmpty || entry.text.contains(search),
-                filter.matches(entry, today: today)
+        let matches = filter.makePredicate(today: today, calendar: calendar)
+        return records.filter { entry in
+            guard !removed.contains(entry.id), search.isEmpty || entry.text.contains(search),
+                matches(entry)
             else { return false }
             switch scope {
             case .all: return true

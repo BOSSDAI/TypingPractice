@@ -10,13 +10,14 @@ struct MistakeBookView: View {
 
     @FocusState private var searching: Bool
     @State private var adding = false
+    @State private var today = Date.now
     @FocusState private var focusedBound: String?
     @State private var pendingRemoval: Set<String> = []
 
     private var editingText: Bool { searching || adding || focusedBound != nil }
 
     var body: some View {
-        let rows = model.draft.results()
+        let rows = model.draft.results(today: today)
         GeometryReader { geometry in
             let panelInset: CGFloat = compact ? 12 : 20
             VStack(spacing: panelSpacing) {
@@ -45,6 +46,9 @@ struct MistakeBookView: View {
                 }
                 .modifier(PanelStyle())
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
+            today = .now
         }
         .onChange(of: model.draft.scope) {
             searching = false

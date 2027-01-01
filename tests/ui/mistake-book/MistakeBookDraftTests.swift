@@ -150,6 +150,42 @@ struct MistakeBookDraftTests {
         #expect(rows.map(\.text) == ["甲"])
     }
 
+    @Test("Yesterday includes every hour on short and long days", arguments: [(3, 10), (11, 3)])
+    func daylightSavingBoundaries(month: Int, day: Int) throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        let yesterday = try #require(
+            calendar.date(from: DateComponents(year: 2024, month: month, day: day)))
+        let today = try #require(calendar.date(byAdding: .day, value: 1, to: yesterday))
+        let before = yesterday.addingTimeInterval(-1)
+        let last = today.addingTimeInterval(-1)
+        var book = MistakeBookDraft(entries: [
+            .init(text: "甲", added: before, correct: 1, errors: 0, lastPractice: yesterday),
+            .init(text: "乙", added: yesterday, correct: 1, errors: 0, lastPractice: last),
+            .init(text: "丙", added: last, correct: 1, errors: 0, lastPractice: last),
+            .init(text: "丁", added: last, correct: 1, errors: 0, lastPractice: today),
+        ])
+        book.filter.daysSinceAdded = .init(minimum: 1, maximum: 1)
+        book.filter.inactiveDays = .init(minimum: 1, maximum: 1)
+
+        let rows = book.results(today: today, calendar: calendar)
+
+        #expect(rows.map(\.text) == ["丙", "乙"])
+    }
+
+    @Test("Extreme day bounds cannot overflow or turn an explicit maximum into infinity")
+    func extremeDayBounds() {
+        var book = draft()
+        book.filter.inactiveDays.maximum = Int.max
+
+        let practiced = book.results(today: today)
+        book.filter.daysSinceAdded.minimum = Int.max
+        let ancient = book.results(today: today)
+
+        #expect(practiced.map(\.text) == ["喜好", "喜", "喜爱"])
+        #expect(ancient.isEmpty)
+    }
+
     @Test("An upper bound on days since practice requires a practice date")
     func missingPracticeDate() {
         var book = draft()

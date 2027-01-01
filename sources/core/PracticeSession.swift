@@ -177,7 +177,13 @@ final class PracticeSession {
         }
     }
 
-    /// Clears pending keystrokes without changing the total key count.
+    /// A cleared preedit has no effective keys left, but retyping at the same position
+    /// still counts as an edit until the next commit or an explicit cancellation.
+    func finishUnmarkedKey() {
+        pendingKeystrokeCount = 0
+    }
+
+    /// Clears both pending keystrokes and the edit marker on commit, cancellation or retry.
     func discardPendingKeystrokes() {
         pendingKeystrokeCount = 0
         editedPendingComposition = false
@@ -265,7 +271,11 @@ final class PracticeSession {
         guard !isCompleted, !isPaused else {
             return
         }
-        cursorPosition = min(max(0, characterPosition), currentCorrectnessByPosition.count)
+        let position = min(max(0, characterPosition), currentCorrectnessByPosition.count)
+        if position != cursorPosition {
+            editedPendingComposition = false
+            cursorPosition = position
+        }
     }
 
     // MARK: - Edit Scoring

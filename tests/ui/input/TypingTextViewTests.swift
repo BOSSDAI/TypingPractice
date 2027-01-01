@@ -168,6 +168,35 @@ struct TypingTextViewTests {
         #expect(session.makeStatisticsSnapshot().effectiveKeystrokeCount == 1)
     }
 
+    @Test("Clearing the last code with Backspace marks only the next committed phrase")
+    func retypeComposition() throws {
+        let session = PracticeSession(passageText: "清晨阳光")
+        let editor = TypingTextView()
+        let coordinator = TypingInputView.Coordinator(session: session)
+        defer { _ = coordinator }
+        editor.session = session
+        editor.delegate = coordinator
+        editor.textStorage?.delegate = coordinator
+        let insertion = NSRange(location: NSNotFound, length: 0)
+        session.recordKeystroke()
+        editor.setMarkedText("x", selectedRange: NSRange(location: 1, length: 0), replacementRange: insertion)
+
+        editor.keyDown(with: try keyEvent("\u{7f}", code: 51))
+        #expect(!editor.hasMarkedText())
+        #expect(session.committedText.isEmpty)
+        session.recordKeystroke()
+        session.recordKeystroke()
+        editor.setMarkedText("qc", selectedRange: NSRange(location: 2, length: 0), replacementRange: insertion)
+        editor.insertText("清晨", replacementRange: insertion)
+        editor.insertText("阳光", replacementRange: insertion)
+
+        #expect(session.committedText == "清晨阳光")
+        #expect(session.positionsEditedBeforeCommit == [0, 1])
+        #expect(PassageHighlighter.counts(in: session) == [.editedBeforeCommit: 2, .correct: 2])
+        #expect(session.makeStatisticsSnapshot().effectiveKeystrokeCount == 2)
+        #expect(session.makeStatisticsSnapshot().backspaceCount == 1)
+    }
+
     @Test("Editing marked text highlights only the committed phrase after a combined character")
     func correctCompositionBeforeCommit() {
         let session = PracticeSession(passageText: "👩‍💻清晨阳光")

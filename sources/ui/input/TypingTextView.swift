@@ -178,7 +178,7 @@ final class TypingTextView: NSTextView {
         }
         super.keyDown(with: event)
         if !hasMarkedText() {
-            session?.discardPendingKeystrokes()
+            session?.finishUnmarkedKey()
         }
     }
 

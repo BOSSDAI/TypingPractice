@@ -177,6 +177,20 @@ struct PracticeSessionTests {
         #expect(session.positionsEditedBeforeCommit.isEmpty)
     }
 
+    @Test("Moving away from erased IME text cancels its edit marker")
+    func leaveErasedComposition() {
+        let session = PracticeSession(passageText: "清晨阳光")
+        session.updateCommittedText("清")
+        session.recordKeystroke(isBackspace: true, isComposing: true)
+        session.finishUnmarkedKey()
+
+        session.movePassageCursor(to: 0)
+        session.movePassageCursor(to: 1)
+        session.updateCommittedText("清晨")
+
+        #expect(session.positionsEditedBeforeCommit.isEmpty)
+    }
+
     @Test("Editing an IME composition in the middle leaves unchanged trailing text unmarked")
     func replaceCompositionInMiddle() {
         let session = PracticeSession(passageText: "清晨阳光")

@@ -4,6 +4,8 @@ import SwiftUI
     #if os(macOS)
     @NSApplicationDelegateAdaptor(PracticeMenuBar.self) private var menuBar
 
+    private let updates = AppUpdates()
+
     init() {
         NSWindow.allowsAutomaticWindowTabbing = false
     }
@@ -28,7 +30,7 @@ import SwiftUI
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)
         .defaultSize(WindowConfiguration.defaultSize)
-        .commands { PracticeCommands() }
+        .commands { PracticeCommands(updates: updates) }
         #else
         WindowGroup {
             PracticeView()

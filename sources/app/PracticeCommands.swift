@@ -3,6 +3,7 @@ import SwiftUI
 
 /// Routes application menu commands to the practice window.
 struct PracticeCommands: Commands {
+    @ObservedObject var updates: AppUpdates
     @AppStorage("practice.pairedLines") private var pairedLines = false
     @FocusedValue(PracticeWorkspace.self) private var workspace
 
@@ -12,6 +13,14 @@ struct PracticeCommands: Commands {
     private let sizeRange = PracticeWorkspace.textSizeSteps
 
     var body: some Commands {
+        CommandGroup(after: .appInfo) {
+            Button("检查更新…") { updates.checkForUpdates() }
+                .disabled(!updates.canCheck)
+            Toggle(
+                "自动检查更新",
+                isOn: Binding(get: { updates.automaticChecks }, set: updates.setAutomaticChecks))
+        }
+
         CommandMenu("统计") {
             StatisticsMenu()
                 .disabled(workspace == nil)

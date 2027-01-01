@@ -236,11 +236,15 @@ final class PracticeSession {
         let newCount = prefixCount + updatedSuffix.count
         let changedRange = changedCharacterRange(
             replacing: previousSuffix, with: updatedSuffix, at: prefixCount)
-        mistakeClassifier.recordCommit(
-            replacingSuffixOfLength: removedCharacterCount,
-            unchangedTrailingCount: unchangedTrailingCount,
-            changedRange: changedRange, totalCount: newCount)
+        let committedRange = confirmedRange(
+            removing: removedCharacterCount, trailingCount: unchangedTrailingCount,
+            changedRange: changedRange, newCount: newCount)
+        mistakeClassifier.recordCommit(in: committedRange, totalCount: newCount)
         guard previousSuffix != updatedSuffix else {
+            // Clearing the preedit can leave the document unchanged with no confirmed text.
+            if !committedRange.isEmpty {
+                scorePendingKeystrokes(in: changedRange, committedRange: committedRange)
+            }
             cursorPosition = currentCorrectnessByPosition.count
             return
         }
@@ -250,7 +254,7 @@ final class PracticeSession {
         committedCharacterCount = newCount
         updateCharacterCorrectness(from: prefixCount, with: updatedSuffix)
         cursorPosition = currentCorrectnessByPosition.count
-        scorePendingKeystrokes(in: changedRange)
+        scorePendingKeystrokes(in: changedRange, committedRange: committedRange)
         if let adjustedStartTime {
             let progress = TypingProgress(
                 elapsedTime: adjustedStartTime.duration(to: timestamp),
@@ -302,15 +306,26 @@ final class PracticeSession {
         return (start + prefixLength)..<(start + updatedSuffix.count - suffixLength)
     }
 
-    /// Credit only the changed characters, excluding any unchanged text on either side.
-    private func scorePendingKeystrokes(in changedRange: Range<Int>) {
+    /// Identical neighbors can hide the insertion point in a diff. Prefer the editor's
+    /// boundaries, extending left if a combining mark joined the preceding character.
+    private func confirmedRange(
+        removing removedCount: Int, trailingCount: Int?, changedRange: Range<Int>, newCount: Int
+    ) -> Range<Int> {
+        let start = min(committedCharacterCount - removedCount, changedRange.lowerBound)
+        guard let trailingCount, (0...removedCount).contains(trailingCount),
+            start <= newCount - trailingCount
+        else { return changedRange }
+        return start..<(newCount - trailingCount)
+    }
+
+    /// Mark the whole composition, but credit keystrokes only for characters that changed.
+    private func scorePendingKeystrokes(in changedRange: Range<Int>, committedRange: Range<Int>) {
         guard pendingKeystrokeCount > 0 || editedPendingComposition else {
             return
         }
-        // A single IME commit can cover a phrase. Exclude any unchanged trailing text.
         if editedPendingComposition {
             positionsEditedBeforeCommit.formUnion(
-                changedRange.clamped(to: 0..<passageCharacterCount))
+                committedRange.clamped(to: 0..<passageCharacterCount))
         }
         if !changedRange.isEmpty,
             changedRange.upperBound <= currentCorrectnessByPosition.count,

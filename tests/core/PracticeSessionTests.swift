@@ -5,7 +5,8 @@ import Testing
 /// Tests scoring with confirmed text so the tests work with any input method.
 @MainActor
 struct PracticeSessionTests {
-    @Test("Backspace policy locks at the first key and unlocks on restart", arguments: [true, false])
+    @Test(
+        "Backspace policy locks at the first key and unlocks on restart", arguments: [true, false])
     func lockBackspacePolicy(disabled: Bool) {
         let session = PracticeSession(passageText: "清晨")
         session.setBackspaceDisabled(disabled)
@@ -200,6 +201,57 @@ struct PracticeSessionTests {
         session.updateCommittedText("清晨阳")
 
         #expect(session.positionsEditedBeforeCommit == [1])
+    }
+
+    @Test("Identical letters on either side do not move the IME edit", arguments: [0, 1])
+    func insertRepeatedCharacter(at position: Int) {
+        let session = PracticeSession(passageText: "人人好")
+        session.updateCommittedText("人")
+        session.movePassageCursor(to: position)
+        session.recordKeystroke(isBackspace: true, isComposing: true)
+        session.recordKeystroke()
+        let tail = 1 - position
+
+        session.replaceCommittedSuffix(
+            removing: tail, with: tail == 1 ? "人人" : "人", unchangedTrailingCount: tail)
+
+        #expect(session.positionsEditedBeforeCommit == [position])
+        #expect(
+            session.mistakeTerms == [
+                MistakeTerm(
+                    text: "人", range: position..<(position + 1), mistakePositions: [position])
+            ])
+        #expect(session.makeStatisticsSnapshot().effectiveKeystrokeCount == 1)
+    }
+
+    @Test("A revised composition marks the entire confirmed phrase, including an unchanged prefix")
+    func replaceCompositionAsPhrase() {
+        let session = PracticeSession(passageText: "喜好春天")
+        session.updateCommittedText("喜号春")
+        session.recordKeystroke(isBackspace: true, isComposing: true)
+
+        session.replaceCommittedSuffix(removing: 3, with: "喜好春", unchangedTrailingCount: 1)
+
+        #expect(session.positionsEditedBeforeCommit == [0, 1])
+        #expect(session.positionsEverIncorrect == [1])
+        #expect(
+            session.mistakeTerms == [
+                MistakeTerm(text: "喜好", range: 0..<2, mistakePositions: [0, 1])
+            ])
+    }
+
+    @Test("Reconfirming the same phrase consumes the edit without crediting unchanged text")
+    func recommitEditedPhrase() {
+        let session = PracticeSession(passageText: "喜好春天")
+        session.updateCommittedText("喜好")
+        session.recordKeystroke(isBackspace: true, isComposing: true)
+        session.recordKeystroke()
+
+        session.replaceCommittedSuffix(removing: 2, with: "喜好")
+        session.replaceCommittedSuffix(removing: 0, with: "春")
+
+        #expect(session.positionsEditedBeforeCommit == [0, 1])
+        #expect(session.makeStatisticsSnapshot().effectiveKeystrokeCount == 0)
     }
 
     @Test("Retry clears both committed and pending composition edits")

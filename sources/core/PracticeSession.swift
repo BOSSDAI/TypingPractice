@@ -63,6 +63,11 @@ final class PracticeSession {
         passageCharacters.count
     }
 
+    /// Characters counted as errors past the final passage position in the last commit.
+    var extraInput: Substring {
+        committedText.suffix(max(0, committedCharacterCount - passageCharacterCount))
+    }
+
     /// Groups the highlighted mistakes by their final commits, using the passage spelling.
     var mistakeTerms: [MistakeTerm] {
         mistakeClassifier.classify(

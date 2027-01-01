@@ -107,6 +107,23 @@ struct PairedLinesTests {
         #expect(editor.selectedRange() == NSRange(location: 3, length: 0))
     }
 
+    @Test(
+        "A final commit exposes only the extra text and keeps the original row layout",
+        arguments: ["", "人", "人民", "👩‍💻e\u{301}", "\n"])
+    func extraInput(suffix: String) async throws {
+        let (window, editor, pairs) = try await openEditor("中国", width: 520)
+        defer { window.orderOut(nil) }
+        let session = try #require(editor.session)
+        let originalSlots = try #require(pairs.lines?.slots)
+
+        editor.insertText("中国" + suffix, replacementRange: insertion)
+
+        #expect(session.isCompleted)
+        #expect(session.extraInput == suffix)
+        #expect(session.makeStatisticsSnapshot().errorCount == suffix.count)
+        #expect(pairs.lines?.slots == originalSlots)
+    }
+
     @Test("Changing layout keeps the same editor, selection, IME and attempt")
     func switchPresentation() async throws {
         let suite = "PairedLinesTests-\(UUID().uuidString)"

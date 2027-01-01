@@ -25,6 +25,9 @@ struct InputPanel: View {
                 .frame(minHeight: 64, maxHeight: .infinity)
             #if os(macOS)
             if pairedLines {
+                if session.isCompleted, !session.extraInput.isEmpty {
+                    extraInputNotice(session.extraInput)
+                }
                 PassageFooter(workspace: workspace, showsPageTurnHint: showsHint, pairedLines: true)
             } else {
                 BackspaceToggle(session: session, attemptID: attemptID)
@@ -33,6 +36,22 @@ struct InputPanel: View {
             #endif
         }
         .applyPracticePanelStyle(isFocused: isEditorFocused && !session.isCompleted)
+    }
+
+    /// The paired editor has exactly one slot per passage character, even on a full last line.
+    private func extraInputNotice(_ extra: Substring) -> some View {
+        let text = String(extra.map { $0.isNewline ? "↩" : $0 })
+        return HStack(spacing: 8) {
+            Text("多输入 \(extra.count) 字")
+                .foregroundStyle(.red)
+                .fontWeight(.medium)
+                .fixedSize()
+            Text(verbatim: text)
+                .lineLimit(1)
+                .help(text)
+        }
+        .font(.subheadline)
+        .accessibilityElement(children: .combine)
     }
 
     private var inputHeader: some View {

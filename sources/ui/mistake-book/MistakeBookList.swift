@@ -76,10 +76,11 @@ struct MistakeBookList: View {
         } label: {
             HStack(spacing: 3) {
                 Text(column.rawValue)
-                if active {
-                    Image(systemName: book.ascending ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 10, weight: .semibold))
-                }
+                Image(systemName: book.ascending ? "arrow.up" : "arrow.down")
+                    .font(.system(size: 11, weight: .semibold))
+                    .frame(width: 12)
+                    .opacity(active ? 1 : 0)
+                    .accessibilityHidden(true)
             }
             .font(.system(size: 12, weight: .medium))
             .foregroundStyle(active ? Color.accentColor : .secondary)
